@@ -1,0 +1,1758 @@
+with TEXT_IO; use TEXT_IO;
+
+with UNCHECKED_CONVERSION, SYSTEM, CALENDAR, IO_EXCEPTIONS;
+
+with TYPES, GLOBALES, MEMORY, KALINDA, ASM_CODE;
+use  TYPES, GLOBALES, MEMORY, KALINDA;
+
+with	FLOPPY_DRVR;
+
+--======================================================================================================================
+
+		package body		FINDER_CODE			is
+
+--======================================================================================================================
+use NOYAU, RESOURCES, DRAW, FONTS, EVENTS, WINDOWS, CONTROLS, MENUS, TEXT_EDIT,
+	TOOL_UTILS, FILES, DEVICES;
+
+  FINDER_GLOBS	: GLOBALES.PROG_TASK_GLOBS := (							--| ENREGISTREMENT DE GLOBALES DU FINDER
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+--|		GLOBALES MEMORY
+			CUR_ZONE	=> NO_ZONE,							--| POINTEUR DE ZONE DU PROGRAMME
+			MEM_SIZE	=> 1024 * 1024,							--| TAILLE DE LA MEMOIRE ALLOUEE AU PROGRAMME
+			STK_SIZE	=> 128*1024,							--| UTILE SI L'ON MODIFIE LA PILE POUR SAVOIR SI ELLE A ETE AGRANDIE
+			STK_LIMIT	=> SYSTEM.NULL_ADDRESS,						--| UTILISE POUR ANTICIPER LES DEPASSEMENTS DE PILE
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+--|		GLOBALES FILES
+			CUR_FOLDER	=> FILES.NO_FOLDER,						--| REPERTOIRE COURANT POUR LES OPERATIONS FICHIER DE LA TACHE
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+--|		GLOBALES DRAW
+			THE_PORT	=> null,								--| PORT GRAPHIQUE COURANT DU PROGRAMME
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+--|		GLOBALES TEXT_EDIT
+			ACTIVE_TE_HDL	=> null,
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+--|		GLOBALES RESOURCES
+			RES_GLOBS	=> RESOURCES.DEFAULT_RES_GLOBS,
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+--|		GLOBALES NOYAU
+			INFOAPPLITACHE	=> 0,							--| INFORMATION ASSOCIEE A LA TACHE (UTILE POUR LE PASSAGE DE PARAMETRES AU DEMARRAGE)
+			NEXT_INTERACTABLE	=> NOYAU.NO_TSK
+			);
+
+
+  SYSTEM_FILE, DESKTOP_FILE, FINDER_FILE	: FILES.FILE_TYPE;
+
+--|-------------------------------------------------------------------------------------------------
+
+	package			DESKMENUS			is					--| LA BARRE EST CONSTITUEE A L ELABORATION DE CE PAQUETAGE
+
+--|-------------------------------------------------------------------------------------------------
+  use MENUS;
+  
+  type ELT_MENU_BUREAU	is ( NO_MENU0, NO_MENU1, NO_MENU2,
+		 	     MENU_FICHIER, MENU_EDITION, MENU_RANGEMENT) ;
+
+  type ELT_MENU_FICHIER	is ( RIEN_FM0, NOUVEAU_DOSSIER, OUVRIR, FERMER,
+			     FM_SEPA4, INFO, DUPLIQUER,
+			     FM_SEPA7, RECHERCHER,
+			     FM_SEPA9, FORMAT_IMPRESSION, IMPRIMER);
+
+  type ELT_MENU_EDITION	is ( RIEN_EM0, ANNULER,
+			     EM_SEPA2, COUPER, COPIER, COLLER, EFFACER, TOUT_SELECTIONNER,
+			     EM_SEPA8, MONTRE_PRESSE_PAPIER );
+
+  type ELT_MENU_RANGEMENT	is ( RIEN_CM0, RANGE_WINDOW, VIDE_CORBEILLE,
+			     CM_SEPA3, EJECTER, INITIALISER, CM_SEPA6, REDEMARRER, ETEINDRE );
+
+  M_FICHIER, M_EDITION, M_RANGEMENT	: MENU;								--| LES MENUS DE LA BARRE DU BUREAU
+  DESK_MBAR			: MBAR;								--| LA BARRE DES MENUS DU BUREAU
+
+  procedure DISPOSE_ALL_MENUS;									--| LIBERE TOUS LES MENUS
+
+--|-------------------------------------------------------------------------------------------------
+end DESKMENUS;			use DESKMENUS;
+
+
+
+
+
+--======================================================================================================================
+
+	package			ICONS			is
+
+--======================================================================================================================
+      
+  ICON_DISTANCE		: constant SHORT		:= 60;						--| DISTANCE ENTRE ICONES SUR LE BUREAU
+      
+  ICONECOURANTE		: TOOL_UTILS.ICON_HDL;
+         
+  use DRAW;
+      
+  DESSINORDICONTENT	: constant TOOL_UTILS.ICON_PLANE :=(
+         (O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,N,O,O,O,O,N,O,O,O,N,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,N,O,O,O,O,N,O,O,O,N,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,N,N,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,N,O,O,O,O,N,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,N,N,N,N,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+         (O,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+         (O,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+         (O,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O)
+         );
+  DESSINORDITRISTE	: constant TOOL_UTILS.ICON_PLANE :=(
+         (O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,N,O,O,O,O,N,O,O,O,N,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,N,N,N,O,O,O,N,O,O,N,N,N,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,N,O,O,O,O,N,O,O,O,N,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,N,N,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,N,N,N,N,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,N,O,O,O,O,N,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+         (O,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+         (O,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+         (O,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O)
+         );
+  MSKORDI	: constant TOOL_UTILS.ICON_PLANE :=(
+         (O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+         (O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O)
+         );
+  DESSINDSKREQUIS	: constant TOOL_UTILS.ICON_PLANE :=(
+         (O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+         (N,O,O,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O,N,O,O,O),
+         (N,O,O,O,O,O,O,N,O,O,O,O,O,O,O,O,O,N,N,N,O,O,O,N,O,O,O,O,O,N,O,O),
+         (N,O,O,O,O,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,N,O,O,N,O,O,O,O,O,O,N,O),
+         (N,O,O,O,O,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,N,O,O,N,O,O,O,O,O,O,O,N),
+         (N,O,O,O,O,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,N,O,O,N,O,O,O,O,O,O,O,N),
+         (N,O,O,O,O,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,N,O,O,N,O,O,O,O,O,O,O,N),
+         (N,O,O,O,O,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,N,O,O,N,O,O,O,O,O,O,O,N),
+         (N,O,O,O,O,O,O,N,O,O,O,O,O,O,O,O,O,N,N,N,O,O,O,N,O,O,O,O,O,O,O,N),
+         (N,O,O,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O,O,O,N),
+         (N,O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O,O,O,N),
+         (N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N),
+         (N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N),
+         (N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N),
+         (N,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,N,N,N,N,N,N,O,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,N,N,N,O,O,O,O,N,N,N,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,N,N,O,O,O,O,O,O,N,N,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,N,N,O,O,O,O,O,O,N,N,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,N,N,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,N,N,N,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,N,N,N,O,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,N,N,O,O,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,N),
+         (N,O,O,O,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,O,O,O,N),
+         (O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O)
+         );
+
+  use DRAW, TOOL_UTILS, FILES;
+      
+  procedure SET_ICON	( DESK_INFO :FINFO; I :out ICON_HDL; ID :out SHORT );
+  procedure ERASE		( THE_ICON :ICON_HDL; TOP_LEFT :POINT; ERASE_PATTERN :PATTERN );			--| EFFACER UNE ICONE
+  function  IS_IN_ICON	( MASK :ICON_PLANE; TOP_LEFT :POINT; THE_POINT :POINT )	return BOOLEAN;		--| TEST DU POINTE DANS UNE ICONE
+  procedure BOUNDARY	( OF_ICON :ICON_HDL; BOUNDS_RGN :in out RGN_HDL);					--| FRONTIERE D ICONE
+      
+  function  IS_FILE_ICON	( ICON_ID :SHORT )					return BOOLEAN;		--| TEST ICONE FICHIER
+      
+--  PROCEDURE GETVERS	( CREATEUR :OS_TYPE; OBJET_VERS :OUT OBJET; INDEXE :BOOLEAN );
+--  PROCEDURE GETBNDL	( NOMMEE :STRING; OBJET_BNDL :OUT OBJET; INDEXE :BOOLEAN );
+      
+--======================================================================================================================
+end ICONS;
+
+
+
+
+
+--======================================================================================================================
+
+		package			LISTS			is
+
+--======================================================================================================================
+
+  use RESOURCES, DRAW, WINDOWS, TEXT_EDIT, FILES;
+
+  type WIN_TYPE			is ( FOLDER_WIN, INFO_WIN, CLIP_WIN );					--| LE BUREAU GERE 3 SORTES DE FENETRES : DOSSIER, INFO, PRESSE PAPIER
+
+  type WIN_INFO			is private;							--| CHAQUE FENETRE GEREE PAR LE BUREAU A UNE INFORMATION PROPRE
+  NO_WIN_INFO			: constant WIN_INFO;						--| ABSENCE DE CETTE INFO PROPRE
+
+  type FELT_IDX			is new UBYTE range 1..UBYTE'LAST;					--| INDICE DES FINDER ELEMENTS (MAX  255)
+
+  type FLIST_HDR			is record								--| ENTETE DE LISTE DE GESTION : FINDER LIST
+				  MODIFIED		: BOOLEAN;				--| INDICATEUR DE MODIFICATION
+				  FOLD			: FOLDER;					--| DOSSIER AUQUEL LES ELEMENTS APPARTIENNENT (COMMUN AU MORCEAUX POUR LE BUREAU (RACINE=1 CORBEILLE=2))
+				  EDIT_NAME		: TE_HDL;					--| HDL VERS UN NOM EN EDITION EVENTUEL POUR LA FENETRE
+				  ORIG_ELT_IDX		: FELT_IDX;				--| ELEMENT ORIGINE DE LA LISTE (CELUI DONT L'OUVERTURE A DONNE LA LISTE) SITUE DANS LA FLIST POINTEE PAR LE CHAMP NEXT DE LA FLIST PRESENTE
+				  DRAW_PORT		: GRAF_PORT;				--| LE PORT GRAPHIQUE DE TRACE DE LA LISTE (PORT DE LA FENETRE DE LA LISTE)
+				  BOX			: RECT;					--| RECTANGLE ENGLOBANT TOUTES LES ICONES DE LA FENETRE
+				end record;
+      
+  type FLIST_ELT			is record								--| ELEMENT DE FINDER LIST
+				  INFO			: FINFO;					--| INFORMATION FICHIER (FICHIER/DOSSIER)
+				  NAME			: FILNAM;					--| NOM DU FICHIER POUR AFFICHAGE
+				end record;
+
+		--| ATTENTION !!! : LE CHAMP NEXT EST UTILISE POUR POINTER A UNE LISTE PARENTE QUI COMPLETE LE ORIG_ELT)
+
+  package FLISTS			is new MEMORY.TABLES ( FLIST_HDR, FLIST_ELT, FELT_IDX );			--| TABLES D'ELEMENTS DE FINDER LIST
+  subtype FLIST			is FLISTS.HDL;							--| RENOMMAGE PAR COMMODITE
+
+  type FELT_REF			is record								--| REFERENCE A UN ELEMENT DE FINDER LIST
+				  LST			: FLIST;					--| LA LISTE LE CONTENANT
+				  IDX			: FELT_IDX;				--| SON INDICE DANS LA LISTE
+				end record;
+      
+  function TO_FLIST			is new UNCHECKED_CONVERSION( HDL, FLISTS.HDL );
+      
+  DESKTOP_LIST, CUR_LIST		: FLIST			:= null;					--| LISTE DU FOND DE BUREAU, COURANTE ACTIVE (FENETRE OU BUREAU)
+  TRASH_LIST, CUR_ORIG_LIST		: FLIST			:= null;					--| LISTE DE CORBEILLE, LISTE ORIGINE DE LA LISTE COURANTE
+      
+            
+         
+  --PROCEDURE ROUTINEPARCOURS ( EL :FELT_REF );
+      
+      
+					--  OPERATIONS SUR LES LISTES BUREAU
+
+  procedure NEW_WIN_INFO		( WTYPE :WIN_TYPE; FOR_WINDOW :WINDOW );				--| ALLOCATION DE L INFO POUR UNE FENETRE SUIVANT TYPE
+  function  INFO			( OF_WINDOW :WINDOW )				return WIN_INFO;	--| REPRENDRE L INFO FENETRE
+  procedure DISPOSE			( THE_WIN_INFO :in out WIN_INFO );					--| DETRUIRE L INFO FENETRE
+  function  TYPE_OF			( THE_WINDOW :WINDOW )				return WIN_TYPE;	--| RETOURNE LE TYPE DE FENETRE
+  function  LIST_OF			( THE_WINDOW :WINDOW )				return FLIST;	--| RETOURNE LA LISTE D UNE FENETRE (N A DE SENS QUE SI TYPE FOLDER_WIN)
+  procedure SET_EDIT_OF		( THE_WINDOW :WINDOW; EDITEUR :TE_HDL );				--| AFFECTE UN EDITEUR DE TEXTE A UNE FENETRE
+  function  EDIT_OF			( THE_WINDOW :WINDOW )				return TE_HDL;	--| RETOURNE L EDITEUR DE TEXTE DE LA FENETRE
+  procedure ACTIVATE_SCROLLERS	( FOR_WINDOW :WINDOW );						--| ACTIVE LES BARRES DE DEROULEMENT
+
+  function  FILE_OSTYPE		( INFO :WIN_INFO )					return OS_TYPE;	--| RETOURNE LE TYPE SYSTEME PRESENT DANS LE WIN_INFO (DU FICHIER DE LA FENETRE TYPE INFO)
+
+
+					--  CREATION ET DESTRUCTION DE LISTES
+      
+  procedure DISPOSE			( THE_LIST :in out FLIST );						--| DESTRUCTION DE LA LISTE
+
+
+					--  OPERATIONS SUR LES LISTES
+      
+  procedure DO_DRAW			( THE_LIST :FLIST );						--| TRACER TOUS LES ELEMENTS DE LISTE
+  procedure INVAL			( THE_LIST :FLIST );						--| INVALIDER TOUS LES ELEMENTS DE LISTE
+  procedure ON_LINE			( THE_LIST :FLIST );						--| DECLARER LA LISTE OFF LINE
+  procedure OFF_LINE		( THE_LIST :FLIST );						--| DECLARER LA LISTE ON LINE
+  procedure CALC_BOX		( OF_LIST :FLIST );							--| CALCULER L ENGLOBANT DE LA LISTE
+  procedure OPEN_ELEMENTS		( IN_LIST :FLIST );							--| OUVRIR LES ELEMENTS SELECTIONNES DE LA LISTE
+  procedure SELECT_ALL		( IN_LIST :FLIST );							--| SELECTIONNER TOUS LES ELEMENTS DE LA LISTE
+  procedure DESELECT_ALL		( IN_LIST :FLIST );							--| DESELECTIONNER TOUS LES ELEMENTS DE LA LISTE
+  procedure ADD			( FI :FINFO; NAME :STRING; TO :FLIST; ELT :out FELT_REF );			--| AJOUTER UN ELEMENT A UNE LISTE AVEC NOM ET FINFO
+  procedure DRAG			( THELIST :FLIST; START :POINT; LIMIT, EXTINCT :RECT;			--| DEPLACER LES ELEMENTS SELECTIONNES D UNE LISTE
+				  AXIS :WINDOWS.CONSTRAINT; LISTRGN :in out RGN_HDL;
+				  OFFSETVECT :out POINT; DRAGOK :out BOOLEAN );
+
+
+					--  OPERATIONS SUR LES ELEMENTS
+      
+  function  NEW_LOC_IN_LIST		( DL :FLIST; ELT :FELT_IDX; VIS :RECT )			return POINT;	--| TROUVER UNE PLACE DANS LA LISTE
+  procedure FIND_ELEMENT		( HIT_POINT :POINT; IN_LIST :FLIST; IN_NAME :out BOOLEAN; FOUND :out FELT_REF );--| TROUVER UN ELEMENT TOUCHE DANS LA LISTE
+  procedure NAME_RECT		( OF_ELEMENT :FELT_REF; NAMESTART :out POINT; R :out RECT );		--| CALCULER LE RECT DE NOM D UN ELEMENT
+  function  BOUNDARY		( OF_ELEMENT :FELT_REF )				return RGN_HDL;
+  procedure DO_DRAW			( THE_ELEMENT :FELT_REF );						--| TRACER UN SEUL ELEMENT
+  procedure DO_ERASE		( THE_ELEMENT :FELT_REF );						--| EFFACER UN SEUL ELEMENT
+  procedure DO_INVERT		( THE_ELEMENT :FELT_REF );						--| INVERSER UN SEUL ELEMENT
+  procedure DO_SELECT		( THE_ELEMENT :FELT_REF );						--| SELECTIONNER UN SEUL ELEMENT (L INVERSE)
+  procedure DESELECT		( THE_ELEMENT :FELT_REF );						--| DESELECTIONNER UN SEUL ELEMENT (REDESSINE NORMAL)
+  procedure SHOW_OPENED		( THE_ELEMENT :FELT_REF );						--| MONTRER OUVERT (GRISEE)
+  procedure SHOW_CLOSED		( THE_ELEMENT :FELT_REF );						--| MONTRER FERME (NORMALE)
+  procedure SET_MODIFIED		( THE_ELEMENT :FELT_REF );						--| INDIQUER MODIFIE
+      
+					--  INFORMATIONS
+      
+  procedure DRAW_INFO_CONTENT		( FOR_WINDOW :WINDOW );
+ -- PROCEDURE TREE_INFO	(FORFOLDER: FOLDER; NBFOL, NBFIL, TOTALPHYSIZE, TOTALLOGSIZE:OUT NATURAL);
+  procedure DO_LIRE_INFOS;
+
+
+					--  GESTION DES APPLICATIONS
+      
+ -- PROCEDURE INSTALL_EXE;
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+pragma PAGE;
+private
+--|.....................................................................................................................
+
+--|				LISTS		PRIVATE
+
+--|.....................................................................................................................
+      
+  type WIN_INFO_REC (WTYPE :WIN_TYPE := INFO_WIN )	is record
+				case WTYPE is
+				when FOLDER_WIN =>
+				  LIST_OF_WINDOW		: FLIST;					--| LA LISTE DES ELEMENTS CONTENUS DANS LE DOSSIER
+				when INFO_WIN =>
+				  FI			: FINFO;					--| L INFO DU SYSTEME FICHIER
+				  HEAP_SIZE_TEXT		: TE_HDL;					--| EDITEUR POUR TAILLE TAS
+				  ORIGIN_LIST		: FLIST;					--| LA LISTE DANS LAQUELLE EST L'ELEMENT DONT LA FENETRE INFORMATION EST LA VUE
+				  INFO_ORIGIN_INDEX		: FELT_IDX;				--| LE NUMERO DE RANG DE CET ELEMENT VISIONNE DANS LA LISTE
+				  CHN_NOM			: STRING(1..32);				--| CHAINE DU NOM DE L'ELEMENT PAR EX : 'ESSAI.P'
+				  CHN_TYPE		: STRING(1..64);				--| CHAINE DU TYPE DE L'ELEMENT PAR EX : 'DOCUMENT PROGRAMMEUR'
+				  CHN_TAILLES		: STRING(1..64);				--| CHAINE DES TAILLES DE L'ELEMENT
+				  CHN_TAILLE_TAS_SOUHAITE	: STRING(1..32);				--| CHAINE DE L'ESPACE MEMOIRE SOUHAITE POUR UNE APPLICATION
+				  CHN_TAILLE_TAS_MIN	: STRING(1..32);				--| CHAINE DE L'ESPACE MEMOIRE MINIMAL POUR UNE APPLICATION
+				  DATE_CREAT, DATEMODIF	: CALENDAR.TIME;				--| DATES CARACTERISTIQUES
+				when CLIP_WIN =>
+				  CLIP_TE_HDL		: TE_HDL;					--| EDITEUR DE LA FENETRE PRESSE PAPIER
+				end case;
+				end record;
+            
+  package WINFOS			is new MEMORY.HANDLES ( WIN_INFO_REC );					--| INFOS FENETRE DANS UN BLOC MOBILE
+  type WIN_INFO			is new WINFOS.HDL;							--| TYPE POUR LE PRIVE EXTERIEUR
+  NO_WIN_INFO			: constant WIN_INFO		:= null;					--| CONSTANTE POUR PAS DE WIN_INFO
+      
+      
+  DROPELT				: FELT_REF		:= (null, 1);				--| ELEMENT DANS LEQUEL ON DROPPE (DONNE AUSSI LA SECTION ET LA LISTE VIA LE PARLIST)
+  DROP_LIST			: FLIST;								--| LISTE DU DROP
+  APPL_OSTYPE			: OS_TYPE			:= ('A','P','P','L');			--| TYPE SYSTEME POUR APPLI
+      
+--======================================================================================================================
+end	LISTS;			use LISTS, LISTS.FLISTS;
+
+
+
+
+  TRASH_STR			: constant STRING		:= "Corbeille";
+  FEN_CLIP			: WINDOW			:= NO_WINDOW;				--| FENETRE PRESSE-PAPIER
+  ARROW				: DRAW.CURS_HDL;							--| CURSEUR FLECHE POUR LE COMMUTER (SERA POSITIONNE PAR FINDER A L'INITIALISATION)
+  ARROW_ON			: BOOLEAN			:= TRUE;					--| INDICATEUR DU TYPE DE CURSEUR (FLECHE AU DEPART)
+  use TEXT_EDIT;
+  
+--======================================================================================================================
+
+		package			EDIT_CMDS			is				--| TRAITEMENT DES COMMANDES D EDITION
+
+--======================================================================================================================
+
+  use TEXT_EDIT;
+  
+  type GENRE_EDITEUR_BUREAU	is ( EDITEUR_INFO, EDITEUR_NOM_LISTE );
+
+  ELT_EN_EDITION		: FELT_REF;
+  GENRE_D_ACTIVE_TE_HDL	: GENRE_EDITEUR_BUREAU;
+
+  procedure POSITIONNE_LE_MENU_EDITION;									--| REGLE LES POSSIBILITES DU MENU EDITION EN FONCTION DES SELECTIONS
+  procedure TRAITE_CMD_ANNULER;
+  procedure TRAITE_CMD_COUPER;
+  procedure TRAITE_CMD_COPIER;
+  procedure TRAITE_CMD_COLLER;
+  procedure TRAITE_CMD_EFFACER;
+  procedure TRAITE_CMD_TOUT_SELECTIONNER;
+  procedure TRAITE_CMD_MONTRE_PRESSE_PAPIER;
+
+  procedure ACTIVER_EDITION_NOM_ELEMENT		( EL :FELT_REF );						--| ACTIVER L EDITION D UN NOM D ELEMENT
+  procedure SUIVI_ELEMENT_NAME_EDIT		( CAR :CHAR );						--| SUIVI DE CETTE EDITION
+  procedure FIN_EDITION_NOM;										--| FIN DE L EDITION
+      
+--======================================================================================================================
+end EDIT_CMDS;		use EDIT_CMDS;
+
+
+
+
+
+  use DRAW, EVENTS, WINDOWS, MENUS, FILES;
+
+  BOOT_VOL			: VOLUME			:= NO_VOLUME;
+  DIR_SANS_TITRE_STR		: constant STRING		:= "Sans titre";
+  MUPTIME				: CALENDAR.TIME;
+  MUPLOC				: POINT;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure				POST_MOUNT			( VOL :VOLUME ) is
+
+  T			: FLISTS.TABLE_ELEMENTS renames DESKTOP_LIST.all.all.T;				--| POINTER LA PREMIERE PARTIE BUREAU
+  SYSTEM_PATH_STR		: constant STRING		:= "System";
+  FINDER_PATH_STR		: constant STRING		:= "Finder";
+  DESKTOP_STR		: constant STRING		:= "Desktop";
+  RGNELT			: RGN_HDL;
+  ELT_IDX			: FELT_IDX		:= DESKTOP_LIST.all.all.T'LAST;
+begin
+
+FIND_IDX:  
+  declare
+    V_PARCOURS		: VOLUME		:= FIRST_VOLUME;						--| PREMIER VOLUME DE LA LISTE DES VOLUMES
+  begin
+    if NEXT_VOL( V_PARCOURS ) = NO_VOLUME then BOOT_VOL := VOL; end if;
+    while V_PARCOURS /= VOL loop									--| PARCOURS A REBOURS DE LA LISTE JUSQU'A TROUVER LE VOLUME
+      ELT_IDX := ELT_IDX - 1;										--| DECREMENTE L'INDICE
+      V_PARCOURS := NEXT_VOL( V_PARCOURS );								--| VOLUME SUIVANT
+    end loop;
+  end FIND_IDX;
+
+--|	VOIR SI C'EST UN REMONTAGE APRES OFFLINE OU UN NOUVEAU MONTAGE
+  declare
+    VI			: VOL_INFO	:= FILES.GET_VOL_INFO( VOL );					--| PRENDRE LES INFOS DU VOLUME CONCERNE
+  begin
+    if VI.FLAGS( IS_OFFLINE ) then									--| LE VOLUME AVAIT ETE MIS HORS LIGNE (IL A ETE REMONTE)
+--|	REMONTAGE
+      if VOL = BOOT_VOL then										--| SI L'ON REMONTE LE VOLUME SYSTEME
+        OPEN( SYSTEM_FILE, IN_FILE, SYSTEM_PATH_STR );							--| REOUVRIR LE FICHIER RESSOURCE SYSTEME (SANS RECREER UNE CARTOGRAPHIE)
+        OPEN( FINDER_FILE, IN_FILE, FINDER_PATH_STR );							--| REOUVRIR LE FICHIER RESSOURCE BUREAU (SANS RECREER UNE CARTOGRAPHIE)
+      end if;
+      OPEN( DESKTOP_FILE, IN_FILE, DESKTOP_STR );								--| REOUVRIR LE FICHIER DESKTOP (SANS RECREER UNE CARTOGRAPHIE)
+      LISTS.ON_LINE( DESKTOP_LIST );									--| SIMPLEMENT INDIQUER QUE LES ICONES APPARTIENNENT A UN VOLUME EN LIGNE
+      RGNELT := LISTS.BOUNDARY( (DESKTOP_LIST, ELT_IDX) );							--| CALCULER LA REGION FRONTIERE DE L'ELEMENT
+      OFFSET_RGN( RGNELT, DESKTOP_LIST.all.all.T( ELT_IDX ).INFO.ICON_LOCUS );					--| CREER LA REGION DE L'ELEMENT, LA PLACER SUR LE PORT POUR L'INVALIDATION DE MISE A JOUR
+            
+    else
+					--  NOUVEAU MONTAGE
+      declare
+        NEW_SIZE		: NATURAL		:= FLISTS.GET_HANDLE_SIZE( DESKTOP_LIST ) + 1;			--| LA LISTE BUREAU VA AUGMENTER D'UNE UNITE
+      begin
+        FLISTS.SET_HANDLE_SIZE( DESKTOP_LIST, NEW_SIZE );							--| AJOUTER UNE PLACE DANS LA LISTE BUREAU POUR LE NOUVEL ELEMENT
+        declare
+          T		: FLISTS.TABLE_ELEMENTS	renames DESKTOP_LIST.all.all.T;			--| ACCEDER A LA TABLE DES ELEMENTS DE LISTE
+          FLE		: FLIST_ELT		renames  T( T'LAST );				--| LE DERNIER EST CELUI AJOUTE
+        begin
+          NAME_OF_VOL( VOL, FLE.NAME );									--| RECOPIER LE NOM DU VOLUME MONTE DANS L'ELEMENT
+          GET_F_INFO( ":", ROOT_FOLDER( VOL ), FLE.INFO );							--| ALLER CHERCHER L'INFORMATION DU DOSSIER RACINE
+          FLE.INFO.WIN := NO_WINDOW;									--| PAS DE FENETRE OUVERTE INITIALEMENT
+          FLE.INFO.ICON_LOCUS := NEW_LOC_IN_LIST( DESKTOP_LIST, FELT_IDX( NEW_SIZE ),				--| CHOISIR UN NOUVEL EMPLACEMENT POUR L'ICONE
+                      		 	GET_W_MGR_PORT.all.all.O.PORT_RECT );
+          FLE.INFO.SCROLL_POS := (0,0);									--| PAS DE DEROULEMENT
+          RGNELT := LISTS.BOUNDARY( (DESKTOP_LIST, T'LAST) );						--| CALCULER LA REGION FRONTIERE DE CE DERNIER ELEMENT AJOUTE
+          OFFSET_RGN( RGNELT, FLE.INFO.ICON_LOCUS );							--| LA PLACER SUR LE PORT POUR L'INVALIDATION DE MISE A JOUR
+        end;
+      end;
+            
+      declare
+        INUTILE	: FILES.FILE_TYPE;
+      begin
+        RESOURCES.OPEN_RES_FILE( INUTILE, DESKTOP_STR, ROOT_FOLDER( VOL ) );					--| ESSAYER D'OUVRIR LE FICHIER RESSOURCE DESKTOP SUR LE VOLUME QUI VIENT D'ETRE MONTE DANS LE REPERTOIRE RACINE (1)
+      exception
+        when IO_EXCEPTIONS.NAME_ERROR =>								--| LE FICHIER N'EXISTE PAS
+          RESOURCES.CREATE_RES_FILE( DESKTOP_STR, ROOT_FOLDER( VOL ) );					--| CREER CE FICHIER
+           declare
+             FI	: FINFO;
+           begin
+             GET_F_INFO( '#' & DESKTOP_STR, ROOT_FOLDER( VOL ), FI );
+             FI.FLAGS( INVISIBLE ) := TRUE;								--| RENDRE LE FICHIER INVISIBLE
+             SET_F_INFO( '#' & DESKTOP_STR, ROOT_FOLDER( VOL ), FI );
+           end;
+           FILES.FLUSH_VOL( VOL );									--| ECRIRE LE VOLUME POUR EVITER DE VOIR APPARA"TRE L'ELEMENT
+           RESOURCES.OPEN_RES_FILE( INUTILE, DESKTOP_STR, ROOT_FOLDER( VOL ) );					--| REESSAYER D'OUVRIR LE FICHIER RESSOURCE DESKTOP
+--|	RECONSTRUIRE LE BUREAU DANS LE DESKTOP
+--|	OUVRIR LES FENETRES CONSERVEES OUVERTES
+--      IF (LE.FI.FROPENCHAIN <> 0) THEN NULL; END IF;
+      end;
+            
+--    ELSE --IF (GET_ERROR <> NOERR) THEN GOTO FIN;			--| S'IL Y A PAS UNE ERREUR, ON TERMINE
+            
+--       GET_VOL_INFO ( PB );				--| LIRE L'INFORMATION DU VOLUME CONTENANT LE DESKTOP
+--       PB.VOLDESKTOPREFNUM := DESKTOP_FILEID;			--| METTRE LE DESKTOP_FILEID DANS LE VCB
+--       SET_VOL_INFO ( PB );				--| ECRIRE L'INFORMATION DU VOLUME CONTENANT LE DESKTOP
+--             
+--       BUILDDIRLIST (-1, 2, TRASH_LIST, WRECTINUTILE );			--| COMPLETER OU CREER LA LISTE CORBEILLE
+      CALC_BOX( TRASH_LIST );				--| CALCULER LE RECTANGLE ENGLOBANT DES ELEMENTS DE LA LISTE
+    end if;
+  end;
+         
+  declare
+    SAVE_PORT		: GRAF_PORT	:= GET_PORT;						--| CONSERVER LE PORT ACTUEL
+  begin
+    SET_PORT( GET_W_MGR_PORT );									--| ET PASSER AU PORT DU WINDOWS MANAGER
+    DESELECT_ALL( DESKTOP_LIST );									--| TOUT DESELECTIONNER SUR LE BUREAU
+    if CUR_LIST /= DESKTOP_LIST then									--| SI UNE AUTRE LISTE EST COURANTE
+      DESELECT_ALL( CUR_LIST );									--| TOUT DESELECTIONNER DANS CETTE EVENTUELLE LISTE
+    end if;	
+    DESKTOP_LIST.all.all.T(DESKTOP_LIST.all.all.T'LAST).INFO.FLAGS( SELECTED ) := TRUE;				--| MENTIONNER COMME SELECTIONNE L'ELEMENT MONTE
+    INVAL_RGN  ( RGNELT );										--| INVALIDER LA REGION DE L'ELEMENT
+    DISPOSE_RGN( RGNELT );										--| LIBERER LA REGION DE L'ICONE
+    SET_PORT   ( SAVE_PORT );										--| REVENIR AU PORT COURANT
+    ENABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( EJECTER ) );						--| AUTORISER L'EJECTION DU VOLUME JUSTE MONTE
+    ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( OUVRIR ) );						--| ON PEUT REOUVRIR L'ORIGINE
+    if VOL /= BOOT_VOL then
+      ENABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( INITIALISER ) );					--| AUTORISER LE FORMATTAGE POUR UN VOLUME AUTRE QUE CELUI DE DEMARRAGE
+    end if;
+  end;
+
+end	POST_MOUNT;
+
+
+
+
+
+--======================================================================================================================
+
+		package			MOVES			is
+
+--======================================================================================================================
+      
+  procedure EJECT_THROW_VOLUME	( VOL :FILES.VOLUME; EJECT, UNMOUNT :BOOLEAN );
+  procedure DESOFFLINE_VOLUME		( S :FLIST );
+  procedure DEPLACE_ELEMENTS		( WP, WFINALE :WINDOW; HITPOINT, OFFSETPT :POINT );
+  procedure UPDATE_VOL_LIST		( DL :FLIST );
+      
+--======================================================================================================================
+end MOVES;
+
+
+
+
+
+--======================================================================================================================
+
+		package			CLEANUP_CMDS		is
+
+--======================================================================================================================
+      
+  procedure TRAITE_CMD_VIDE_CORBEILLE;
+  procedure TRAITE_CMD_EJECTER;
+  procedure TRAITE_CMD_INITIALISER;
+  procedure TRAITE_CMD_REDEMARRER;
+  procedure TRAITE_CMD_ETEINDRE;
+     
+--======================================================================================================================
+end CLEANUP_CMDS;		use CLEANUP_CMDS;
+
+   
+   
+   
+   
+   
+--======================================================================================================================
+
+		package			COPY			is
+
+--======================================================================================================================
+      
+  procedure COPIE_LES_FICHIERS	( HLHS, HLHD :FLIST; DSTDIRID :FILES.FOLDER );
+      
+--======================================================================================================================
+end COPY;
+
+
+
+
+
+package body DESKMENUS	is separate;
+package body ICONS		is separate;
+package body LISTS		is separate;
+package body EDIT_CMDS	is separate;
+package body MOVES		is separate;
+package body CLEANUP_CMDS	is separate;
+package body COPY		is separate;
+   
+   
+   
+
+   
+--______________________________________________________________________________________________________________________
+
+	procedure				CREE_NOUVEAU_DOSSIER			is
+
+  use FILES;
+  ACTIVE_TE_HDL		: TE_HDL		renames FINDER_GLOBS.ACTIVE_TE_HDL;
+  SAVE_PORT		: GRAF_PORT	:= GET_PORT;
+  IN_FOLD			: FOLDER		:= CUR_LIST.all.all.E.FOLD;
+
+  procedure CREATION_INITIALE is
+  begin null;
+    FILES.CREATE ( DIR_SANS_TITRE_STR & ':', IN_FOLD );
+--GET_EXCEPTION;
+--  WHEN_IF ( USE_ERROR );
+--    DECLARE INDEX	: POSITIVE	:= 1;
+--    BEGIN
+--      LOOP
+--        BEGIN
+--          CREATE ( DIR_SANS_TITRE_STR & POSITIVE'IMAGE( INDEX ), CUR_LIST.FOLD );
+--          EXIT;
+--        EXCEPTION 
+--          WHEN USE_ERROR => INDEX:= INDEX + 1;			--| INDICE DE POSTFIXATION AUGMENTE
+--        END;
+--      END LOOP;
+--    END;
+  end CREATION_INITIALE;
+
+begin
+  SET_PORT( CUR_LIST.all.all.E.DRAW_PORT );
+  CREATION_INITIALE;										--| ON CHERCHE A CREER UN DOSSIER DU TYPE "DOSSIER SANS TITRE NN"
+  DESELECT_ALL( CUR_LIST );										--| S'IL Y A DES SELECTIONS DANS LA LISTE COURANTE ON ENLEVE TOUT
+      
+  declare
+    use CALENDAR, FILES;
+    LE			: FELT_REF;
+    FI			: FINFO;
+  begin
+    GET_F_INFO( DIR_SANS_TITRE_STR, IN_FOLD, FI );
+    FI.ICON_ID := TOOL_UTILS.FOLDER_ICON_ID;								--| ID D'ICONE REPERTOIR DANS LE FINFO
+    ADD( FI, DIR_SANS_TITRE_STR, CUR_LIST, LE );								--| AJOUTER L'ELEMENT A LA LISTE DES ELEMENTS EN COURS (OBTENIR UNE REF)
+    declare											--| OBTENIR UN LIEU POUR CETTE NOUVELLE REF
+      PORT		: GRAF_PORT	renames CUR_LIST.all.all.E.DRAW_PORT;
+      ICN_LOC		: POINT		:= NEW_LOC_IN_LIST( CUR_LIST, LE.IDX, PORT.all.all.O.PORT_RECT );
+    begin
+      FI.ICON_LOCUS := ICN_LOC;									--| NOUVEAU LIEU DANS LE FINFO POUR LE SYSTEME DE FICHIERS
+      CUR_LIST.all.all.T( LE.IDX ).INFO.ICON_LOCUS := ICN_LOC;						--| ET DANS LE FINFO DE LISTE
+    end;
+    SET_F_INFO( DIR_SANS_TITRE_STR, IN_FOLD, FI );							--| METTRE LE FINFO DU SYSTEME FICHIER
+    CALC_BOX ( CUR_LIST );										--| RECALCULER L'ENGLOBANT DE LA LISTE QUI A PU CHANGER
+    DO_SELECT( LE );										--| LE SELECTIONNER 
+    DO_DRAW  ( LE );										--| ET LE DESSINER
+    if (ACTIVE_TE_HDL /= null) and (GENRE_D_ACTIVE_TE_HDL = EDITEUR_NOM_LISTE) then				--| IL Y A UN NOM EN EDITION
+      FIN_EDITION_NOM;										--| TERMINER L'EDITION DE CE NOM LA
+    end if;
+    ACTIVER_EDITION_NOM_ELEMENT( LE );									--| COMMENCER L'EDITION DE CE NOM CI
+  end;
+  SET_PORT( SAVE_PORT );
+end;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			EXEC_FERMETURE			( F :in out WINDOW; DIRECT :BOOLEAN;
+								  INIT_LOC :POINT := (0,0) ) is	--| OPERE LA FERMETURE D'UNE FENETRE (A LA SOURIS OU AU RACCOURCI CLAVIER :DIRECT)
+  ACTIVE_TE_HDL		: TE_HDL	renames FINDER_GLOBS.ACTIVE_TE_HDL;
+
+  procedure SHOW_CLOSE_ORIGIN_OF_LIST( DL :FLIST ) is							--| QUAND ON FERME UNE FENETRE LISTE, ON RETABLIT L'ELEMENT ORIGINE A L'ETAT FERME
+  begin
+    if DL /= DESKTOP_LIST then									--| SI LA LISTE A LAQUELLE APPARTIENT L'ELEMENT N'EST PAS CELLE DU BUREAU (ELLE APPARTIENT A UNE FENETRE)
+      declare
+        ORIG_ELT		: FELT_IDX	:= DL.all.all.E.ORIG_ELT_IDX;					--| ALLER CHERCHER L'ELEMENT ORIGINE
+        ORIG_LIST		: FLIST		:= DL.all.all.NEXT;
+      begin
+        if ORIG_LIST /= null  then									--| S'IL EXISTE UNE ORIGINE ( OUVERTE)
+          declare
+            ORIG_PORT	: GRAF_PORT	renames ORIG_LIST.all.all.E.DRAW_PORT;
+          begin
+            SET_PORT( ORIG_PORT );									--| PRENDRE LE PORT DE L'ELEMENT ORIGINE DE LA FENETRE ET S'Y METTRE
+            if ORIG_PORT = GET_W_MGR_PORT then								--| SI CE PORT EST CELUI DU MANAGER
+              CLIP_RECT ( ORIG_PORT.all.all.O.PORT_RECT );							--| RECONSTITUER SON CLIP FREQUEMMENT MODIFIE
+              CLIP_ABOVE( NO_WINDOW );
+            end if;
+            SHOW_CLOSED ( (ORIG_LIST,ORIG_ELT) );								--| INDIQUER LA FERMETURE DE L'ELEMENT ORIGINE ASSOCIE A LA LISTE COURANTE
+          end;
+        end if;
+      end;
+    end if;
+  end;
+      
+begin
+  if not DIRECT then										--| SI L'ON NE FERME PAS PEREMPTOIREMENT (FERMETURE A LA SOURIS)
+    declare
+      FERMETURE		: BOOLEAN		:= TRACK_GO_AWAY( F, INIT_LOC );				--| ON SUIT LA SOURIS POUR SAVOIR S'IL FAUT FERMER
+    begin 
+      if not FERMETURE then return; end if;								--| SI L'ON NE FERME PAS, SORTIR
+    end;
+  end if;
+
+  declare
+    GENRE_FEN		: WIN_TYPE	:= TYPE_OF( F );						--| DE QUEL GENRE EST LA FENETRE FERMEE ?
+  begin
+
+    if GENRE_FEN = FOLDER_WIN then									--| POUR UNE FENETRE REPERTOIRE
+      declare
+        LDF		: FLIST		:= LIST_OF( F );						--| PRENDRE SA LISTE BUREAU
+      begin
+        SHOW_CLOSE_ORIGIN_OF_LIST( LDF );								--| MONTRER L'ORIGINE DE LA LISTE COMME FERMEE
+        ENABLE_ITEM ( M_FICHIER, ELT_MENU_FICHIER'POS( OUVRIR ));						--| ON PEUT REOUVRIR L'ORIGINE
+        DISABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( FERMER ) );						--| PLUS RIEN A FERMER
+        MOVES.UPDATE_VOL_LIST( LDF );									--| METTRE A JOUR LES VOLUMES CONCERNES PAR LA LISTE
+        if LDF /= TRASH_LIST then									--| SI LA LISTE N'EST PAS CELLE DE LA CORBEILLE
+          DISPOSE( LDF );										--| ON LA DETRUIT (CONSERVER LA LISTE CORBEILLE POUR POUVOIR LA PRESENTER VOLUMES EJECTES)
+        end if;
+      end;
+
+    elsif GENRE_FEN = INFO_WIN then
+      if LISTS.FILE_OSTYPE( INFO( F ) ) = ('A','P','P','L') then						--| SI L'ON A UNE FENETRE INFORMATION POUR UNE APPLICATION
+        declare
+          EDIT_TAILLE_TAS	: TE_HDL		:= EDIT_OF( F );
+        begin
+          if EDIT_TAILLE_TAS = ACTIVE_TE_HDL then								--| SI LE TEXTE COURANT EST CELUI DE LA TAILLE MEMOIRE
+            TE_DEACTIVATE( ACTIVE_TE_HDL );								--| DESACTIVER LE TEXTE COMMENTAIRE
+            ACTIVE_TE_HDL := null;									--| PLUS DE TEXTE EN EDITION
+          end if;
+          TE_DISPOSE( EDIT_TAILLE_TAS );								--| RELACHER LE COMMENTAIRE ASSOCIE A LA FENETRE INFO
+        end;
+      end if;
+               
+    elsif GENRE_FEN = CLIP_WIN then									--| FENETRE PRESSE-PAPIER
+      ENABLE_ITEM ( M_EDITION, ELT_MENU_EDITION'POS ( MONTRE_PRESSE_PAPIER ) );					--| REAUTORISER L'OUVERTURE DU PRESSE PAPIER
+      declare
+        EDITCLIP		: TE_HDL		:= EDIT_OF( F );						--| EDITEUR EVENTUEL POUR LE PRESSE-PAPIER
+      begin
+        if EDITCLIP /= null then									--| S'IL Y A UN EDITEUR POUR LE CLIPBOARD
+          TE_DISPOSE( EDITCLIP );									--| LE DETRUIRE
+        end if;
+        FEN_CLIP := NO_WINDOW;									--| LE PRESSE PAPIER N'EST PLUS SUR LE BUREAU
+      end;
+    end if;
+
+    declare
+      WINFO		: WIN_INFO	:= INFO( F ); 
+    begin
+      LISTS.DISPOSE( WINFO );										--| LIBERER L'INFORMATION DE FENETRE
+    end;
+  end;
+
+  DISPOSE_WINDOW( F );										--| DESTRUCTION DE LA FENETRE FERMEE
+      
+  declare
+    FRONT			: WINDOW		:= FRONT_WINDOW;						--| PRENDRE LA NOUVELLE FRONTALE
+  begin
+    if FRONT = NO_WINDOW then										--| PLUS DE FENETRE SUR LE BUREAU
+      DISABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( RANGE_WINDOW ) );					--| PLUS RIEN A RANGER DANS CE CAS
+      DISABLE_ITEM( M_FICHIER,   ELT_MENU_FICHIER'POS  ( FERMER ));						--| PLUS RIEN A FERMER NON PLUS
+      DISABLE_ITEM( M_FICHIER,   ELT_MENU_FICHIER'POS  ( NOUVEAU_DOSSIER ) );					--| PAS DE CREATION DE REPERTOIRE SUR LE BUREAU (UNIQUEMENT LES VOLUMES)
+      ENABLE_ITEM ( M_EDITION,   ELT_MENU_EDITION'POS  ( TOUT_SELECTIONNER ));					--| SELECTALL POSSIBLE SUR LE BUREAU (IL Y A AU MOINS LA CORBEILLE)
+      CUR_LIST := DESKTOP_LIST;									--| S'IL N'Y A PLUS DE FENETRE, LA LISTE COURANTE EST LA LISTE BUREAU
+    else												--| IN Y A ENCORE UNE FENETRE
+      declare
+        GENRE_FEN		: WIN_TYPE	:= TYPE_OF( FRONT );					--| PRENDRE SON TYPE
+      begin
+        if GENRE_FEN = FOLDER_WIN then									--| POUR UNE FENETRE REPERTOIRE
+          declare
+            LDF		: FLIST		:= LIST_OF( FRONT );					--| PRENDRE SA LISTE
+          begin
+            if LDF.all.all.T'LENGTH /= 0 then								--| S'IL Y A DES ELEMENTS
+              ENABLE_ITEM( M_EDITION, ELT_MENU_EDITION'POS( TOUT_SELECTIONNER ) );				--| SELECT_ALL POSSIBLE
+            end if;
+            ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( NOUVEAU_DOSSIER ) );					--| AUTORISER LA CREATION DE DOSSIER
+            CUR_LIST := LDF;										--| LA LISTE COURANTE DEVIENT CELLE DE LA FENETRE REPERTOIRE FRONTALE
+          end;
+        else											--| LA FRONTALE EST UNE FENETRE INFO OU PRESSE-PAPIER
+          DISABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( NOUVEAU_DOSSIER ) );					--| POUR LES AUTRES FENETRES INTERDIRE LA CREATION DE DOSSIER
+          CUR_LIST := DESKTOP_LIST;									--| S'IL N'Y A PLUS DE FENETRE DOSSIER, LA LISTE COURANTE EST LA LISTE BUREAU
+        end if;
+      end;
+    end if;
+  end;
+end EXEC_FERMETURE;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			REPORTE_PORTRECT			( F :WINDOW ) is			--| POUR LA RETAILLE ET LE TIRAGE DE FENETRE
+
+begin
+  if TYPE_OF( F ) = FOLDER_WIN then									--| POUR UNE FENETRE REPERTOIRE
+    declare
+      PORT		: GRAF_PORT	:= PORT_OF ( F );						--| PORT DE LA FENETRE
+      PORT_RECT		: RECT		:= PORT.all.all.O.PORT_RECT;					--| PRENDRE LE RECTANGLE PORT FENETRE DONNE EN COORDONNEES LOCALES
+      LIF			: FLIST		:= LIST_OF ( F );						--| LISTE BUREAU DE LA FENETRE
+      ELT			: FELT_IDX	:= LIF.all.all.E.ORIG_ELT_IDX;				--| INDICE D'ELEMENT ORIGINE
+      ORIG_LST		: FLIST		:= LIF.all.all.NEXT;					--| LA LISTE PARENTE EST DANS LE CHAMP NEXT DE LA HDL TABLE
+    begin 
+      if ORIG_LST /= null then									--| S'IL Y A UNE LISTE ORIGINE POUR LA FENETRE
+        OFFSET_RECT( PORT_RECT, - PORT.all.all.O.PORT_BITS.BOUNDS.TOP_LEFT );					--| METTRE EN GLOBAL LE RECTANGLE DU PORT 
+        declare
+          FI		: FINFO		renames ORIG_LST.all.all.T(ELT).INFO;				--| ACCEDER AU FINFO DE L'ELEMENT ORIGINE
+        begin
+          ORIG_LST.all.all.E.MODIFIED := TRUE;								--| INDIQUER QUE LA LISTE A ETE MODIFIEE
+          FI.WIN_PORT_RECT := PORT_RECT;								--| METTRE A JOUR SON RECTANGLE DE FENETRE
+          FI.FLAGS( MODIFIED ) := TRUE;									--| INDIQUER QUE L'ELEMENT A ETE MODIFIE
+        end;
+      end if;
+    end;
+  end if;
+
+end	REPORTE_PORTRECT;
+
+--______________________________________________________________________________________________________________________
+
+	procedure			ETAT_SELECTION_ORIGIN_OF_LIST		( DL :FLIST; SELSTATE :BOOLEAN ) is
+
+begin
+  if ( DL /= null ) and ( DL /= DESKTOP_LIST ) then							--| S'IL Y A UNE LISTE COURANTE ET QUE CE N'EST PAS CELLE DU BUREAU (IL FAUT UNE ORIGINE)
+    declare
+      ORIGELT		: FELT_REF	:= (DL.all.all.NEXT, DL.all.all.E.ORIG_ELT_IDX);			--| DETERMINER L'ELEMENT ORIGINE
+    begin
+      if ORIGELT /= (null,1) then									--| S'IL EXISTE UNE LISTE ORIGINE (OUVERTE)
+        declare
+          SAVE_PORT		: GRAF_PORT	:= GET_PORT;						--| SAUVER LE PORT ACTUEL
+          ORIGLIST		: FLIST		:= DL.all.all.NEXT;						--| PRENDRE LA LISTE ORIGINE DANS LE CHAMP NEXT
+        begin
+          SET_PORT( ORIGLIST.all.all.E.DRAW_PORT );							--| SE METTRE SUR LE PORT GRAPHIQUE DE L'ICONE
+          if ORIGLIST = DESKTOP_LIST then								--| SI L'ORIGINE EST SUR LE BUREAU
+            CLIP_RECT   ( GET_W_MGR_PORT.all.all.O.PORT_RECT );						--| METTRE LA DECOUPE SUR LE RECTANGLE DE PORT
+            CLIP_ABOVE  ( NO_WINDOW );									--| RECONSTITUER LE CLIP FREQUEMMENT MODIFIE DU BUREAU
+            DESELECT_ALL( ORIGLIST );									--| IL PEUT Y AVOIR UN ELEMENT BUREAU AUTRE SELECTIONNE SANS COMMUTATION DE LISTE COURANTE (INSERTION DE DISQUE)
+            if SELSTATE then										--| ON DEMANDE A SELECTIONNER
+              DO_SELECT ( ORIGELT );									--| SELECTIONNER L'ELEMENT ORIGINE
+            end if;
+          else											--| AUTRE LISTE QUE LE BUREAU
+            if SELSTATE then										--| SELECTIONNER OU NON L'ELEMENT ORIGINE ASSOCIE A LA LISTE COURANTE
+              DO_SELECT( ORIGELT ); 
+            else
+              DESELECT( ORIGELT );
+            end if;
+          end if;
+          SET_PORT( SAVE_PORT );									--| RESTAURER LE PORT GRAPHIQUE COURANT
+        end;
+      end if;
+    end;
+  end if;
+
+end	ETAT_SELECTION_ORIGIN_OF_LIST;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			SELECT_ORIGINE			( F :WINDOW ) is
+
+  ACTIVE_TE_HDL		: TE_HDL		renames FINDER_GLOBS.ACTIVE_TE_HDL;
+begin
+  if (ACTIVE_TE_HDL /= null) and (GENRE_D_ACTIVE_TE_HDL = EDITEUR_NOM_LISTE) then				--| IL Y A UN NOM EN EDITION
+    FIN_EDITION_NOM;										--| TERMINER L'EDITION DE CE NOM LA PARCE QUE L'ON A CLIQUE DANS DRAG OU GROW
+  end if;
+  ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( FERMER ) );							--| ON ARRIVE ICI PARCE QU'UNE  EST CHOISIE, IL EST POSSIBLE DE FERMER QUELQUECHOSE
+  declare
+    FRONT			: WINDOW		:= FRONT_WINDOW;
+  begin
+    if F /= FRONT then										--| SI LA FENETRE TRAITEE N'EST PAS LA FRONTALE
+      if TYPE_OF( FRONT ) = FOLDER_WIN then								--| POUR UNE FENETRE REPERTOIRE
+        ETAT_SELECTION_ORIGIN_OF_LIST( LIST_OF( FRONT ), FALSE );						--| DESELECTIONNER L'ORIGINE DE LA LISTE
+      end if;
+    end if;
+  end;
+      
+  if TYPE_OF( F ) = FOLDER_WIN then									--| POUR UNE FENETRE REPERTOIRE
+    CUR_LIST := LIST_OF( F );										--| PRENDRE SA LISTE COMME COURANTE
+    if (CUR_LIST /= TRASH_LIST) then									--| FENETRE REPERTOIRE NON CORBEILLE
+      ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( NOUVEAU_DOSSIER ) );					--| CREATION DE DOSSIER POSSIBLE	
+    end if;
+    ETAT_SELECTION_ORIGIN_OF_LIST( CUR_LIST, TRUE );							--| SELECTIONNER L'ORIGINE DE LA LISTE CHOISIE
+  else												--| FENETRE CLIP OU INFORMATION
+    CUR_LIST := null;										--| PAS DE LISTE COURANTE
+    DISABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( NOUVEAU_DOSSIER ) );					--| PAS DE CREATION DE DOSSIER
+  end if;
+end SELECT_ORIGINE;
+
+
+
+
+
+--======================================================================================================================
+
+		package			SCROLLERS				is
+
+--======================================================================================================================
+      
+  function TEST_ET_ACTION_BARRES ( PT :POINT; F :WINDOW ) return BOOLEAN;
+      
+--======================================================================================================================
+end SCROLLERS;			use SCROLLERS;
+package body SCROLLERS is separate;			pragma PAGE;
+
+
+
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			TRAITE_CLIC_CONTENU			( OU :WIN_ZONE; F :WINDOW;
+								  EVT :EVENTS. EVENT_RECORD ) is
+
+  use MENUS, TEXT_EDIT;
+  LISTE_CONCERNEE		: FLIST;
+  PT_INITIAL		: POINT;
+         
+--______________________________________________________________________________________________________________________
+
+	procedure			CLIC_IN_ICON_OF_ELEMENT		( WI :WINDOW; WF :in out WINDOW;
+								  LE :FELT_REF; CLIC_PT : POINT;
+								  PT_FINAL :in out POINT ) is
+
+    use MENUS;
+    DINFO			: FINFO			renames LE.LST.all.all.T( LE.IDX ).INFO;
+  begin
+    if not DINFO.FLAGS( SELECTED ) then									--| SI LE DIT ELEMENT N'EST PAS DEJA SELECTIONNE
+      if not EVT.MODIF( MAJUSCULE ) then								--| ET S'IL N'Y A PAS D'EXTENSION DE SELECTION
+        declare
+          CL		: FLIST			:= CUR_LIST; 
+        begin
+          DESELECT_ALL( CL );										--| DESELECTIONNER TOUT LE MONDE
+        end;
+      end if;
+      DO_SELECT( LE );										--| SELECTIONNER L'ELEMENT
+      ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( OUVRIR ) );						--| UN ELEMENT SELECTIONNE EST SUSCEPTIBLE D'ETRE OUVERT
+            
+      if CUR_LIST = DESKTOP_LIST then									--| ON EST SUR LE BUREAU DANS UNE ICONE
+        if not EVT.MODIF( MAJUSCULE ) then
+          DISABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( EJECTER ) );					--| ET S'IL N'Y A PAS D'EXTENSION DE SELECTION, PLUS D'EJECTION (PLUS DE VOLUME SELECTIONNE)
+          if DINFO.ICON_ID = TOOL_UTILS.DISK_ICON_ID then							--| SI L'ON A CHOISI UN VOLUME DISQUETTE
+            ENABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( EJECTER ) );					--| ON PEUT L'EJECTER
+          end if;
+          if FILES."/=" ( PARVOL ( LE.LST.all.all.E.FOLD ), BOOT_VOL ) then					--| LE VOLUME CHOISI N'EST PAS CELUI DE DEMARRAGE
+            ENABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS ( INITIALISER ) );				--| ON PEUT LE FORMATTER
+          else DISABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS ( INITIALISER ) );				--| SINON ON NE PEUT PAS LE FORMATTER
+          end if;
+        else DISABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS ( EJECTER ) );					--| ON A CLIQUE SUR LA CORBEILLE
+        end if;
+      end if;
+    end if;
+         
+    declare
+      WPR			: RECT		:= GET_W_MGR_PORT.all.all.O.PORT_RECT;
+      LISTRGN		: RGN_HDL		:= NEW_RGN;
+      OFS			: POINT;
+      DRAGOK		: BOOLEAN;
+      PT_INITIAL		: POINT		:= CLIC_PT;
+    begin
+      LISTS.DRAG( CUR_LIST, PT_INITIAL, WPR, WPR, NO_CONSTRAINT, LISTRGN, OFS, DRAGOK );				--| SUIVRE LE GLISSEMENT ET RENDRE LE DECALAGE DANS LE PORT AWMANAGER
+      if DRAGOK then										--| IL Y A EU UN GLISSEMENT SUPERIEUR A 4 PIXELS
+        PT_INITIAL := LOCAL_TO_GLOBAL( PT_INITIAL );							--| REMETTRE LE POINT DE DEPART EN COORDONNEES GLOBALES
+        PT_FINAL   := PT_INITIAL + OFS;									--| DETERMINER LE POINT FINAL EN COORDONNEES GLOBALES
+        declare
+          OUFINAL		: WIN_ZONE;
+        begin
+          FIND_WINDOW( PT_FINAL, WF, OUFINAL );								--| CHERCHER L'EMPLACEMENT DU POINT FINAL DONNE EN COORDONNEES GLOBALES ET DONNER LE PORT CONCERNE
+          if OUFINAL /= IN_SYS_WIN then									--| POUR UNE FENETRE NON SYSTEME
+            declare
+              P		: GRAF_PORT	:= PORT_OF ( WF );
+            begin
+              PT_INITIAL := GLOBAL_TO_LOCAL( PT_INITIAL );							--| REPLACER LE POINT INITIAL EN COORDONNEES LOCALES DANS SON PORT INITIAL
+              SET_PORT( P );
+              PT_FINAL := GLOBAL_TO_LOCAL( PT_FINAL ); 
+              MOVES.DEPLACE_ELEMENTS( WI, WF, PT_INITIAL, PT_FINAL );						--| DEPLACER LES ELEMENTS SELECTIONNES DU PORT INITIAL AU PORT FINAL
+              if P /= GET_W_MGR_PORT then
+                OFFSET_RGN( LISTRGN, - P.all.all.O.PORT_BITS.BOUNDS.TOP_LEFT );					--| PLACER LA REGION DE LA LISTE (QUI A ETE MISE EN GLOBAL PAR DRAG) SUR LE PORT LOCAL DESTINATION
+              end if;
+            end;
+            INVAL_RGN( LISTRGN );									--| METTRE LA REGION DE LA LISTE APRES DEPLACEMENT EN REGION DE MISE A JOUR
+            DISPOSE_RGN( LISTRGN );									--| LIBERER LA REGION DE LISTE
+          end if;
+        end;
+      else											--| PAS DE GLISSEMENT SIGNIFICATIF
+        declare
+          ECART		: POINT		:= EVT.WHERE - MUPLOC;					--| ECARTS ENTRE LE CLIQUE ET LA REMONTEE
+          DOUBLEDUR		: DURATION	:= EVENTS.GET_DBL_TIME;
+          DT		: DURATION	:= CALENDAR."-"( EVT.TIME , MUPTIME );
+          use CALENDAR;
+        begin
+          if ECART.H < 0 then ECART.H := -ECART.H; end if;							--| METTRE EN VALEUR ABSOLUE
+          if ECART.V < 0 then ECART.V := -ECART.V; end if;							--| METTRE EN VALEUR ABSOLUE
+          if (ECART.H < 4) and (ECART.V < 4) and (DT < DOUBLEDUR) then					--| SI ECARTS ASSEZ PETITS EN ESPACE ET EN TEMPS, ON A UN DOUBLE CLIC
+            declare
+              CL		: FLIST		:= CUR_LIST; 
+            begin
+             OPEN_ELEMENTS ( CL );									--| FAIRE L'OUVERTURE DES ELEMENTS SELECTIONNES
+            end;
+          end if;
+        end;
+        WF := FRONT_WINDOW;										--| PRENDRE LA FENETRE FRONTALE
+        if WF /= NO_WINDOW and then HILITED( WF ) then							--| IN Y EN A UNE ET ELLE EST ACTIVEE
+          ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( FERMER ) );						--| SI A LA SUITE DES OUVERTURES IL Y A UNE FENETRE FERMABLE, AUTORISER LE MENU QUI POUVAIT ETRE INTERDIT
+          if TYPE_OF( WF ) = FOLDER_WIN then								--| SI LA FENETRE FRONTALE EST UNE FENETRE REPERTOIRE
+            ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( NOUVEAU_DOSSIER ) );					--| AUTORISER LA CREATION DE REPERTOIRE
+          end if;
+        end if;
+      end if;
+    end;
+  end	CLIC_IN_ICON_OF_ELEMENT;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			TRAITE_ELEMENT_TOUCHE			is
+
+    ACTIVE_TE_HDL		: TE_HDL	renames FINDER_GLOBS.ACTIVE_TE_HDL;
+    EL			: FELT_REF;
+    DANS_NOM		: BOOLEAN;
+  begin
+    FIND_ELEMENT( PT_INITIAL, CUR_LIST, DANS_NOM, EL );							--| RECHERCHER UN EVENTUEL ELEMENT POINTE
+
+    if ACTIVE_TE_HDL /= null then									--| IL Y A UN NOM EN EDITION (ON EST RESTE DANS LA MEME LISTE QUE LA COURANTE)
+      if (EL /= EDIT_CMDS.ELT_EN_EDITION) or not(DANS_NOM) then						--| SI CE N'EST PAS CELUI POINTE OU QUE C'EST LE MEME MAIS QUE L'ON EST HORS DU NOM
+        FIN_EDITION_NOM;										--| TERMINER L'EDITION
+      end if;
+    end if;
+         
+--| LE CHOIX D'UN ELEMENT DANS UNE FENETRE PROVOQUE LA DESELECTION DE L'ELEMENT ASSOCIE A LA FENETRE
+    if EL /= (null,1) then										--| UN ELEMENT EST CHOISI
+      ETAT_SELECTION_ORIGIN_OF_LIST( CUR_LIST, FALSE );							--| LE PARENT DE LA LISTE DANS LAQUELLE IL EST PRIS EST ETEINT
+      ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS ( OUVRIR ) );						--| IL EST POSSIBLE D'OUVRIR L'ELEMENT
+      if DANS_NOM then										--| ON A CLIQUE SUR LE NOM DE L'ICONE
+        if ACTIVE_TE_HDL = null then									--| S'IL N'Y A PAS D'EDITION EN COURS
+          ACTIVER_EDITION_NOM_ELEMENT( EL );								--| ACTIVER L'EDITION DE NOM
+        else											--| S'IL Y A DEJA UNE EDITION EN COURS
+          TE_CLICK( PT_INITIAL, FALSE, ACTIVE_TE_HDL );							--| TRAITER LE CLIQUE EN TEXTE
+          POSITIONNE_LE_MENU_EDITION;									--| ET POSITIONNER LES ITEMS DU MENU D'EDITION
+        end if;
+      else
+        declare
+          WF	: WINDOW;
+          PT_FINAL	: POINT;
+        begin
+          CLIC_IN_ICON_OF_ELEMENT( F, WF, EL, PT_INITIAL, PT_FINAL );						--| TRAITER LE CLIC DANS L'ICONE POUR LE TIRAGE OU L'OUVERTURE
+        end;
+      end if;
+            
+--| LE CLIC DANS UNE FENETRE REPERTOIRE HORS DE TOUT ELEMENT PROVOQUE UNE DESELECTION DANS LA LISTE COURANTE DE CE REPERTOIRE ET LA SELECTION DE L'ELEMENT ASSOCIE A LA FENETRE (SAUF S'IL Y A EXTENSION DE SELECTION)
+    else												--| AUCUN ELEMENT N'EST CHOISI
+      if not EVT.MODIF( MAJUSCULE ) then								--| PAS D'EXTENSION DE SELECTION
+        declare
+          LC		: FLIST	:= CUR_LIST; 
+        begin
+          DESELECT_ALL( LC );										--| TOUT DESELECTIONNER
+        end;
+        DISABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( OUVRIR ) );						--| AUCUN ELEMENT SELECTIONNE N'EST SUSCEPTIBLE D'ETRE OUVERT
+      end if;
+      if OU /= IN_DESK then										--| UN CLIC DANS UNE  MAIS SUR AUCUN ELEMENT
+        ETAT_SELECTION_ORIGIN_OF_LIST( CUR_LIST, TRUE );							--| SELECTIONNER LE PARENT DE SA LISTE S'IL EST PRESENT DANS UNE LISTE
+        ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS ( FERMER ) );						--| IL EST POSSIBLE DE FERMER LA FENETRE CHOISIE
+      end if;
+    end if;
+
+  end	TRAITE_ELEMENT_TOUCHE;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			TRAITE_FENETRE_DOSSIER			is
+
+    ACTIVE_TE_HDL		: TE_HDL		renames FINDER_GLOBS.ACTIVE_TE_HDL;
+  begin
+    LISTE_CONCERNEE := LIST_OF( F );									--| LA LISTE CONCERNEE EST CELLE DE LA FENETRE
+         
+    if LISTE_CONCERNEE = TRASH_LIST then
+      DISABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( NOUVEAU_DOSSIER ) );					--| SI L'ON A CLIQUE DANS LA CORBEILLE PAS DE CREATION DE DOSSIER
+    else												--| SINON, AUTRE FENETRE REPERTOIRE
+      ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( NOUVEAU_DOSSIER ) );					--| CREATION DE DOSSIER POSSIBLE
+      ENABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( EJECTER ) );						--| AUTORISER L'EJECTION D'UN VOLUME ASSOCIE A LA FENETRE EN AVANT PLAN
+    end if;
+    if FILES."/=" ( FILES.PARVOL( LISTE_CONCERNEE.all.all.E.FOLD ), BOOT_VOL ) then				--| LE VOLUME CHOISI N'EST PAS CELUI DE DEMARRAGE
+      ENABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( INITIALISER ) );					--| ON PEUT LE FORMATTER
+    else
+      DISABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( INITIALISER ) );					--| SINON ON NE PEUT PAS LE FORMATTER
+    end if;
+            
+    if LISTE_CONCERNEE /= CUR_LIST then									--| SI LE POINTE INTERESSE UNE AUTRE LISTE QUE CELLE COURAMMENT UTILISEE
+      if ACTIVE_TE_HDL /= null then									--| S'IL Y AVAIT UN NOM EN EDITIONS (DANS CETTE LISTE)
+        EDIT_CMDS.FIN_EDITION_NOM;									--| Y METTRE FIN
+      end if;
+              
+      declare
+        LC		: FLIST		:= CUR_LIST; 
+      begin
+        DESELECT_ALL( LC );										--| TOUT DESELECTIONNER DANS CETTE LISTE
+      end;
+               
+      ETAT_SELECTION_ORIGIN_OF_LIST( CUR_LIST, FALSE );							--| ET DESELECTIONNER SON PARENT S'IL EST PRESENT DANS UNE LISTE
+      CUR_LIST := LISTE_CONCERNEE; 									--| PUIS MENTIONNER LA LISTE POINTEE COMME LISTE COURANTE
+    end if;
+         
+    TRAITE_ELEMENT_TOUCHE;
+         
+  end	TRAITE_FENETRE_DOSSIER;
+
+
+begin
+  PT_INITIAL :=  EVT.WHERE;										--| POINT INITIAL LE LIEU DU CLIC
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|	CLIC DANS LE FOND DE BUREAU
+  if OU = IN_DESK then										--| SI ON A CLIQUE DANS LE BUREAU
+    SET_PORT( GET_W_MGR_PORT );									--| PASSER AU PORT FENETRES
+    LISTE_CONCERNEE := DESKTOP_LIST;									--| LA LISTE BUREAU EST CONCERNEE
+    if CUR_LIST /= DESKTOP_LIST then									--| ON VIENT D'UNE LISTE DIFFERENTE DU BUREAU VERS LE BUREAU
+      DESELECT_ALL( CUR_LIST );									--| TOUT DESELECTIONNER DANS LA LISTE COURANTE NON BUREAU
+      CUR_LIST := DESKTOP_LIST;									--| PASSER A LA LISTE BUREAU
+      DISABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( EJECTER ) );						--| LE POINTE TOMBE HORS D'UN VOLUME, PLUS D'EJECTION
+    end if;
+
+    CLIP_RECT ( GET_W_MGR_PORT.all.all.O.PORT_RECT );							--| RECONSTITUER SON CLIP FREQUEMMENT MODIFIE
+    CLIP_ABOVE( NO_WINDOW );
+    PT_INITIAL := GLOBAL_TO_LOCAL( PT_INITIAL );
+    TRAITE_ELEMENT_TOUCHE;
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|	CLIC DANS UNE FENETRE
+  else												--| ON A CLIQUE DANS LE CONTENU D'UNE FENETRE
+    declare
+      GENRE_FEN		: WIN_TYPE	:= TYPE_OF ( F );						--| GENRE DE LA FENETRE CLIQUEE
+    begin
+      SELECT_WINDOW ( F );										--| METTRE LA FENETRE EN AVANT
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|	CLIC DANS UNE FENETRE DOSSIER
+      if GENRE_FEN = FOLDER_WIN then									--| POUR UNE FENETRE REPERTOIRE
+        PT_INITIAL := GLOBAL_TO_LOCAL( PT_INITIAL );							--| METTRE LE POINT DE CLIQUE INITIAL EN COORDONNEES LOCALES DU PORT FENETRE
+        if TEST_ET_ACTION_BARRES( PT_INITIAL, F ) then							--| REGARDER SI LE CLIQUE INTERESSE LES BARRES DE DEFILEMENT
+          return;											--| TERMINE SI ON A CLIQUE UNE BARRE DE DEFILEMENT
+        end if;
+        TRAITE_FENETRE_DOSSIER;									--| TRAITEMENT POUR UNE FENETRE DOSSIER
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|	CLIC DANS UNE FENETRE PRESSE-PAPIER OU D'INFORMATION
+      elsif (GENRE_FEN = CLIP_WIN) or (GENRE_FEN = INFO_WIN) then
+        ETAT_SELECTION_ORIGIN_OF_LIST( CUR_LIST, FALSE );
+        CUR_LIST := null;
+        DISABLE_ITEM ( M_FICHIER, ELT_MENU_FICHIER'POS( NOUVEAU_DOSSIER ) );					--| PAS DE LISTE NI DE CREATION DE NOUVEAU DOSSIER 
+        if GENRE_FEN = INFO_WIN then
+          if LISTS.FILE_OSTYPE( INFO( F ) ) = ('A','P','P','L') then
+            declare
+              EDITEUR		: TE_HDL		:= EDIT_OF( F );
+              PT_INITIAL		: POINT		:= EVT.WHERE;					--| TRANSFORMER LE POINT
+              SAVE_PORT		: GRAF_PORT	:= GET_PORT;
+              ACTIVE_TE_HDL		: TE_HDL		renames FINDER_GLOBS.ACTIVE_TE_HDL;
+            begin
+              SET_PORT( PORT_OF( F ) );
+              PT_INITIAL := GLOBAL_TO_LOCAL( PT_INITIAL );
+              SET_PORT( SAVE_PORT );
+              if PT_IN_RECT( PT_INITIAL, EDITEUR.all.all.E.DEST_RECT ) then
+                TE_ACTIVATE( EDITEUR );
+                ACTIVE_TE_HDL := EDITEUR;								--| ACTIVER LE TEXTE COMMENTAIRE DE LA FENETRE D'INFORMATION
+                TE_CLICK( PT_INITIAL, FALSE, EDITEUR );							--| GERER LE CLIQUE
+                EDIT_CMDS.POSITIONNE_LE_MENU_EDITION;
+              end if;
+            end;
+          end if;
+          return;											--| TERMINE POUR UNE LISTE NON REPERTOIRE
+        end if;
+      end if;
+    end;    
+  end if;
+
+end	TRAITE_CLIC_CONTENU;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure				ACTIVER				( F :WINDOW ) is
+
+  INFO_FEN		: WIN_INFO		:= INFO( F );
+  GENRE_FEN		: WIN_TYPE		:= TYPE_OF( F );
+begin
+  if GENRE_FEN = FOLDER_WIN then									--| POUR UNE FENETRE REPERTOIRE
+    declare
+      SAVE_PORT		: GRAF_PORT		:= GET_PORT;					--| GARER LE PORT COURANT
+    begin
+      SET_PORT( PORT_OF( F ) );									--| ET PASSER AU PORT FENETRE POUR L'INVALIDATION DES BARRES
+      declare
+        HBARREHORIZ		: CONTROL		:= CONTROL_LIST_OF( F );					--| POINTER LE CONTROLE DE BARRE HORIZONTALE
+        HBARREVERTIC	: CONTROL		:= NEXT_OF( HBARREHORIZ );					--| POINTER LE CONTROLE DE BARRE VERTICALE
+      begin
+        INVAL_RECT( BOX_OF( HBARREHORIZ ) );
+        INVAL_RECT( BOX_OF( HBARREVERTIC ) );
+      end;
+      declare
+        CF		: RECT		:= PORT_OF( F ).all.all.O.PORT_RECT;				--| RECTANGLE PORT DE FENETRE POUR AVOIR SON COIN INFERIEUR DROIT
+        RECT_RETAILLE	: RECT		:= ( CF.BOT_RIGHT - (SCROLLER_WIDTH +1, SCROLLER_WIDTH +1),
+					     CF.BOT_RIGHT );					--| RECTANGLE DE RETAILLE DE LA FENETTRE
+      begin
+        INVAL_RECT( RECT_RETAILLE );									--| INVALIDER CE CARRE DE RETAILLE POUR LA MISE A JOUR
+      end;
+      SET_PORT( SAVE_PORT );										--| RESTAURER LE PORT ANTERIEUR
+    end;
+         
+  elsif GENRE_FEN = INFO_WIN then
+    null;
+  elsif GENRE_FEN = CLIP_WIN then
+    null;
+  end if;
+
+end	ACTIVER;
+	--------------------------------------------------------------------------------------------------------------
+
+--______________________________________________________________________________________________________________________
+
+	procedure			DESACTIVER			( F :WINDOW ) is
+
+  ACTIVE_TE_HDL		: TE_HDL		renames FINDER_GLOBS.ACTIVE_TE_HDL;
+  INFO_FEN		: WIN_INFO	:= INFO( F );
+  GENRE_FEN		: WIN_TYPE	:= TYPE_OF( F );
+begin
+  if GENRE_FEN = FOLDER_WIN then									--| POUR UNE FENETRE REPERTOIRE
+    declare
+      SAVE_PORT		: GRAF_PORT	:= GET_PORT;						--| CONSERVER LE PORT COURANT
+      PORT		: GRAF_PORT	:= PORT_OF ( F );						--| ACCES AU PORT FENETRE
+      PORT_RECT		: RECT		:= PORT.all.all.O.PORT_RECT;
+    begin
+      SET_PORT ( PORT );										--| ET PASSER AU PORT FENETRE POUR L'INVALIDATION DES BARRES
+      CLIP_RECT( PORT_RECT );										--| REMETTRE LE CLIP POUR CACHER LES BARRES
+      declare
+        HBARREHORIZ		: CONTROL		:= CONTROL_LIST_OF( F );					--| POINTER LE CONTROL DE BARRE HORIZONTALE
+        HBARREVERTIC	: CONTROL		:= NEXT_OF( HBARREHORIZ );					--| POINTER LE CONTROL DE BARRE VERTICALE
+      begin
+        HIDE_CONTROL( HBARREHORIZ );									--| CACHER L'ANCIENNE BARRE DE DEFILEMENT HORIZONTAL (CE QUI ACCUMULE LE RECTANGLE POUR MISE A JOUR)
+        HIDE_CONTROL( HBARREVERTIC );									--| CACHER LA BARRE VERTICALE (ACCUMULE SON RECTANGLE EN MISE A JOUR)
+      end;
+      declare
+        RECT_RETAILLE: RECT	:= ( PORT_RECT.BOT_RIGHT - (SCROLLER_WIDTH +1,SCROLLER_WIDTH +1),
+			     PORT_RECT.BOT_RIGHT );
+      begin
+        INVAL_RECT( RECT_RETAILLE );									--| INVALIDER CE CARRE POUR LA MISE A JOUR
+      end;
+      SET_PORT( SAVE_PORT );
+    end;
+  elsif GENRE_FEN = INFO_WIN then
+    if LISTS.FILE_OSTYPE( INFO_FEN ) = "APPL" then
+      TE_DEACTIVATE( EDIT_OF( F ) ); 									--| DESACTIVER LE DERNIER CHAMP DE TAILLE MEMOIRE OUVERT
+      ACTIVE_TE_HDL := null;
+    end if;
+         
+  elsif GENRE_FEN = CLIP_WIN then
+    null;
+  end if;
+
+end	DESACTIVER;
+	--------------------------------------------------------------------------------------------------------------
+
+function TO_WINDOW is new UNCHECKED_CONVERSION( MEMORY.HDL, WINDOW );					--| POUR PASSER LE EVT.CONTENU.MESSAGE EN 
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			MAJ_WINDOW			( EVT :EVENTS.EVENT_RECORD ) is
+
+  F		: WINDOW		:= TO_WINDOW( EVT.MESSAGE );						--| LA FENETRE CONCERNEE EST DANS LE MESSAGE
+begin
+  if F = NO_WINDOW then										--| NULL WINDOW CAS SPECIAL DU BUREAU
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|		BUREAU
+UPDATE_DESK:
+    declare
+      PDF			: GRAF_PORT	:= GET_W_MGR_PORT;						--| PRENDRE LE PORT DE GESTION DES FENETRES
+      SAVE_PORT		: GRAF_PORT	:= GET_PORT;						--| GARER LE PORT COURANT
+      CADREPDF		: RECT		:= PDF.all.all.O.PORT_RECT;					--| CADRE DU PORT DES FENETRES
+    begin
+      SET_PORT  ( PDF );										--| PASSER AU PORT DU GESTIONNAIRE DES FENETRES
+      CLIP_RECT ( CADREPDF );										--| REMETTRE LE CLIP DU PORT DES FENETRES A LA PARTIE VISIBLE DU RECT DE PORT
+      CLIP_ABOVE( NO_WINDOW );									--| METTRE LA DECOUPE DU PORT DES FENETRES AUTOUR DES FENETRES COUVRANT LE BUREAU
+      WINDOWS.BEGIN_UPDATE( F );									--| SE METTRE EN MISE A JOUR
+      ERASE_RECT ( CADREPDF );									--| NETTOYER LE PORTRECT CLIPPE AVANT DESSIN
+      LISTS.DO_DRAW( DESKTOP_LIST );									--| REDESSINER LA LISTE BUREAU
+      WINDOWS.END_UPDATE( F );									--| FIN DE MISE A JOUR
+      SET_PORT( SAVE_PORT );										--| REMETTRE LE PORT ANTERIEUR
+    end UPDATE_DESK;
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					FENETRE
+  else
+UPDATE_WINDOW:											--| FENETRES AU DESSUS DU FOND DE BUREAU
+    declare
+      FPORT		: GRAF_PORT	:= PORT_OF ( F );
+      CADRE_PORT_FEN	: RECT		:= FPORT.all.all.O.PORT_RECT;					--| CADRE DU PORT DE FENETRE EN COORDONNEES LOCALES DU PORT DE LA FENETRE
+      RECT_CLIP		: RECT		:= CADRE_PORT_FEN;						--| RECTANGLE DE DECOUPE POUR TRACER DANS LA FENETRE REPERTOIRE
+      GENRE_FEN		: WIN_TYPE	:= TYPE_OF ( F );						--| TYPE DE FENETRE POUR DIFFERENCIER LE TRAITEMENT
+    begin
+      if GENRE_FEN = FOLDER_WIN then									--| FENETRE DOSSIER
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					FENETRE DOSSIER
+UPDATE_FOLDER_WINDOW:
+        declare
+          SAVE_PORT		: GRAF_PORT	:= GET_PORT;						--| GARER LE PORT COURANT
+        begin
+          SET_PORT    ( FPORT );									--| SE METTRE SUR CELUI DE LA FENETRE
+          CLIP_RECT   ( RECT_CLIP );									--| METTRE LE CLIP AU MAX DU PORT FENETRE (TRACE EVENTUEL DES BARRES DE DEFILEMENT)
+          BEGIN_UPDATE( F );										--| SE METTRE EN MISE A JOUR
+          ERASE_RECT  ( CADRE_PORT_FEN );								--| NETTOYER LE PORTRECT AVANT DESSIN
+          DRAW_GROW_ICON( F );									--| DESSINER L ICONE D AGRANDISSEMENT
+          RECT_CLIP.BOT_RIGHT := RECT_CLIP.BOT_RIGHT - (SCROLLER_WIDTH +1, SCROLLER_WIDTH +1);			--| REAJUSTER POUR EXCLURE LES BARRES DE DEFILEMENT
+          CLIP_RECT( RECT_CLIP );									--| METTRE LE CLIP SUR LA SEULE REGION DES ICONES (ETAT PAR DEFAUT POUR TOUT TRACE HORS MISE A JOUR)
+          SET_PORT ( SAVE_PORT );									--| RESTAURER LE PORT ANTERIEUR, ON A FINI DE MANIPULER LA DECOUPE
+          DO_DRAW  ( LIST_OF( F ) );									--| DESSINER LA LISTE DANS LE CLIP REDUIT
+          declare
+            EDITEUR		: TE_HDL		:= EDIT_OF( F );						--| EDITEUR EVENTUEL (DE NOM)
+          begin
+            if EDITEUR /= null then									--| LA FENETRE A UN NOM EN EDITION
+              TE_UPDATE( EDITEUR.all.all.E.VIEW_RECT, EDITEUR );						--| METTRE A JOUR L'EDITEUR
+            end if;
+          end;
+          END_UPDATE( F );										--| FIN DE CUMUL MISE A JOUR FENETRE
+          if F = FRONT_WINDOW then									--| POUR LA FRONTALE
+            LISTS.ACTIVATE_SCROLLERS( F );								--| ACTIVER OU DESACTIVER AU BESOIN LES BARRES APRES LE _ENDUPDATE QUI REDUIT LE VISRGN
+          end if;
+        end UPDATE_FOLDER_WINDOW;
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					FENETRE INFO
+      elsif GENRE_FEN = INFO_WIN then
+        WINDOWS.BEGIN_UPDATE( F );									--| SE METTRE EN MISE A JOUR
+        ERASE_RECT( CADRE_PORT_FEN );									--| NETTOYER LE PORTRECT AVANT DESSIN
+        DRAW_INFO_CONTENT( F );									--| DESSINER LE CONTENU DE LA FENETRE
+        if LISTS.FILE_OSTYPE( INFO ( F ) ) = ('A','P','P','L') then
+          declare HEAPSIZETEXT	: TE_HDL	:= EDIT_OF( F );						--| EDITEUR TEXTE POUR LA TAILLE MEMOIRE
+          begin TE_UPDATE( HEAPSIZETEXT.all.all.E.DEST_RECT, HEAPSIZETEXT ); end;				--| METTRE A JOUR L'EDITEUR
+        end if;
+        WINDOWS.END_UPDATE( F );									--| FIN DE MISE A JOUR
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					FENETRE PRESSE-PAPIER
+      elsif GENRE_FEN = CLIP_WIN then
+        WINDOWS.BEGIN_UPDATE( F );									--| SE METTRE EN MISE A JOUR
+        declare
+          EDITCLIP		: TE_HDL		:= EDIT_OF( F );						--| EDITEUR DU PRESSE-PAPIER
+        begin
+          if EDITCLIP /= null then									--| IL Y A DU TEXTE DANS LE CLIPBOARD
+            CADRE_PORT_FEN.BOT_RIGHT:= CADRE_PORT_FEN.BOT_RIGHT - (SCROLLER_WIDTH+1,SCROLLER_WIDTH+1);		--| ENLEVER LA ZONE DES BARRES
+            ERASE_RECT( CADRE_PORT_FEN );								--| NETTOYER LE PORTRECT AVANT DESSIN
+            TE_UPDATE ( EDITCLIP.all.all.E.VIEW_RECT, EDITCLIP );						--| METTRE A JOUR CE TEXTE
+          end if;
+        end;
+        END_UPDATE( F );										--| FIN DE MISE A JOUR
+      end if;
+    end UPDATE_WINDOW;
+  end if;
+
+end	MAJ_WINDOW;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			RETAILLE			( F :WINDOW; EVT :EVENT_RECORD ) is
+
+  WPORT			: GRAF_PORT	:= PORT_OF ( F );						--| PORT DE LA FENETRE
+  PORT_RECT		: RECT		:= WPORT.all.all.O.PORT_RECT;					--| PORT_RECT INITIAL
+  LIMITS			: RECT		:= ((50,50), WPORT.all.all.O.PORT_BITS.BOUNDS.BOT_RIGHT);		--| LIMITES INFERIEURES ET SUPERIEURES DE RETAILLE
+  SIZESPT			: POINT;
+begin
+  SELECT_ORIGINE( F );										--| HILITE L'ICONE ORIGINE S'IL Y EN A UNE ( REPERTOIRE)
+  BRING_TO_FRONT( F );										--| AMENER LA FENETRE DEVANT ET L'HILITE AU BESOIN
+  SIZESPT := GROW_WINDOW( F, EVT.WHERE, LIMITS );								--| SUIVRE LA MANOEUVRE D'AGRANDISSEMENT DE LA FENETRE
+
+  declare
+    GENRE_FEN		: WIN_TYPE	:= TYPE_OF ( F );
+    RECT_RETAILLE		: RECT		:= ( PORT_RECT.BOT_RIGHT - (SCROLLER_WIDTH +1,SCROLLER_WIDTH +1),
+					     PORT_RECT.BOT_RIGHT );
+    SAVE_PORT		: GRAF_PORT	:= GET_PORT;						--| CONSERVER LE PORT COURANT 
+  begin
+    if GENRE_FEN = FOLDER_WIN then									--| POUR UNE  REPERTOIRE
+      declare
+        HBARREHORIZ		: CONTROL	:= CONTROL_LIST_OF( F );						--| POINTER LE CONTROL DE BARRE HORIZONTALE
+        HBARREVERTIC	: CONTROL	:= NEXT_OF( HBARREHORIZ );						--| POINTER LE CONTROL DE BARRE VERTICALE
+      begin
+        SET_PORT( WPORT );										--| PASSER AU PORT  POUR L'INVALIDATION DES BARRES
+        HIDE_CONTROL( HBARREHORIZ );									--| CACHER L'ANCIENNE BARRE DE DEFILEMENT HORIZONTAL (CE QUI ACCUMULE LE RECTANGLE POUR MISE A JOUR)
+        HIDE_CONTROL( HBARREVERTIC );									--| CACHER L'ANCIENNE BARRE DE DEFILEMENT VERTICAL (CE QUI ACCUMULE LE RECTANGLE POUR MISE A JOUR)
+        declare
+          PORT_RECT		: RECT		:= WPORT.all.all.O.PORT_RECT;					--| RECTANGLE DU PORT APRES RETAILLE
+        begin
+          INVAL_RECT ( RECT_RETAILLE );									--| INVALIDER CE CARRE POUR LA MISE A JOUR
+          SIZE_WINDOW( F, SIZESPT, TRUE );								--| REDESSINER LA FENETRE A LA NOUVELLE TAILLE
+
+          SIZE_CONTROL( HBARREHORIZ,									--| REDIMENSIONNER LA BARRE
+	     PORT_RECT.BOT_RIGHT.H - PORT_RECT.TOP_LEFT.H - SCROLLER_WIDTH +3,
+	     SCROLLER_WIDTH );
+          MOVE_CONTROL( HBARREHORIZ,									--| DEPLACER LA BARRE
+	     ( PORT_RECT.TOP_LEFT.H -1,
+	       PORT_RECT.BOT_RIGHT.V - SCROLLER_WIDTH +1 )
+	   );
+          INVAL_RECT( BOX_OF( HBARREHORIZ ) );								--| ACCUMULER LE RECTANGLE DE LA NOUVELLE BARRE DE DEFILEMENT HORIZONTAL POUR SON DESSIN A LA MISE A JOUR
+
+          SIZE_CONTROL( HBARREVERTIC,									--| REDIMENSIONNER LA BARRE
+	     SCROLLER_WIDTH,
+	     PORT_RECT.BOT_RIGHT.V - PORT_RECT.TOP_LEFT.V - SCROLLER_WIDTH +3);
+          MOVE_CONTROL( HBARREVERTIC,									--| DEPLACER LA BARRE
+	     ( PORT_RECT.BOT_RIGHT.H- SCROLLER_WIDTH +1,
+	       PORT_RECT.TOP_LEFT.V -1)
+	   );
+          INVAL_RECT( BOX_OF ( HBARREVERTIC ) );								--| ACCUMULER LE RECTANGLE DE LA NOUVELLE BARRE DE DEFILEMENT VERTICAL POUR SON DESSIN A LA MISE A JOUR
+
+          RECT_RETAILLE := ( PORT_RECT.BOT_RIGHT - (SCROLLER_WIDTH +1,SCROLLER_WIDTH +1), PORT_RECT.BOT_RIGHT);
+          INVAL_RECT( RECT_RETAILLE );									--| INVALIDER CE CARRE POUR LA MISE A JOUR
+        end;
+      end;
+      
+    elsif GENRE_FEN = CLIP_WIN then
+      SIZE_WINDOW( F, SIZESPT, TRUE );									--| REDESSINER LA FENETRE A LA NOUVELLE TAILLE
+    end if;
+    SET_PORT( SAVE_PORT );										--| RESTAURER LE PORT ANTERIEUR APRES LES INVALIDATIONS
+  end;
+  REPORTE_PORTRECT( F );
+
+end	RETAILLE;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			EXEC_COMMANDE			( RM :MENUS.COORD ) is
+
+   F			: WINDOW;
+   ELTMENU		: ELT_MENU_BUREAU		:= ELT_MENU_BUREAU'VAL( RM.MI );
+   use MENUS, TEXT_EDIT;
+begin
+  SET_EVENT_MASK( EVERY_EVENT - MOUSE_MOVE - KEY_UP );							--| INTERDIRE LE POSTAGE DES DEPLACEMENTS DE SOURIS LA OU ILS SONT INUTILES
+  declare
+    ACTIVE_TE_HDL		: TE_HDL	renames FINDER_GLOBS.ACTIVE_TE_HDL;
+  begin
+    if ( (ACTIVE_TE_HDL /= null)									--| S'IL Y A UN TEXTE EN EDITION
+         and ( (ELTMENU /= MENU_EDITION)								--| ET QUE SOIT ON EST PAS DANS LE MENU EDITION (PAS UNDO, CUT, COPY, PASTE, ERASE)
+               or (RM.LI = ELT_MENU_EDITION'POS( MONTRE_PRESSE_PAPIER )))) then					--| OU ON DEMANDE LE PRESSE PAPIER
+            if (GENRE_D_ACTIVE_TE_HDL = EDITEUR_NOM_LISTE) then FIN_EDITION_NOM;				--| IL Y A UN NOM D'ELEMENT EN EDITION, TERMINER CETTE EDITION
+            else TE_DEACTIVATE( ACTIVE_TE_HDL ); ACTIVE_TE_HDL := null;					--| IL Y A UN CHAMP COMMENTAIRE D'INFORMATION, LE DESACTIVER
+            end if;
+    end if;
+  end; 
+        
+  case ELTMENU is
+
+  when MENU_FICHIER =>
+    declare
+      ELTLIGNE		: ELT_MENU_FICHIER		:= ELT_MENU_FICHIER'VAL( RM.LI );
+    begin
+      case ELTLIGNE is
+      when NOUVEAU_DOSSIER	=> CREE_NOUVEAU_DOSSIER;
+      when OUVRIR		=>
+        declare
+          CL		: FLIST		:= CUR_LIST; 
+        begin OPEN_ELEMENTS( CL ); end;
+          F := FRONT_WINDOW;
+          if F /= NO_WINDOW then									--| SI A LA SUITE DES OUVERTURES IL Y A UNE FERMABLE
+            if HILITED( F ) then
+              ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( FERMER ) ); 					--| AUTORISER LE MENU QUI POUVAIT ETRE INTERDIT
+            end if;
+          end if;
+       when FERMER		=>
+           F := FRONT_WINDOW; 
+           EXEC_FERMETURE( F, TRUE );
+       when INFO			=> DO_LIRE_INFOS;
+       when DUPLIQUER		=> null;
+       when RECHERCHER		=> null;
+       when FORMAT_IMPRESSION		=> null;
+       when IMPRIMER		=> null;
+       when others			=> null;
+       end case;
+     end;
+
+  when MENU_EDITION =>
+    declare
+      ELTLIGNE		: ELT_MENU_EDITION		:= ELT_MENU_EDITION'VAL( RM.LI );
+    begin
+      case ELTLIGNE is
+      when ANNULER			=> TRAITE_CMD_ANNULER;
+      when COUPER			=> TRAITE_CMD_COUPER;
+      when COPIER			=> TRAITE_CMD_COPIER;
+      when COLLER			=> TRAITE_CMD_COLLER;
+      when EFFACER			=> TRAITE_CMD_EFFACER;
+      when TOUT_SELECTIONNER		=> TRAITE_CMD_TOUT_SELECTIONNER;
+      when MONTRE_PRESSE_PAPIER	=> TRAITE_CMD_MONTRE_PRESSE_PAPIER;
+      when others			=> null;
+      end case;
+    end;
+
+  when MENU_RANGEMENT =>
+    declare
+      ELTLIGNE		: ELT_MENU_RANGEMENT	:= ELT_MENU_RANGEMENT'VAL( RM.LI );
+    begin
+      case ELTLIGNE is
+      when RANGE_WINDOW		=> null;
+      when VIDE_CORBEILLE		=> TRAITE_CMD_VIDE_CORBEILLE;
+      when EJECTER			=> TRAITE_CMD_EJECTER;
+      when INITIALISER		=> TRAITE_CMD_INITIALISER;
+      when REDEMARRER		=> TRAITE_CMD_REDEMARRER;
+      when ETEINDRE			=> TRAITE_CMD_ETEINDRE;
+      when others			=> null;
+      end case;
+    end;
+
+  when others=> null;
+  end case;
+  HILITE_MENU( 0 );											--| ETEINDRE LE MENU
+  SET_EVENT_MASK( EVERY_EVENT - KEY_UP );								--| AUTORISER LE POSTAGE DES DEPLACEMENTS DE SOURIS LA OU ILS SONT UTILES
+
+end	EXEC_COMMANDE;
+	--------------------------------------------------------------------------------------------------------------
+
+--______________________________________________________________________________________________________________________
+
+	procedure			FINDER			is					--| PROCEDURE D ENTREE DU FINDER LANCEE PAR GO
+
+  use SYSTEM, NOYAU, DRAW, EVENTS, MENUS, TEXT_EDIT, FILES;
+   
+  SCRAPSTR	: constant STRING	:= "Presse-papier";
+
+begin
+
+  declare
+    T		: NOYAU.TSK	:= NOYAU.CUR_TSK;							--| PRENDRE LA TACHE COURANTE (CELLE QUI EXECUTE LE FINDER)
+  begin
+    GLOBALES.FINDER_TSK 	:= T;									--| LA TACHE FINDER EST CELLE CI
+    GLOBALES.INTERACTIVE_TSK  := T;									--| LA TACHE INTERACTIVE ACTUELLE EST CELLE DU BUREAU
+    GLOBALES.INTERACTABLES	:=  T;									--| C EST UNE DES TACHE AVEC LESQUELLES ON PEUT INTERAGIR
+    NOYAU.SET_GADR( T, FINDER_GLOBS'ADDRESS );								--| NE PAS OUBLIER LES GLOBALES AVANT TOUT APPEL LES UTILISANT (POTENTIELLEMENT TOUT APPEL SYSTEME)
+  end;
+
+  declare												--| ON MET ENPLACE LES PILOTES ICI LE NOYAU ETANT DEMARRE LORS DE NOYAU.GO / FINDER
+    NB_DRIVERS	: SHORT		:= RESOURCES.COUNT_RESOURCES( ('D','R','V','R') );			--| COMPTER LES PILOTES
+    DRVR		: DEVICES.DRIVER;
+    RES_H		: MEMORY.HDL;
+    ID		: SHORT;
+    RTYP		: TYPES.RES_TYPE;
+    NAME		: STRING( 1 .. 32 );
+  begin
+
+    for I in 1..NB_DRIVERS loop									--| POUR CHAQUE PILOTE
+      RES_H := RESOURCES.GET_IND_RESOURCE( ('D','R','V','R'), I );						--| CHERCHER SA RESSOURCE
+      RESOURCES.GET_RES_INFO( RES_H, ID, RTYP, NAME );							--| PRENDRE SON ID
+      DEVICES.OPEN_DRIVER( DRVR, ID );									--| OUVRIR LE PILOTE
+    end loop;
+    
+  end;
+
+  SET_EVENT_MASK( EVERY_EVENT - KEY_UP );								--| TOUS LES EVENEMENTS SAUF LES REMONTEES DE TOUCHE
+  SET_PORT ( GET_W_MGR_PORT );									--| PASSER AU PORT DES FENETRES
+  TEXT_FONT( FONTS.STANDARD_FONT'POS ( FONTS.GENEVA ) );							--| PASSER A CELLE GENEVA
+  TEXT_SIZE( 9 );											--| TAILLE 9 PTS
+      
+  LISTS.DO_DRAW( DESKTOP_LIST );									--| DESSINER LA LISTE DU BUREAU (INITIALISEE AU CORPS DU PACKAGE LISTS)
+  declare
+    IBEAM		: CURS_HDL	:= TOOL_UTILS.GET_CURSOR( TOOL_UTILS.IBEAM_CURSOR_ID );			--| ON AURA BESOIN DU CURSEUR D'INSERTION TEXTE POUR L EDITION DES NOMS PAR EXEMPLE
+    EVT		: EVENT_RECORD;									--| POUR STOCKER L'EVENEMENT EN COURS DE TRAITEMENT
+  begin
+    ARROW := TOOL_UTILS.GET_CURSOR ( TOOL_UTILS.ARROW_CURSOR_ID );						--| ON AURA BESOIN DU CURSEUR FLECHE POUR LE COMMUTER
+
+		--|-------------------------------------------------------------------
+
+EVENT_LOOP:	--|		LA BOUCLE DE GESTION DES EVENEMENTS
+
+    loop		--|-------------------------------------------------------------------
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|	TRAITER LES EVENEMENTS
+
+      GET_NEXT_EVENT ( EVERY_EVENT - KEY_UP, EVT );							--| ALLER CHERCHER UN EVENEMENT (TOUT SAUF REMONTEE DE TOUCHE)
+
+      case EVT.WHAT is										--| SUIVANT CE QUI SE TROUVE
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					BOUGE SOURIS
+      when MOUSE_MOVE =>
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|			MODIFIER LE CURSEUR LORSQUE L'ON PASSE SUR UNE ZONE DE TEXTE ACTIVE
+MOUSE_SURVOL_TEXT_EDIT:
+        declare
+          ACTIVE_TE_HDL	: TE_HDL	renames FINDER_GLOBS.ACTIVE_TE_HDL;					--| RATTRAPER LE TEXTEDIT ACTIF EVENTUEL (GLOBALE)
+        begin
+          if ACTIVE_TE_HDL /= null then									--| S'IL Y A UN EDITEUR DE TEXTE (NOM DE FICHIER/DOSSIER) CHAMP INFO...
+            declare
+              SAVE_PORT	: GRAF_PORT	:= GET_PORT;						--| CONSERVER LE PORT COURANT
+            begin
+              SET_PORT( ACTIVE_TE_HDL.all.all.E.IN_PORT );	 						--| PASSER AU PORT DE L'EDITEUR
+              if PT_IN_RECT( GLOBAL_TO_LOCAL( EVT.WHERE ), ACTIVE_TE_HDL.all.all.E.DEST_RECT ) then			--| SI L'ON EST DANS LE RECTANGLE DE L'EDITEUR
+                if ARROW_ON then									--| SI L'ON EST EN CURSEUR FLECHE
+                  SET_CURSOR( IBEAM.all.all.O );								--| PASSER EN CURSEUR INSERTION
+                  ARROW_ON := FALSE;									--| L'INDIQUER
+                end if;
+              else											--| SI L'ON EST HORS DU RECTANGLE DE L'EDITEUR
+                if not ARROW_ON then									--| ON ETAIT EN CURSEUR INSERTION
+                  SET_CURSOR( ARROW.all.all.O );								--| PASSER EN CURSEUR FLECHE
+                  ARROW_ON := TRUE;									--| L'INDIQUER
+                end if;
+              end if;
+              SET_PORT( SAVE_PORT );									--| REMETTRE LE PORT ANTERIEUR
+            end;
+          end if;
+        end MOUSE_SURVOL_TEXT_EDIT;       
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					CLIC SOURIS
+      when MOUSE_DOWN =>
+
+        declare
+          F	: WINDOW;
+          LIEU	: WIN_ZONE;
+        begin
+          FIND_WINDOW( EVT.WHERE, F, LIEU );								--| ALLER CHERCHER UNE EVENTUELLE FENETRE TOUCHEE ET SA ZONE
+                  
+          if LIEU = IN_CLOSE then									--| CASE DE FERMETURE TOUCHEE
+            EXEC_FERMETURE( F, FALSE, EVT.WHERE );							--| TRAITER LA FERMETURE AVEC SUIVI DU CLIQUE DE SOURIS (DIRECT=FALSE)
+          else											--| UN TEMPS ASSEZ LONG PEUT S'ECOULER SANS PRISE D'EVENEMENTS
+            SET_EVENT_MASK( EVERY_EVENT - MOUSE_MOVE - KEY_UP );						--| INTERDIRE LE POSTAGE DES DEPLACEMENTS DE SOURIS LA OU ILS SONT INUTILES
+            if LIEU = IN_MENU then									--| BARRE DE MENUS TOUCHEE
+              EXEC_COMMANDE( MENU_SELECT( EVT.WHERE ) );							--| EXECUTER LA COMMANDE
+            elsif LIEU = IN_DRAG then									--| BARRE DE TRACTION TOUCHEE
+              SELECT_ORIGINE( F );									--| HILITE L'ICONE ORIGINE S'IL Y EN A UNE ( REPERTOIRE)
+              declare
+                RECT_LIMITE	: RECT	:= GET_W_MGR_PORT.all.all.O.PORT_RECT;					--| RECTANGLE LIMITE DE TIRAGE INIT A PORT_RECT DU GESTIONNAIRE FENETRES
+              begin
+                INSET_RECT( RECT_LIMITE, (4, 4) );							--| EVITER LE TIRAGE TROP PRES DES BORDS
+                RECT_LIMITE.TOP_LEFT.V := RECT_LIMITE.TOP_LEFT.V + MENU_LINE_HEIGHT + 1;				--| EVITER LE TIRAGE DANS LA BARRE DE MENUS
+                DRAG_WINDOW( F, EVT.WHERE, RECT_LIMITE );							--| TIRER LA FENETRE AVEC LA BARRE DE TRACTION DANS LES LIMITES
+              end;
+              REPORTE_PORTRECT( F );									--| CHANGER LE RECTANGLE PORT DE LA FENETRE
+            elsif LIEU = IN_GROW then									--| CASE DE RETAILLE TOUCHEE
+              RETAILLE( F, EVT );									--| FAIRE LA RETAILLE DE LA FENETRE
+            else
+              TRAITE_CLIC_CONTENU( LIEU, F, EVT );							--| TRAITER LE CLIC DANS LE CONTENU DE LA FENETRE F
+            end if;
+            SET_EVENT_MASK( EVERY_EVENT - KEY_UP );							--| REAUTORISER LE POSTAGE DES DEPLACEMENTS DE SOURIS
+          end if;
+        end;
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					REMONTEE BOUTON SOURIS
+      when MOUSE_UP =>										--| REMONTEE DU BOUTON DE SOURIS
+        MUPTIME := EVT.TIME; MUPLOC := EVT.WHERE;								--| CONSERVER LE TEMPS ET LE LIEU POUR GERER LES DOUBLES CLICS
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					TOUCHE ENFONCEE
+      when KEY_DOWN =>										--| TOUCHE ENFONCEE
+       if EVT.MODIF( ALT ) then									--| LE CARACTERE A ETE TAPE AVEC LA TOUCHE COMMANDE
+          EXEC_COMMANDE( MENU_KEY( CHAR'VAL( EVT.VALUE ) ) );						--| TRAITER LA COMMANDE
+        else											--| CARACTERE NON COMMANDE
+          if FINDER_GLOBS.ACTIVE_TE_HDL /= null then							--| IL Y A UN EDITEUR DE TEXTE
+            if GENRE_D_ACTIVE_TE_HDL = EDITEUR_NOM_LISTE then						--| SI C'EST UN EDITEUR DE NOM D'ELEMENT (FICHIER OU DOSSIER)
+              SUIVI_ELEMENT_NAME_EDIT( CHAR'VAL( EVT.VALUE ) );						--| SUIVRE
+            else
+              TEXT_EDIT.TE_KEY( CHAR'VAL( EVT.VALUE ), FINDER_GLOBS.ACTIVE_TE_HDL );				--| SI C'EST UN EDITEUR DE CHAMP INFO, TRAITER NORMALEMENT
+            end if;
+          end if;
+        end if;
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					MISE A JOUR D'UNE ZONE ECRAN
+      when UPDATE_EVENT =>
+        MAJ_WINDOW( EVT );
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					ACTIVATION D'UNE FENETRE
+      when ACTIVATE_EVENT =>
+        if EVT.MODIF( ACTIVATION ) then
+          ACTIVER( TO_WINDOW( EVT.MESSAGE ) );
+        else DESACTIVER( TO_WINDOW( EVT.MESSAGE ) );
+        end if;
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|					MISE D'UN PROGRAMME EN ARRIERE PLAN
+      when EN_ARRIERE_PLAN =>
+        if FINDER_GLOBS.ACTIVE_TE_HDL /= null then							--| S'IL Y A DU TEXTE EN COURS D'EDITION
+          TE_DEACTIVATE( FINDER_GLOBS.ACTIVE_TE_HDL );							--| DESACTIVER CELUI-CI
+        end if;
+        DESK_MBAR := GET_MENU_BAR;
+        DESACTIVER( FRONT_WINDOW );
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|	MISE D'UN PROGRAMME EN AVANT PLAN
+      when EN_AVANT_PLAN =>
+        if FINDER_GLOBS.ACTIVE_TE_HDL /= null then							--| S'IL Y A DU TEXTE EN COURS D'EDITION
+          TE_ACTIVATE( FINDER_GLOBS.ACTIVE_TE_HDL );							--| ACTIVER CELUI-CI
+        end if;
+        SET_MENU_BAR( DESK_MBAR );									--| RESTAURER LA BARRE DE MENUS DU BUREAU
+        DRAW_MENU_BAR;										--| RETRACER LA BARRE DE MENU (DU BUREAU)
+        ACTIVER( FRONT_WINDOW );
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|	INSERTION D'UN DISQUE
+      when DISK_EVENT =>
+        SET_EVENT_MASK( EVERY_EVENT - KEY_UP - MOUSE_MOVE );						--| INTERDIRE LE POSTAGE DES DEPLACEMENTS DE SOURIS
+stop;
+        declare
+          VOL	: VOLUME	:= MOUNT( FLOPPY_DRVR.FLOPPY_A );						--| TENTATIVE DE MONTAGE DU VOLUME
+        begin
+          if VOL = NO_VOLUME then									--| PAS DE VOLUME RENDU DONC ERREUR AU MONTAGE
+            DISK_INIT.DI_BADMOUNT ( ( 50, 50 ), FLOPPY_DRVR.FLOPPY_A );					--| ALLER PROPOSER L INITIALISATION DE LA PARTITION
+            VOL := MOUNT( FLOPPY_DRVR.FLOPPY_A );								--| RETENTER LE MONTAGE S IL Y A EU INITIALISATION
+          end if;
+          if VOL /= NO_VOLUME then POST_MOUNT( VOL ); end if;						--| SI LE MONTAGE A MARCHE SUIVRE LES OPERATIONS BUREAU
+          SET_EVENT_MASK( EVERY_EVENT - KEY_UP );								--| AUTORISER LE POSTAGE DES DEPLACEMENTS DE SOURIS
+        end;
+
+--|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+--|	AUTRES
+      when others => null;
+
+      end case;
+
+      exit when not ASM_CODE.INTERRUPTIONS_ON and ASM_CODE.HALTED;						--| INTERRUPTIONS COUPEES ET PROCESSEUR STOPPE
+
+      TE_IDLE( FINDER_GLOBS.ACTIVE_TE_HDL );
+
+    end loop EVENT_LOOP;
+  end;
+
+end	FINDER;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			GO			is
+
+  use SYSTEM;
+  DESK_STR		: constant STRING	:= ('F','i','n','d','e','r');
+  STK_SIZE		: SBYTES		:= FINDER_GLOBS.STK_SIZE;	
+  HEAP_SIZE		: SBYTES		:= FINDER_GLOBS.MEM_SIZE - STK_SIZE;	
+  STK_BASE		: SYSTEM.ADDRESS;
+  function TO_ADDRESS	is new UNCHECKED_CONVERSION( ZONE, ADDRESS );					--| PAS TRES JOLI
+begin
+  NEW_ZONE( HEAP_SIZE, FINDER_GLOBS.STK_SIZE );								--| ALLOUER LA ZONE POUR LE BUREAU
+  STK_BASE := OFFSET_ADDRESS( TO_ADDRESS( GET_ZONE ), INT( FINDER_GLOBS.MEM_SIZE ) );				--| ON POURRAIT EVITER LES CONVERSIONS ?
+  NOYAU.GO( DESK_STR, HEAP_SIZE, STK_SIZE, STK_BASE, FINDER'ADDRESS );					--| LANCER LE FINDER
+end GO;
+
+--======================================================================================================================
+end FINDER_CODE;

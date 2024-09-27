@@ -1,0 +1,575 @@
+with TEXT_IO; use TEXT_IO;
+
+with UNCHECKED_CONVERSION, CALENDAR;
+with KALINDA;
+with GLOBALES, MOUSE_DRVR, ASM_CODE;
+
+separate( KALINDA.EVENTS )
+--======================================================================================================================
+
+		package body			IMPL			is
+
+--======================================================================================================================
+  use TYPES;
+
+  function  CLOCK								return CALENDAR.TIME;	--| (0)
+
+					-- ACCESSING EVENTS
+
+  procedure GET_NEXT_EVENT		( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD );			--| (1)
+  procedure EVENT_AVAIL		( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD );			--| (2)
+
+
+					-- READING THE MOUSE
+
+  function  GET_MOUSE							return DRAW.POINT;		--| (3)
+  function  BUTTON								return BOOLEAN;		--| (4)
+  function  STILL_DOWN							return BOOLEAN;		--| (5)
+  function  WAIT_MOUSE_UP							return BOOLEAN;		--| (6)
+
+
+					-- READING THE KEYBOARD AND KEYPAD
+
+  procedure GET_KEYS		( THE_KEYS :out KEY_MAP );						--| (7)
+
+
+					-- MISCELLANEOUS ROUTINES
+
+  function  TICK_COUNT							return CALENDAR.TIME;	--| (8)
+  function  GET_DBL_TIME							return DURATION;		--| (9)
+  function  GET_CARET_TIME							return DURATION;		--| (10)
+
+
+					-- OS EVENTS
+
+  procedure POST_EVENT		( T :EVENT_TYPE; VAL :LONG; MESSAGE :MEMORY.HDL );			--| (11)
+  procedure FLUSH_EVENTS		( FLUSH_MASK, STOP_MASK :EVENT_MASK );					--| (12)
+  procedure GET_OS_EVENT		( M :EVENT_MASK; E:out EVENT_RECORD );					--| (13)
+  procedure OS_EVENT_AVAIL		( M :EVENT_MASK; E :out EVENT_RECORD );					--| (14)
+  procedure SET_EVENT_MASK		( M :EVENT_MASK );							--| (15)
+
+
+  EVENTS_TOC		: constant DISPATCH.TOC ( 0..15 ) := (						--| TABLE DE SAUT
+			-- 0  A  7
+			CLOCK'ADDRESS,		GET_NEXT_EVENT'ADDRESS,
+			EVENT_AVAIL'ADDRESS,	GET_MOUSE'ADDRESS,
+			BUTTON'ADDRESS,		STILL_DOWN'ADDRESS,
+			WAIT_MOUSE_UP'ADDRESS,	GET_KEYS'ADDRESS,
+			-- 8  A  15
+			TICK_COUNT'ADDRESS,		GET_DBL_TIME'ADDRESS,
+			GET_CARET_TIME'ADDRESS,	POST_EVENT'ADDRESS,
+			FLUSH_EVENTS'ADDRESS,	GET_OS_EVENT'ADDRESS,
+			OS_EVENT_AVAIL'ADDRESS,	SET_EVENT_MASK'ADDRESS
+			);
+
+
+  TICKS				: CALENDAR.TIME		:= CALENDAR.CLOCK;				--| COMPTE DU NOMBRE DE 100 IEMES DE SECONDE
+  DOUBLE_TIME			: DURATION		:= 0.3;
+  CARET_INTERVAL			: DURATION		:= 0.3;
+  LIEU_DE_LA_SOURIS			: DRAW.POINT		:= (320, 240);
+
+
+
+  MAX_EVTS			: constant INTEGER		:= 20;					--| ON NE POSTE AU PLUS QUE 20 EVENEMENTS INTERACTIFS (EN CAS DE DEPASSEMENT IL Y A RECYCLAGE)
+  type EVT			is range 0..MAX_EVTS;
+  subtype EVT_IDX			is EVT range 1..EVT'LAST;
+  NO_EVT				: constant EVT		:= 0;
+
+  type EVB_REC			is record								--| EVENT BUFFER RECORD
+				  NEXT	: EVT;							--| POUR LE CHAINAGE : EV_NUM SUIVANT OU NO_EVT
+				  EV	: EVENT_RECORD;						--| EEVENEMENT PROPREMENT DIT
+				end record;
+
+  type EVB_POOL			is array( EVT_IDX'FIRST .. EVT_IDX'LAST ) of EVB_REC;			--| TYPE TABLEAU POUR LA RESERVE DE MESSAGES EVENEMENTS
+  EVB				: EVB_POOL;							--| LE STOCK PROPREMENT DIT
+
+  OLDEST				: EVT			:= NO_EVT;				--| FILE DES EVENEMENTS, AUSSI ACCES AU PLUS ANCIEN MESSAGE POSTE (ON AJOUTE LES NOUVEAUX EN FIN DE LISTE)
+  RECENT				: EVT			:= NO_EVT;				--| FIN DE FILE DES EVENEMENTS (LA OÙL'ON AJOUTE LES NOUVEAUX)
+  FREE_EVT			: EVT			:= EVT_IDX'LAST;				--| INDICE D'UN ELEMENT EVT LIBRE OU NO_EVT
+
+  BUTTON_WAS_ON, BUTTON_IS_ON		: BOOLEAN	:= FALSE;							--| INDICATEURS DE L'ETAT DU BOUTON DE SOURIS
+
+  SYS_EVT_MASK			: EVENT_MASK		:= (MOUSE_DOWN .. KEY_DOWN => TRUE,		--| MASQUE SYSTEME DES EVENEMENTS
+							    KEY_UP => FALSE,
+							    AUTO_KEY .. NULL_EVENT => TRUE);		--| EVENEMENTS PASSES PAR DEFAUT		
+
+  RECYCLABLES			: constant EVENT_MASK:= (MOUSE_MOVE => TRUE,
+						     AUTO_KEY   => TRUE,
+						     MOUSE_DOWN .. MOUSE_UP   => FALSE,
+						     KEY_DOWN   .. KEY_UP     => FALSE,
+						     DISK_EVENT .. NULL_EVENT => FALSE);
+
+  task EXCLUSIVITE is
+    entry DEBUT;
+    entry FIN;
+  end;
+
+  task body EXCLUSIVITE is
+    BUSY	: BOOLEAN	:= FALSE;
+  begin
+    loop
+      if BUSY then accept FIN do BUSY := FALSE; end;
+      else accept DEBUT do BUSY := TRUE; end;
+      end if;
+    end loop;
+  end;
+--______________________________________________________________________________________________________________________
+
+	function			CLOCK			return CALENDAR.TIME is
+
+begin
+  return CALENDAR.CLOCK;
+end	CLOCK;
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|		OS_EVENTS			
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+
+				-----------
+	procedure			FREE_OLDEST		is
+
+  TMP	: EVT	:= OLDEST;									--| POINTER LA TETE DE FILE (PLUS ANCIEN)
+begin
+  OLDEST := EVB( OLDEST ).NEXT;									--| AVANCER LA TETE DE FILE
+  EVB( TMP ).NEXT := FREE_EVT; FREE_EVT := TMP;								--| RECHAINER APRES LA FIN DE FILE COMME LIBRE
+  if OLDEST = NO_EVT then RECENT := NO_EVT; end if;
+
+end	FREE_OLDEST;
+	-----------
+
+				---------------
+	procedure			FREE_NOT_OLDEST		( PREC, ELT :in out EVT ) is
+
+  TMP	: EVT	:= ELT;
+begin
+  EVB( PREC ).NEXT := EVB( ELT ).NEXT; PREC := ELT;							--| CONTOURNER L'ELEMENT ET AVANCER PRECEDENT
+  ELT := EVB( ELT ).NEXT;										--| AVANCER LE PARCOURS AU SUIVANT
+  EVB( TMP ).NEXT := FREE_EVT; FREE_EVT := TMP;								--| CHAINER LE RETIRE COMME PREMIER LIBRE
+
+end	FREE_NOT_OLDEST;
+	---------------
+
+				-----------------------
+	procedure			RETIRE_OU_DISPO_SYSTEME	( M :EVENT_MASK; ER :out EVENT_RECORD; GET :BOOLEAN ) is
+
+  PREC		: EVT			:= NO_EVT;	
+  E		: EVT			:= OLDEST;						--| PRENDRE UN ELEMENT EN DEBUT DE FILE
+  NIL_EVENT	: constant EVENT_RECORD	:= (NULL_EVENT, 0, null, CALENDAR.CLOCK, GET_MOUSE, GLOBALES.CUR_MODIFIERS);
+begin
+  EXCLUSIVITE.DEBUT;
+
+  ER := NIL_EVENT;											--| SERA RENDU SI L'ON NE TROUVE RIEN
+	 
+  if E = NO_EVT then										--| SI LA FILE EST VIDE RETOURNER
+    goto FIN;
+  end if;
+
+  if EVB( E ).EV.WHAT / M then									--| SI LA TETE DE FILE EST CONCERNEE
+    ER := EVB( E ).EV;										--| RENDRE L'EVENEMENT
+    if GET then
+      FREE_OLDEST; 
+    end if;											--| SI L'ON PREND EFFECTIVEMENT, LIBERER LA TETE DE FILE ET TERMINER
+    goto FIN;
+  end if;
+  PREC := E;											--| AVANCER AU SECOND ELEMENT
+  E := EVB(E).NEXT;
+
+  while E /= NO_EVT loop										--| TANT QUE L'ON A PAS PASSE LA FIN DE FILE
+    if EVB( E ).EV.WHAT / M then									--| SI L'ELEMENT EST CONCERNE
+      ER := EVB( E ).EV;										--| RENDRE L'EVENEMENT
+      if GET then											--| SI L'ON PREND EFFECTIVEMENT, 
+        FREE_NOT_OLDEST( PREC, E );									--|  LIBERER L'ELEMENT EN MILIEU DE FILE
+      end if; 
+      goto FIN;											--| ET TERMINER
+    end if;
+    PREC := E;											--| AVANCER AU SUIVANT
+    E := EVB( E ).NEXT;
+  end loop;
+
+<<FIN>>
+  EXCLUSIVITE.FIN;
+
+end	RETIRE_OU_DISPO_SYSTEME;
+	-----------------------
+
+--______________________________________________________________________________________________________________________
+												--| (11)
+	procedure			POST_EVENT	( T :EVENT_TYPE; VAL :LONG; MESSAGE :MEMORY.HDL ) is
+
+begin
+  if T / SYS_EVT_MASK then										--| SI EVENEMENT PRIS EN COMPTE
+    EXCLUSIVITE.DEBUT;
+    declare
+      ME		: EVT	  := FREE_EVT;								--| PRENDRE UN ELEMENT DECRIT SUPPOSE LIBRE	
+    begin
+
+      if ME /= NO_EVT then										--| S'IL EN RESTE, C'EST BON
+        FREE_EVT := EVB( FREE_EVT ).NEXT;								--| LE PROCHAIN LIBRE EST DERRIERE
+		-------
+      else	RECYCLE:
+
+        declare
+          PREC	: EVT	:= NO_EVT;
+        begin
+          ME := OLDEST;										--| POINTER LE PLUS ANCIEN COMME RECYCLABLE POTENTIEL DANS LE STOCK
+          while ME /= NO_EVT loop
+
+            if EVB( ME ).EV.WHAT = MOUSE_MOVE or else EVB( ME ).EV.WHAT = AUTO_KEY then				--| SI LE RECYCLABLE POTENTIEL EST UN MOUVEMENT
+              if PREC /= NO_EVT then									--| ON RECYCLE AU MILIEU DE LA LISTE
+                EVB( PREC ).NEXT := EVB( ME ).NEXT;							--| CONTOURNER LE RECYCLE POUR LE RETIRER DE LA FILE
+              else											--| RETRAIT DE LA TETE DE FILE
+                OLDEST := EVB( OLDEST ).NEXT;								--| LE PLUS ANCIEN EST MAINTENANT LE SUIVANT
+              end if;
+
+              if RECENT = ME then									--| SI L'ON A PRIS LE PLUS RECENT
+                RECENT := PREC;									--| SON PRECEDENT LE DEVIENT
+              end if;
+
+              goto GOT_EVT; 
+            end if;
+
+            PREC := ME;
+            ME := EVB( ME ).NEXT;									--| PASSER AU SUIVANT
+          end loop;
+          goto FIN;											--| PAS DE ME (=NO_EVT), ON NE FAIT RIEN
+        end	RECYCLE;
+		-------
+      end if;
+
+<<GOT_EVT>>
+      if RECENT /= NO_EVT then
+        EVB( RECENT ).NEXT := ME;
+      end if;											--| S'IL Y A UNE FIN DE FILE NON VIDE, CHAINER EN FIN DE FILE
+      RECENT := ME;											--| REPLACER LA FIN DE FILE
+
+      if OLDEST = NO_EVT then										--| SI LA FILE DES EVENEMENTS ETAIT VIDE
+        OLDEST := ME;										--| METTRE LE DEBUT DE FILE ET LA FIN DE FILE SUR LE POSTE
+      end if;
+
+      EVB(ME):= (
+	NEXT	=> NO_EVT,
+	EV	=> (
+	WHAT 	=> T,
+	VALUE	=> VAL,
+	MESSAGE	=> MESSAGE,
+	TIME	=> CALENDAR.CLOCK,
+	WHERE	=> GET_MOUSE,
+	MODIF	=> GLOBALES.CUR_MODIFIERS
+	)
+	);
+
+    end;
+<<FIN>>
+    EXCLUSIVITE.FIN;
+  end if;
+
+end	POST_EVENT;
+
+--______________________________________________________________________________________________________________________
+
+	procedure			FLUSH_EVENTS		( FLUSH_MASK, STOP_MASK :EVENT_MASK ) is
+
+  E	: EVT	:= OLDEST;
+  PREC	: EVT	:= NO_EVT;
+begin
+  EXCLUSIVITE.DEBUT;
+
+SUPPRESS_HEADS:
+  loop												--| SUPPRESSIONS SUCCESSIVES EVENTUELLES DES PREMIERS PLUS ANCIENS
+    if (EVB( E ).EV.WHAT / STOP_MASK) or else (E = NO_EVT) then						--| SI LE MESSAGE EVENEMENT PARCOURU STOPPE, TERMINER TOUT
+      goto FIN;
+    end if;
+    exit when not (EVB( E ).EV.WHAT / FLUSH_MASK);							--| SI LE MESSAGE N'EST PAS PURGEABLE SORTIR DE CETTE PREMIERE BOUCLE
+    FREE_OLDEST;											--| LIBERER L'ELEMENT DE TETE
+  end loop SUPPRESS_HEADS;
+
+SUPPRESS_INSIDE:
+  loop
+    PREC := E; E := EVB( E ).NEXT;									--| AVANCER AU SUIVANT
+    exit when (EVB( E ).EV.WHAT / STOP_MASK) or else (E = NO_EVT);						--| SI LE MESSAGE EVENEMENT PARCOURU STOPPE OU SI L'ON PASSE LA FIN DE FILE, SORTIR
+    if EVB( E ).EV.WHAT / FLUSH_MASK then								--| SI LE MESSAGE EST A PURGER
+      FREE_NOT_OLDEST( PREC, E );									--| LIBERER L'ELEMENT DE LA FILE
+    end if;
+  end loop SUPPRESS_INSIDE;
+
+<<FIN>>
+  EXCLUSIVITE.FIN;
+
+end	FLUSH_EVENTS;
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|				ACCES AUX EVENEMENTS SYSTEMES
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--______________________________________________________________________________________________________________________
+
+	procedure			GET_OS_EVENT		( M :EVENT_MASK; E:out EVENT_RECORD ) is
+
+begin
+  RETIRE_OU_DISPO_SYSTEME( M, E, GET => TRUE );
+
+end	GET_OS_EVENT;
+
+--______________________________________________________________________________________________________________________
+
+	procedure			OS_EVENT_AVAIL		( M :EVENT_MASK; E :out EVENT_RECORD ) is
+begin
+  RETIRE_OU_DISPO_SYSTEME( M, E, GET => FALSE );
+
+end	OS_EVENT_AVAIL;
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|				MASQUE SYSTEME DES EVENEMENTS
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--______________________________________________________________________________________________________________________
+
+	procedure			SET_EVENT_MASK		( M :EVENT_MASK ) is
+begin
+  SYS_EVT_MASK := M;
+
+end	SET_EVENT_MASK;
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|					ACCESSING EVENTS
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+	procedure		RETIRE_OU_DISPO_APPLICATION		( M :EVENT_MASK; E :out EVENT_RECORD; GET :BOOLEAN ) is
+
+
+  function EN_HDL is new UNCHECKED_CONVERSION( WINDOWS.WINDOW, MEMORY.HDL );
+  use GLOBALES, NOYAU, WINDOWS;
+  PT		: DRAW.POINT		:= GET_MOUSE;						--| FAIRE CELA UNE FOIS
+  T		: CALENDAR.TIME		:= TICK_COUNT;
+  NIL_EVENT	: constant EVENT_RECORD	:= (NULL_EVENT, 0, null, CALENDAR.CLOCK, PT, GLOBALES.CUR_MODIFIERS);	--| INITIALISE AVEC UN WHAT = NULL_EVENT
+begin
+  E := NIL_EVENT;											--| SERA RENDU SI L'ON NE TROUVE RIEN
+
+  if ACTIVATE_EVENT / M then										--| SI LE MASQUE PERMET LES ACTIVATIONS/DESACTIVATIONS EN COMPTE
+
+--|	DESACTIVATION PRIORITAIRE
+
+    if CUR_TSK_DEACTIVE = INTERACTIVE_TSK then								--| S'IL Y A UNE DESACTIVATION ELLE EST PRIORITAIRE
+      CUR_MODIFIERS( ACTIVATION ) := FALSE;								--| INDIQUER UNE DESACTIVATION
+      E := (
+		WHAT	=> ACTIVATE_EVENT,
+		VALUE	=> 0,
+		MESSAGE	=> EN_HDL( WIN_DEACTIVE ),
+		TIME	=> T,
+		WHERE	=> PT,
+		MODIF	=> CUR_MODIFIERS
+		);
+      if GET then											--| PLUS DE FENETRE EN DESACTIVATION NI DE TACHE ASSOCIEE
+        CUR_TSK_DEACTIVE := NO_TSK;
+        WIN_DEACTIVE     := NO_WINDOW;
+      end if;
+      return;											--| TERMINER (1 SEUL EVENEMENT A CHAQUE FOIS)
+
+--|	ACTIVATION SECONDAIREMENT PRIORITAIRE
+
+    elsif CUR_TSK_ACTIVATE = INTERACTIVE_TSK then								--| S'IL Y A UNE ACTIVATION ELLE EST SECONDAIREMENT PRIORITAIRE
+      CUR_MODIFIERS( ACTIVATION ) := TRUE;								--| INDIQUER UNE ACTIVATION
+      E := (
+		WHAT	=> ACTIVATE_EVENT,
+		VALUE	=> 0,
+		MESSAGE	=> EN_HDL( WIN_ACTIVATE ),
+		TIME	=> T,
+		WHERE	=> PT,
+		MODIF	=> CUR_MODIFIERS
+		);
+      if GET then											--| PLUS DE FENETRE EN ACTIVATION NI DE TACHE ASSOCIEE
+        CUR_TSK_ACTIVATE := NO_TSK;
+        WIN_ACTIVATE     := NO_WINDOW;
+      end if;
+      return;											--| TERMINER (1 SEUL EVENEMENT A CHAQUE FOIS)
+
+    end if;
+
+  end if;
+
+  if GET and then (OLDEST = NO_EVT) then								--| S'IL N'Y A RIEN DANS LA FILE DES EVENEMENTS ON VA PEUT ETRE ATTENDRE, MAIS AVANT, REGARDER S'IL N'Y A PAS UNE MISE A JOUR
+    if not (UPDATE_EVENT / M) then									--| SI LE MASQUE NE PREND PAS LES MISES A JOUR EN COMPTE, TERMINER
+      return;
+    end if;
+    WINDOWS.CHECK_UPDATE( E );									--| VERIFIER S'IL Y A QUELQUE CHOSE A FAIRE (LA MISE A JOUR)
+    if E.WHAT /= NULL_EVENT then									--| S'IL Y A UNE MISE A JOUR, L'INDIQUER ET TERMINER
+      return;
+    end if;
+  end if;
+
+--| EVENEMENTS DE LA FILE SYSTEME
+
+  declare
+    M_SPECIFIC	: EVENT_MASK	:= M;
+  begin
+    if NOYAU.CUR_TSK /= INTERACTIVE_TSK then
+      M_SPECIFIC := NON_INTERACTIVES;
+    end if;
+    GET_OS_EVENT( M, E );										--| EXPLORATION OU RETRAIT (ATTENTE POSSIBLE)
+    if E.WHAT /= NULL_EVENT then
+
+--| EVENEMENTS INTERNES
+
+      if E.WHAT = START_EVENT then									--| LA TACHE QUI PREND CE MESSAGE S'EST VU DONNER LE FLUX INTERACTIF PAR _LAUNCH
+        INTERACTIVE_TSK := CANDIDATE_INTERACTIVE;								--| LA TACHE INTERACTIVE (LA PRESENTE) EST RETIREE DU FLUX INTERACTIF ET REMPLACEE PAR LA CANDIDATE DONNEE PAR _FINDWINDOW OU ORDRE DE COMMUTATION
+      elsif E.WHAT = EN_ARRIERE_PLAN then								--| L'ELEMENT PRIS EST UN MESSAGE DE PASSAGE EN ARRIERE PLAN (POSTE PAR _FINDWINDOW OU PAR LE MENU PROGRAMME)
+        GLOBALES.GLOBS( GADR( INTERACTIVE_TSK ) ).all.NEXT_INTERACTABLE := INTERACTABLES;
+        INTERACTABLES := INTERACTIVE_TSK;
+        INTERACTIVE_TSK := CANDIDATE_INTERACTIVE;								--| LA TACHE INTERACTIVE (LA PRESENTE) EST RETIREE DU FLUX INTERACTIF ET REMPLACEE PAR LA CANDIDATE DONNEE PAR _FINDWINDOW OU ORDRE DE COMMUTATION
+      elsif E.WHAT = EN_AVANT_PLAN then									--| LA TACHE QUI PREND CE MESSAGE S'EST VU DONNER LE FLUX INTERACTIF
+        INTERACTIVE_TSK := CANDIDATE_INTERACTIVE;								--| LA TACHE INTERACTIVE (LA PRESENTE) EST RETIREE DU FLUX INTERACTIF ET REMPLACEE PAR LA CANDIDATE DONNEE PAR _FINDWINDOW OU ORDRE DE COMMUTATION
+        WINDOWS.INTERACTIVE_TSK_WINS_IN_FRONT;
+      end if;
+      return;
+    end if;
+  end;
+
+--| MISE A JOUR SI RIEN D'AUTRE N'A PRIS LES DEVANTS
+
+  if UPDATE_EVENT / M then										--| SI LE MASQUE PREND LES MISES A JOUR EN COMPTE
+    WINDOWS.CHECK_UPDATE( E );									--| REGARDER S'IL Y A UNE MISE A JOUR A FAIRE
+  end if;
+
+end	RETIRE_OU_DISPO_APPLICATION;
+
+--______________________________________________________________________________________________________________________
+												--| (1)
+	procedure		GET_NEXT_EVENT		( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD ) is
+
+begin
+  RETIRE_OU_DISPO_APPLICATION( MASK, THE_EVENT, TRUE );
+
+end	GET_NEXT_EVENT;
+
+--______________________________________________________________________________________________________________________
+												--| (2)
+	procedure		EVENT_AVAIL		( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD) is
+
+begin
+  RETIRE_OU_DISPO_APPLICATION( MASK, THE_EVENT, FALSE );
+
+end	EVENT_AVAIL;
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|					READING THE MOUSE
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--______________________________________________________________________________________________________________________
+
+	function		GET_MOUSE			return DRAW.POINT is
+
+  PT	: DRAW.POINT;
+begin
+  KALINDA.DEVICES.STATUS_DRIVER( MOUSE_DRVR.MOUSE_PERIPHERAL, PT'ADDRESS );
+  return PT;
+
+end	GET_MOUSE;
+
+--______________________________________________________________________________________________________________________
+
+	function		BUTTON			return BOOLEAN is
+
+begin 
+  return BUTTON_IS_ON;
+end	BUTTON;
+
+--______________________________________________________________________________________________________________________
+
+	function		STILL_DOWN		return BOOLEAN is
+
+  E	: EVENT_RECORD;
+begin
+  OS_EVENT_AVAIL( NONE+MOUSE_UP, E );									--| EXAMINER S'IL Y A UNE REMONTEE DE BOUTON DE SOURIS
+  return E.WHAT = NULL_EVENT;										--| S'IL N'Y EN A PAS C'EST QUE LE BOUTON EST TOUJOURS ENFONCE
+
+end	STILL_DOWN;
+
+--______________________________________________________________________________________________________________________
+
+	function		WAIT_MOUSE_UP		return BOOLEAN is
+
+  E	: EVENT_RECORD;
+  FOUND	: BOOLEAN;
+begin
+  OS_EVENT_AVAIL( NONE+MOUSE_UP, E );									--| EXAMINER S'IL Y A UNE REMONTEE DE BOUTON DE SOURIS
+  FOUND := (E.WHAT /= NULL_EVENT);
+  if FOUND then											--| S'IL Y A UN RELACHE DE BOUTON SOURIS
+    GET_OS_EVENT( NONE+MOUSE_UP, E );									--| LE RETIRER
+  end if;
+  return not FOUND;											--| PAS DE REMONTEE TROUVEE, WAIT_MOUSE_UP TRUE
+
+end	WAIT_MOUSE_UP;
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|					LECTURE DU CLAVIER
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--______________________________________________________________________________________________________________________
+
+	procedure		GET_KEYS			( THE_KEYS :out KEY_MAP ) is
+begin
+  THE_KEYS := (others => FALSE);									--| DEVRAIT REFLETER L'ETAT DU CLAVIER (TRUE SI TOUCHE ENFONCEE
+end	GET_KEYS;
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|					DIVERS
+
+--|---------------------------------------------------------------------------------------------------------------------
+
+--______________________________________________________________________________________________________________________
+
+	function		TICK_COUNT		return CALENDAR.TIME is
+begin 
+  return CALENDAR.CLOCK;
+end	TICK_COUNT;
+
+--______________________________________________________________________________________________________________________
+
+	function		GET_DBL_TIME		return DURATION is
+begin 
+  return DOUBLE_TIME;
+end	GET_DBL_TIME;
+
+--______________________________________________________________________________________________________________________
+
+	function		GET_CARET_TIME		return DURATION is
+begin 
+  return CARET_INTERVAL;
+end	GET_CARET_TIME;
+
+
+
+begin
+  for E in EVB'range loop
+    EVB( E ).NEXT := E - 1;										--| CHAINER
+  end loop;
+
+  if DISPATCH.INSTALLER_LES_IMPL then
+    DISPATCH.ADRS_TOC( DISPATCH.NUMERO_UNITE_EVENTS ) := EVENTS_TOC'ADDRESS;					--| PORTER L'ADRESSE DE TOC EVENTS DANS LA TABLE DES TOCS DU SYSTEME
+  end if;
+
+--======================================================================================================================
+end IMPL;

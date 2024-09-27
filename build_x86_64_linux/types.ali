@@ -1,0 +1,181 @@
+V "GNAT Lib v12"
+A -g
+A -gnat83
+P ZX
+
+RN
+RV NO_EXCEPTION_HANDLERS
+RV NO_EXCEPTIONS
+RV NO_IO
+RV NO_IMPLICIT_CONDITIONALS
+RV NO_LONG_LONG_INTEGERS
+RV NO_STANDARD_STORAGE_POOLS
+RV NO_UNCHECKED_CONVERSION
+RV NO_DYNAMIC_SIZED_OBJECTS
+RV NO_IMPLICIT_LOOPS
+RV NO_ELABORATION_CODE
+
+U types%b		types.adb		e8d85a26 OO PK IU
+Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
+Z ada.tags%s		a-tags.adb		a-tags.ali
+Z system%s		system.ads		system.ali
+Z system.concat_6%s	s-conca6.adb		s-conca6.ali
+Z system.img_int%s	s-imgint.adb		s-imgint.ali
+Z system.img_llli%s	s-imgllli.ads		s-imgllli.ali
+Z system.storage_elements%s  s-stoele.adb	s-stoele.ali
+W text_io%s		text_io.ads		text_io.ali
+
+U types%s		types.ads		44b321d0 BN EE NE OO PK IU
+Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
+W system%s		system.ads		system.ali
+Z system.unsigned_types%s  s-unstyp.ads		s-unstyp.ali
+W unchecked_conversion%s
+
+D ada.ads		20230508121439 76789da1 ada%s
+D a-except.ads		20230508121439 2a7d8d70 ada.exceptions%s
+D a-ioexce.ads		20230508121439 40018c65 ada.io_exceptions%s
+D a-stream.ads		20230508121439 119b8fb3 ada.streams%s
+D a-string.ads		20230508121439 90ac6797 ada.strings%s
+D a-sttebu.ads		20230508121439 18209c64 ada.strings.text_buffers%s
+D a-stuten.ads		20230508121439 33c54060 ada.strings.utf_encoding%s
+D a-tags.ads		20230508121439 9eaa38c6 ada.tags%s
+D a-textio.ads		20230508121439 deada98a ada.text_io%s
+D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
+D interfac.ads		20230508121439 edec285f interfaces%s
+D i-cstrea.ads		20230508121439 e53d8b8e interfaces.c_streams%s
+D system.ads		20230508121439 a2da961d system%s
+D s-conca6.ads		20230508121439 c726e2e8 system.concat_6%s
+D s-crtl.ads		20230508121439 8a0692f8 system.crtl%s
+D s-exctab.ads		20230508121439 91bef6ef system.exception_table%s
+D s-ficobl.ads		20230508121439 dc5161d4 system.file_control_block%s
+D s-imagei.ads		20230508121439 0d3f86a7 system.image_i%s
+D s-imgint.ads		20230508121439 bdb6f5ec system.img_int%s
+D s-imgllli.ads		20230508121439 5cf3dc07 system.img_llli%s
+D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
+D s-putima.ads		20230508121439 4e095881 system.put_images%s
+D s-secsta.ads		20230508121439 62cd9202 system.secondary_stack%s
+D s-soflin.ads		20230508121439 df77073e system.soft_links%s
+D s-stache.ads		20230508121439 0b81c1fe system.stack_checking%s
+D s-stalib.ads		20230508121439 1c9580f6 system.standard_library%s
+D s-stoele.ads		20230508121439 6d8e1ff4 system.storage_elements%s
+D s-stoele.adb		20230508121439 8f5a9db6 system.storage_elements%b
+D s-traent.ads		20230508121439 c81cbf8c system.traceback_entries%s
+D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
+D s-wchcon.ads		20230508121439 d9032363 system.wch_con%s
+D text_io.ads		20230508121439 21b2c898 text_io%s
+D types.ads		20231217175207 2c4629d5 types%s
+D types.adb		20240718115257 e52cbb6b types%b
+D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
+G a e
+G c Z s s [TwordBIP types 18 3 none]
+G c Z s s [short_of types 32 12 none]
+G c Z s s [TbyteBIP types 16 3 none]
+G c Z s s [ubyte_of types 41 12 none]
+G c Z s s [byte_of types 42 12 none]
+G c Z s s [word_of types 43 12 none]
+G c Z s b [Oand types 45 12 none]
+G c Z s b [Oor types 46 12 none]
+G c Z s b [copy types 88 13 none]
+G c Z s b [diff_address types 99 12 none]
+G c Z s b [offset_address types 100 12 none]
+G c Z s b [stop types 103 13 none]
+G c Z s s [bit_fieldIP types 15 8 none]
+G c Z s s [byte_arrayIP types 54 8 none]
+G c Z s s [char_arrayIP types 55 8 none]
+G c Z s s [short_arrayIP types 56 8 none]
+G c Z s s [ubyte_arrayIP types 57 8 none]
+G c Z s s [ushort_arrayIP types 58 8 none]
+G c Z s s [Tos_typeBIP types 64 3 none]
+G c Z s s [Tres_typeBIP types 65 3 none]
+G c Z s s [null_recordIP types 67 8 none]
+G c Z s s [str255IP types 70 8 none]
+G c Z s s [filnamIP types 82 8 none]
+X 9 a-textio.ads
+507U14*Put_Line 34|59s22
+X 13 system.ads
+37K9*System 154e11 33|2w6 74r81 86r80 97r26 97r44 99r43 100r46 100r88 34|48r59
+. 52r50 71r54 71r91 74r27 75r54 76r60 91r6
+51N4*Min_Int 33|97r33
+52N4*Max_Int 33|97r51
+67M9*Address 33|99r50 100r53 100r95 34|48r66 52r57 71r61 71r98 74r34 75r61
+. 76r67 91r13
+71N4*Storage_Unit 33|74r88 86r87
+X 32 text_io.ads
+24K9*Text_IO=24:29 34|1w6 2r6
+X 33 types.ads
+5K41*TYPES 106l5 106e10 34|5b41 98l9 98t14
+9E8*ADDRESS_WIDTH 9e54 34|9r27
+9n38*ARCH32{9E8} 34|92r21
+9n46*ARCH64{9E8} 34|94r21
+11E11*CHAR{character} 55r73 64r53 65r53
+15A8*BIT_FIELD(boolean)<integer>
+16A8*BYTE(boolean)<integer> 16r94 17r77 41r70 42r78 45r46 45r80 46r38 46r72
+. 54r73 34|13r46 13r72 21r46 21r72
+18A8*WORD(boolean)<integer> 18r94 19r77 32r70 43r78
+23I11*SBYTE<short_short_integer> 23r85
+24I11*SHORT<short_integer> 24r77 25r36 25r51 26r44 26r59 32r76 56r73 92r40
+25I11*NATURAL_SHORT{24I11}
+26I11*POSITIVE_SHORT{24I11}
+27I11*LONG<integer> 27r85 29r36 29r50 30r58 50r40
+28I11*LONG_LONG<long_integer> 28r93
+29I11*NATURAL_LONG{27I11} 30r36
+30I11*POSITIVE_LONG{29I11}
+32V12*SHORT_OF[35|20]{24I11}
+36I8*UBYTE<short_integer> 36r85 41r78 42r70 45r55 46r47 57r73 71r43 83r43
+. 34|13r55 21r55 36r19 38r19
+37I8*USHORT<integer> 37r77 43r70 58r73
+38I8*ULONG<long_integer> 38r77
+39I8*ULONG_LONG<long_integer> 39r85
+41V12*UBYTE_OF[35|20]{36I8}
+42V12*BYTE_OF[35|20]{16A8} 34|16s22 24s21
+43V12*WORD_OF[35|20]{18A8}
+45V13*"AND"{16A8} 45>43 45>52 34|13b27 17l11 17t15
+45a43 B{16A8} 34|13b43 16r16
+45i52 U{36I8} 34|13b52 16r31
+46V13*"OR"{16A8} 46>35 46>44 34|21b27 25l11 25t14
+46a35 B{16A8} 34|21b43 24r16
+46i44 U{36I8} 34|21b52 24r30
+50I8*FIXED<27I11>
+54A8*BYTE_ARRAY(16A8)<integer> 54r102
+55A8*CHAR_ARRAY(11E11)<integer> 55r102 62r43
+56A8*SHORT_ARRAY(24I11)<integer> 56r102
+57A8*UBYTE_ARRAY(36I8)<integer> 57r102 78r44
+58A8*USHORT_ARRAY(37I8)<integer> 58r102
+60P8*STRING_PTR(string) 61r43
+61P8*STRING_HANDLE(60P8)
+62P8*CHAR_ARRAY_PTR(55A8)
+64A8*OS_TYPE(11E11)<integer>
+65A8*RES_TYPE(11E11)<integer>
+67R8*NULL_RECORD 67e67
+70R8*STR255 73e43 73r78 74r61
+71i35*LEN{36I8}
+72a35*S{string}
+77N3*STD_BLK_SIZE 78r62
+78A11*DISK_BLOC{57A8}<integer>
+82R8*FILNAM 85e43 85r78 86r61 88r88 34|30r80 33r19
+83i35*LEN{36I8} 34|36m12 38m12 40r30 40r86
+84a35*S{string} 34|35r27 38r31 40m10
+88V13*COPY{82R8} 88>43 34|30b26 43l10 43t14
+88a43 NAME{string} 34|30b43 35r8 36r26 40r41 40r47 40r59
+92I8*EXCEPTION_CODE<24I11>
+97I9*INT<long_long_long_integer> 99r80 100r70 34|48r83 51r19 52r66 59r59
+. 59r79 59r114 71r78 75r70 76r55
+99V12*DIFF_ADDRESS{97I9} 99>35 99>39 34|48b25 64l9 64t21 66r18
+99m35 A1{13|67M9} 34|48b51 57r20 59r98
+99m39 A2{13|67M9} 34|48b55 57r35 59r133
+100V12*OFFSET_ADDRESS{13|67M9} 100>43 100>62 34|71b25 81l9 81t23 83r18
+100m43 A{13|67M9} 34|71b51 78r34
+100i62 OFFSET{97I9} 34|71b70 78r40
+103U13*stop 34|86b13 86t36
+X 34 types.adb
+9e3 BITS_ADRESSE{33|9E8} 92m5 94m5
+33r5 FNAM{33|82R8} 35r22 36m7 38m7 38r26 40m5 40r25 40r81 41r12
+51i5 D{33|97I9} 57m7 62r12
+52V14 TO_INT[35|20]{33|97I9} 57s12 57s27 59s90 59s125
+74m5 AOFS{13|67M9} 78m5 79r12
+75V14 TO_INT[35|20]{33|97I9} 78s26
+76V14 TO_ADDRESS[35|20]{13|67M9} 78s13
+X 35 unchconv.ads
+20v10*Unchecked_Conversion 33|2w14 32r48 41r48 42r48 43r48 34|52r28 75r31
+. 76r32
+

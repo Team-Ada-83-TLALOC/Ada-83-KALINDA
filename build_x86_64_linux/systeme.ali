@@ -1,0 +1,66 @@
+V "GNAT Lib v12"
+M P W=b
+A -g
+A -gnat83
+P ZX
+
+RN
+
+U systeme%b		systeme.adb		4f74a8ac NE OO SU IU
+W asm_code%s		asm_code.adb		asm_code.ali
+W finder_code%s		finder_code.adb		finder_code.ali
+W types%s		types.adb		types.ali
+
+U systeme%s		systeme.ads		555fdcd8 EE NE OO SU IU KU
+Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
+
+D ada.ads		20230508121439 76789da1 ada%s
+D a-except.ads		20230508121439 2a7d8d70 ada.exceptions%s
+D a-finali.ads		20230508121439 bf4f806b ada.finalization%s
+D a-stream.ads		20230508121439 119b8fb3 ada.streams%s
+D a-string.ads		20230508121439 90ac6797 ada.strings%s
+D a-sttebu.ads		20230508121439 18209c64 ada.strings.text_buffers%s
+D a-stuten.ads		20230508121439 33c54060 ada.strings.utf_encoding%s
+D a-tags.ads		20230508121439 9eaa38c6 ada.tags%s
+D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
+D asm_code.ads		20240414203600 bd98905a asm_code%s
+D finder_code.ads	20231204131157 dd256072 finder_code%s
+D interfac.ads		20230508121439 edec285f interfaces%s
+D memory.ads		20231216185223 274f033d memory%s
+D system.ads		20230508121439 a2da961d system%s
+D s-exctab.ads		20230508121439 91bef6ef system.exception_table%s
+D s-finmas.ads		20230508121439 bd688734 system.finalization_masters%s
+D s-finroo.ads		20230508121439 4ff27390 system.finalization_root%s
+D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
+D s-pooglo.ads		20230508121439 91708d21 system.pool_global%s
+D s-putima.ads		20230508121439 4e095881 system.put_images%s
+D s-secsta.ads		20230508121439 62cd9202 system.secondary_stack%s
+D s-soflin.ads		20230508121439 df77073e system.soft_links%s
+D s-stache.ads		20230508121439 0b81c1fe system.stack_checking%s
+D s-stalib.ads		20230508121439 1c9580f6 system.standard_library%s
+D s-stoele.ads		20230508121439 6d8e1ff4 system.storage_elements%s
+D s-stoele.adb		20230508121439 8f5a9db6 system.storage_elements%b
+D s-stopoo.ads		20230508121439 e9fa2dd8 system.storage_pools%s
+D s-traent.ads		20230508121439 c81cbf8c system.traceback_entries%s
+D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
+D systeme.ads		20230823210637 555fdcd8 systeme%s
+D systeme.adb		20231215093714 56d0ad89 systeme%b
+D types.ads		20231217175207 2c4629d5 types%s
+D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
+G a e
+G c Z s b [systeme standard 7 11 none]
+G r c none [systeme standard 7 11 none] [alit asm_code 27 13 none]
+G r c none [systeme standard 7 11 none] [go finder_code 8 13 none]
+G r c none [systeme standard 7 11 none] [proc_wait asm_code 22 13 none]
+X 10 asm_code.ads
+6K33*ASM_CODE 70e17 31|2w6 12r3 17r5
+22U13*PROC_WAIT 31|17s14
+27U13*ALIT 31|12s12
+X 11 finder_code.ads
+4K41*FINDER_CODE 11e16 31|2w23 14r3
+8U13*GO 31|14s15
+X 30 systeme.ads
+7U11*SYSTEME 31|6b49 21l9 21t16
+X 32 types.ads
+5K41*TYPES 31|2w16 3r6 32|106e10
+

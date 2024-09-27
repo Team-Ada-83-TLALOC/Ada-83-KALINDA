@@ -1,0 +1,117 @@
+V "GNAT Lib v13"
+M P W=b
+A -g
+A -gnat83
+P ZX
+
+RN
+RV NO_DELAY
+RV NO_FIXED_POINT
+RV NO_IO
+RV NO_RELATIVE_DELAY
+RV NO_DEFAULT_INITIALIZATION
+
+U test_kalinda%b	test_kalinda.adb	65f18396 NE OO SU IU KU
+Z ada.calendar.delays%s	a-caldel.adb		a-caldel.ali
+Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
+W asm_code%s		asm_code.adb		asm_code.ali
+W kalinda%s		kalinda.adb		kalinda.ali
+W memory%s		memory.adb		memory.ali
+W text_io%s		text_io.ads		text_io.ali
+W types%s		types.adb		types.ali
+
+D ada.ads		20230426070939 76789da1 ada%s
+D a-calend.ads		20230426070939 f55c50a3 ada.calendar%s
+D a-caldel.ads		20230426070939 9f20b83d ada.calendar.delays%s
+D a-except.ads		20230426070939 2a7d8d70 ada.exceptions%s
+D a-finali.ads		20230426070939 bf4f806b ada.finalization%s
+D a-ioexce.ads		20230426070939 40018c65 ada.io_exceptions%s
+D a-stream.ads		20230426070939 119b8fb3 ada.streams%s
+D a-string.ads		20230426070939 90ac6797 ada.strings%s
+D a-sttebu.ads		20230426070939 f1ad67a2 ada.strings.text_buffers%s
+D a-stuten.ads		20230426070939 c6ced0ae ada.strings.utf_encoding%s
+D a-tags.ads		20230426070939 9eaa38c6 ada.tags%s
+D a-textio.ads		20230426070939 5c2c6153 ada.text_io%s
+D a-unccon.ads		20230426070939 0e9b276f ada.unchecked_conversion%s
+D asm_code.ads		20231203132156 af2aa4bc asm_code%s
+D calendar.ads		20230426070939 2cb525cd calendar%s
+D interfac.ads		20230426070939 15f799c2 interfaces%s
+D i-cstrea.ads		20230426070939 e53d8b8e interfaces.c_streams%s
+D kalinda.ads		20231203193819 4b16ad11 kalinda%s
+D memory.ads		20231130221846 9b020f91 memory%s
+D system.ads		20230426070939 426dafb8 system%s
+D s-crtl.ads		20230426070939 8a0692f8 system.crtl%s
+D s-exctab.ads		20230426070939 91bef6ef system.exception_table%s
+D s-ficobl.ads		20230426070939 dc5161d4 system.file_control_block%s
+D s-finmas.ads		20230426070939 bd688734 system.finalization_masters%s
+D s-finroo.ads		20230426070939 4ff27390 system.finalization_root%s
+D s-parame.ads		20230426070939 d494a4a6 system.parameters%s
+D s-pooglo.ads		20230426070939 91708d21 system.pool_global%s
+D s-putima.ads		20230426070939 17291fe4 system.put_images%s
+D s-secsta.ads		20230426070939 578279f5 system.secondary_stack%s
+D s-soflin.ads		20230426070939 df77073e system.soft_links%s
+D s-stache.ads		20230426070939 0b81c1fe system.stack_checking%s
+D s-stalib.ads		20230426070939 1c9580f6 system.standard_library%s
+D s-stoele.ads		20230426070939 ab5468e4 system.storage_elements%s
+D s-stoele.adb		20230426070939 8f5a9db6 system.storage_elements%b
+D s-stopoo.ads		20230426070939 e9fa2dd8 system.storage_pools%s
+D s-traent.ads		20230426070939 c81cbf8c system.traceback_entries%s
+D s-unstyp.ads		20230426070939 fa2a7f59 system.unsigned_types%s
+D s-wchcon.ads		20230426070939 d9032363 system.wch_con%s
+D test_kalinda.adb	20231203134956 c848d614 test_kalinda%b
+D text_io.ads		20230426070939 21b2c898 text_io%s
+D types.ads		20231202173126 f3359b26 types%s
+D unchconv.ads		20230426070939 ca2f9e18 unchecked_conversion%s
+G a e
+G c Z b b [test_kalinda standard 4 11 none]
+G r c none [test_kalinda standard 4 11 none] [cur_res_file kalinda__resources 1828 13 none]
+G r c none [test_kalinda standard 4 11 none] [count_resources kalinda__resources 1840 13 none]
+G r c none [test_kalinda standard 4 11 none] [get_ind_resource kalinda__resources 1843 13 none]
+G r c none [test_kalinda standard 4 11 none] [get_res_info kalinda__resources 1853 13 none]
+G r c none [test_kalinda standard 4 11 none] [open_driver kalinda__devices 150 13 none]
+G r c none [test_kalinda standard 4 11 none] [alit asm_code 28 13 none]
+G r c none [test_kalinda standard 4 11 none] [slit asm_code 29 13 none]
+X 12 a-textio.ads
+566U14*Put_Line 39|9s11 11s11 35s11
+X 14 asm_code.ads
+9K33*ASM_CODE 58e13 39|2w30 34r3 37r3 38r3
+18b3*HALTED{boolean} 39|38m12
+28U13*ALIT 39|34s12
+29U13*SLIT 39|37s12
+X 18 kalinda.ads
+8K41*KALINDA 1955e12 39|2w21 3r21
+127K33*DEVICES 245e12 39|16r27 26r7
+136I8*DRIVER<41|36I8> 39|16r35
+150U13*OPEN_DRIVER 39|26s15
+1532K33*FILES 1784e10 39|5r7
+1544R8*FILE_TYPE 1771e43 39|7r10
+1793K33*RESOURCES 1947e14 39|5r14 15r28 24r16 25r7
+1828V13*CUR_RES_FILE{1544R8} 39|10s8
+1840V13*COUNT_RESOURCES{41|24I11} 39|15s38
+1843V13*GET_IND_RESOURCE{19|14P8} 39|24s26
+1853U13*GET_RES_INFO 39|25s17
+X 19 memory.ads
+6K41*MEMORY 246e15 39|2w13 3r13 17r27
+13M11*PTR{20|67M9}
+14P8*HDL(13M11) 39|17r34
+X 20 system.ads
+67M9*Address
+X 39 test_kalinda.adb
+4U11*TEST_KALINDA 4b11 39t4
+7r3 F{18|1544R8} 10m3
+15i5 NB_DRIVERS{41|24I11} 23r17
+16i5 DRVR{18|136I8} 26m29
+17p5 RES_H{19|14P8} 24m7 25r32
+18i5 ID{41|24I11} 25m39 26r35
+19a5 RTYP{41|65A8} 25m43
+20a5 NAME{string} 25m49
+23i9 I<short_integer> 24r64
+X 40 text_io.ads
+24K9*Text_IO=24:29 39|1w6 9r3 11r3 35r3
+X 41 types.ads
+5K41*TYPES 39|2w6 3r6 41|103e10
+11E11*CHAR{character}
+24I11*SHORT<short_integer> 39|15r19 18r19
+36I8*UBYTE<short_integer>
+65A8*RES_TYPE(11E11)<integer> 39|19r27
+
