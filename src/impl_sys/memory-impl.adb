@@ -1440,7 +1440,7 @@ begin
     declare
       PHY_SIZE_EXCESS	: BOOLEAN		:= LONG( BPH.PHY_HSIZE ) >= LONG( Z.all.LAST );
     begin
-      if PHY_SIZE_EXCESS or (BPH.PHY_HSIZE = 0) then PUT( "TAILLE PHY ANORMALE " ); stop; raise ZONE_INVALIDE; end if;
+      if PHY_SIZE_EXCESS or (BPH.PHY_HSIZE = 0) then PUT( "TAILLE PHY ANORMALE " ); raise ZONE_INVALIDE; end if;
     end;
 
     case BPH.TYP is
@@ -1450,8 +1450,8 @@ begin
         DIFF_ADR_HAUTE	: INT		:= DIFF_ADDRESS( BPH.ADATA, Z.all.CZ( Z.all.LAST )'ADDRESS );
         ADATA_HORS_ZONE	: BOOLEAN		:= (DIFF_ADR_BASSE < 0) or (DIFF_ADR_HAUTE > 0);
       begin
-        if ADATA_HORS_ZONE    then PUT( " ADATA HORS ZONE " ); stop; raise ZONE_INVALIDE; end if;
-        if BPH.PHY_HSIZE /= 1 then PUT( " TAILLE PHY /= 1 " ); stop; raise ZONE_INVALIDE; end if;
+        if ADATA_HORS_ZONE    then PUT( " ADATA HORS ZONE " ); raise ZONE_INVALIDE; end if;
+        if BPH.PHY_HSIZE /= 1 then PUT( " TAILLE PHY /= 1 " ); raise ZONE_INVALIDE; end if;
       end;
 
     when REL_BLK | FIX_BLK =>
@@ -1459,8 +1459,8 @@ begin
         ESP_VIDE_NOT_OK	: BOOLEAN		:= BPH.ESPACE_VIDE >= BP_HDR'SIZE / STORAGE_UNIT;
         REF_ZONE_INVAL	: BOOLEAN		:= BPH.Z /= Z;
       begin
-        if ESP_VIDE_NOT_OK then PUT( " ESPACE VIDE EXCESSIF " ); stop; raise ZONE_INVALIDE; end if;
-        if REF_ZONE_INVAL  then PUT( " REF ZONE INCORRECTE " );  stop; raise ZONE_INVALIDE; end if;
+        if ESP_VIDE_NOT_OK then PUT( " ESPACE VIDE EXCESSIF " ); raise ZONE_INVALIDE; end if;
+        if REF_ZONE_INVAL  then PUT( " REF ZONE INCORRECTE " );  raise ZONE_INVALIDE; end if;
       end;
 
     when others => null;
@@ -1471,9 +1471,9 @@ begin
 
 exception
   when CONSTRAINT_ERROR =>
-    PUT_LINE( MSG & " ZONE INVALIDE ! (CONSTRAINT_ERROR) " & "HDR" & IHDR'IMAGE( I_PARCOURS ) ); stop;
+    PUT_LINE( MSG & " ZONE INVALIDE ! (CONSTRAINT_ERROR) " & "HDR" & IHDR'IMAGE( I_PARCOURS ) );
   when ZONE_INVALIDE =>
-    PUT_LINE( MSG & " ZONE INVALIDE ! " & "HDR" & IHDR'IMAGE( I_PARCOURS ) ); stop;
+    PUT_LINE( MSG & " ZONE INVALIDE ! " & "HDR" & IHDR'IMAGE( I_PARCOURS ) );
 
 end	VALIDATION_ZONE;
 	--------------------------------------------------------------------------------------------------------------

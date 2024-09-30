@@ -8,21 +8,21 @@ RV NO_ALLOCATORS
 RV NO_STANDARD_STORAGE_POOLS
 RV NO_ELABORATION_CODE
 
-U dependances_machine%s	dependances_machine.ads	68a96af6 EE OO PK IU
+U dependances_machine%s	dependances_machine.ads	b8ebcd7d EE OO PK IU
 W system%s		system.ads		system.ali
 W types%s		types.adb		types.ali
 
 D dependances_machine.ads  20231205094127 e635d53e dependances_machine%s
 D system.ads		20230508121439 a2da961d system%s
 D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
-D types.ads		20231217175207 2c4629d5 types%s
+D types.ads		20240930135629 fc048e5e types%s
 D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
 G a e
 G c Z s s [Tram_blockBIP dependances_machine 14 3 none]
 X 1 dependances_machine.ads
 9K33*DEPENDANCES_MACHINE 20l5 20e24
-13i3*RAM_SIZE{4|27I11} 14r47
-14A8*RAM_BLOCK(4|36I8)<4|27I11> 15r43 16r64
+13i3*RAM_SIZE{4|28I11} 14r47
+14A8*RAM_BLOCK(4|37I8)<4|28I11> 15r43 16r64
 15P8*ARAM_BLOCK(14A8) 16r36
 16p3*ARAM{15P8} 17r68
 17m3*RAM_BASE{2|67M9}
@@ -30,7 +30,7 @@ X 2 system.ads
 37K9*System 1|5w6 17r36 2|154e11
 67M9*Address 1|17r43
 X 4 types.ads
-5K41*TYPES 1|5w14 6r6 4|106e10
-27I11*LONG<integer> 1|13r36
-36I8*UBYTE<short_integer> 1|14r61
+6K41*TYPES 1|5w14 6r6 4|104e38
+28I11*LONG<integer> 1|13r36
+37I8*UBYTE<short_integer> 1|14r61
 

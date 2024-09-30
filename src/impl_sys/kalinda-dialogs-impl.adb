@@ -196,31 +196,40 @@ PREPARE_ITEM_LIST:
               use CONTROLS;
               STR	:STR255;
             begin
-              TOOL_UTILS.GET_IND_STRING (  TM.STRS_ID, SRC.ID, STR );
+              TOOL_UTILS.GET_IND_STRING(  TM.STRS_ID, SRC.ID, STR );
               if SRC.KIND = BUTTON then
-                DST := (KIND	=> BUTTON,
-	ENABLED	=> SRC.ENABLED,
-	BOUNDS	=> SRC.BOUNDS,
-	H	=> TO_HDL( CONTROLS.NEW_CONTROL ( DREC.WIN, SRC.BOUNDS,
-			STR.S(1..INTEGER(STR.LEN)),
-			PROC_ID=> SHORT( PUSH_BUTTON ) ) )
-	);
+		DST := (  KIND	=> BUTTON,
+			ENABLED	=> SRC.ENABLED,
+			BOUNDS	=> SRC.BOUNDS,
+			H	=> TO_HDL(
+					CONTROLS.NEW_CONTROL( DREC.WIN, SRC.BOUNDS,
+						STR.S( 1 .. INTEGER( STR.LEN ) ),
+						PROC_ID => SHORT( VARIANT'POS( PUSH_BUTTON ) )
+					)
+				   )
+			);
               elsif SRC.KIND = CHECK then
-                DST := (KIND	=> CHECK,
-	ENABLED	=> SRC.ENABLED,
-	BOUNDS	=> SRC.BOUNDS,
-	H	=> TO_HDL( CONTROLS.NEW_CONTROL ( DREC.WIN, SRC.BOUNDS,
-			STR.S(1..INTEGER(STR.LEN)),
-			PROC_ID=> SHORT( CHECK_BOX ) ) )
-	);
+		DST := (  KIND	=> CHECK,
+			ENABLED	=> SRC.ENABLED,
+			BOUNDS	=> SRC.BOUNDS,
+			H	=> TO_HDL(
+					CONTROLS.NEW_CONTROL( DREC.WIN, SRC.BOUNDS,
+						STR.S( 1 .. INTEGER( STR.LEN ) ),
+						PROC_ID => SHORT( VARIANT'POS( CHECK_BOX ) )
+					)
+				   )
+			);
               else
-                DST := (KIND	=> RADIO,
-	ENABLED	=> SRC.ENABLED,
-	BOUNDS	=> SRC.BOUNDS,
-	H	=> TO_HDL( CONTROLS.NEW_CONTROL ( DREC.WIN, SRC.BOUNDS,
-			STR.S(1..INTEGER(STR.LEN)),
-			PROC_ID=> SHORT( RADIO_BUTTON ) ) )
-	);
+		DST := (  KIND	=> RADIO,
+			ENABLED	=> SRC.ENABLED,
+			BOUNDS	=> SRC.BOUNDS,
+			H	=> TO_HDL(
+					CONTROLS.NEW_CONTROL( DREC.WIN, SRC.BOUNDS,
+						STR.S( 1 .. INTEGER( STR.LEN ) ),
+						PROC_ID => SHORT( VARIANT'POS( RADIO_BUTTON ) )
+					)
+				   )
+			);
               end if;
             end;
           end if;
@@ -1092,7 +1101,7 @@ begin
   STD_FILTER_PROC := STD_FILTER'ADDRESS;
 
   if DISPATCH.INSTALLER_LES_IMPL then
-    DISPATCH.ADRS_TOC( DISPATCH.NUMERO_UNITE_DIALOGS ) := DIALOGS_TOC'ADDRESS;		--| PORTER L'ADRESSE DE TOC DIALOGS DANS LA TABLE DES TOCS DU SYSTEME
+    DISPATCH.ADRS_TOC( DISPATCH.NUMERO_UNITE_DIALOGS ) := DIALOGS_TOC'ADDRESS;					--| PORTER L'ADRESSE DE TOC DIALOGS DANS LA TABLE DES TOCS DU SYSTEME
   end if;
 --======================================================================================================================
-end IMPL;
+end	IMPL;

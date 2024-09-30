@@ -1,0 +1,583 @@
+%!PS-Adobe-3.0
+%%BoundingBox: 4 4 591 838
+%%Title: Enscript Output
+%%Creator: GNU Enscript 1.6.5.90
+%%CreationDate: Mon Sep 30 16:03:44 2024
+%%Orientation: Portrait
+%%Pages: (atend)
+%%DocumentMedia: A4 595 842 0 () ()
+%%DocumentNeededResources: (atend)
+%%EndComments
+%%BeginProlog
+%%BeginResource: procset Enscript-Prolog 1.6.5 90
+%
+% Procedures.
+%
+
+/_S {	% save current state
+  /_s save def
+} def
+/_R {	% restore from saved state
+  _s restore
+} def
+
+/S {	% showpage protecting gstate
+  gsave
+  showpage
+  grestore
+} bind def
+
+/MF {	% fontname newfontname -> -	make a new encoded font
+  /newfontname exch def
+  /fontname exch def
+
+  /fontdict fontname findfont def
+  /newfont fontdict maxlength dict def
+
+  fontdict {
+    exch
+    dup /FID eq {
+      % skip FID pair
+      pop pop
+    } {
+      % copy to the new font dictionary
+      exch newfont 3 1 roll put
+    } ifelse
+  } forall
+
+  newfont /FontName newfontname put
+
+  % insert only valid encoding vectors
+  encoding_vector length 256 eq {
+    newfont /Encoding encoding_vector put
+  } if
+
+  newfontname newfont definefont pop
+} def
+
+/MF_PS { % fontname newfontname -> -	make a new font preserving its enc
+  /newfontname exch def
+  /fontname exch def
+
+  /fontdict fontname findfont def
+  /newfont fontdict maxlength dict def
+
+  fontdict {
+    exch
+    dup /FID eq {
+      % skip FID pair
+      pop pop
+    } {
+      % copy to the new font dictionary
+      exch newfont 3 1 roll put
+    } ifelse
+  } forall
+
+  newfont /FontName newfontname put
+
+  newfontname newfont definefont pop
+} def
+
+/SF { % fontname width height -> -	set a new font
+  /height exch def
+  /width exch def
+
+  findfont
+  [width 0 0 height 0 0] makefont setfont
+} def
+
+/SUF { % fontname width height -> -	set a new user font
+  /height exch def
+  /width exch def
+
+  /F-gs-user-font MF
+  /F-gs-user-font width height SF
+} def
+
+/SUF_PS { % fontname width height -> -	set a new user font preserving its enc
+  /height exch def
+  /width exch def
+
+  /F-gs-user-font MF_PS
+  /F-gs-user-font width height SF
+} def
+
+/M {moveto} bind def
+/s {show} bind def
+
+/Box {	% x y w h -> -			define box path
+  /d_h exch def /d_w exch def /d_y exch def /d_x exch def
+  d_x d_y  moveto
+  d_w 0 rlineto
+  0 d_h rlineto
+  d_w neg 0 rlineto
+  closepath
+} def
+
+/bgs {	% x y height blskip gray str -> -	show string with bg color
+  /str exch def
+  /gray exch def
+  /blskip exch def
+  /height exch def
+  /y exch def
+  /x exch def
+
+  gsave
+    x y blskip sub str stringwidth pop height Box
+    gray setgray
+    fill
+  grestore
+  x y M str s
+} def
+
+/bgcs { % x y height blskip red green blue str -> -  show string with bg color
+  /str exch def
+  /blue exch def
+  /green exch def
+  /red exch def
+  /blskip exch def
+  /height exch def
+  /y exch def
+  /x exch def
+
+  gsave
+    x y blskip sub str stringwidth pop height Box
+    red green blue setrgbcolor
+    fill
+  grestore
+  x y M str s
+} def
+
+% Highlight bars.
+/highlight_bars {	% nlines lineheight output_y_margin gray -> -
+  gsave
+    setgray
+    /ymarg exch def
+    /lineheight exch def
+    /nlines exch def
+
+    % This 2 is just a magic number to sync highlight lines to text.
+    0 d_header_y ymarg sub 2 sub translate
+
+    /cw d_output_w cols div def
+    /nrows d_output_h ymarg 2 mul sub lineheight div cvi def
+
+    % for each column
+    0 1 cols 1 sub {
+      cw mul /xp exch def
+
+      % for each rows
+      0 1 nrows 1 sub {
+        /rn exch def
+        rn lineheight mul neg /yp exch def
+        rn nlines idiv 2 mod 0 eq {
+	  % Draw highlight bar.  4 is just a magic indentation.
+	  xp 4 add yp cw 8 sub lineheight neg Box fill
+	} if
+      } for
+    } for
+
+  grestore
+} def
+
+% Line highlight bar.
+/line_highlight {	% x y width height gray -> -
+  gsave
+    /gray exch def
+    Box gray setgray fill
+  grestore
+} def
+
+% Column separator lines.
+/column_lines {
+  gsave
+    .1 setlinewidth
+    0 d_footer_h translate
+    /cw d_output_w cols div def
+    1 1 cols 1 sub {
+      cw mul 0 moveto
+      0 d_output_h rlineto stroke
+    } for
+  grestore
+} def
+
+% Column borders.
+/column_borders {
+  gsave
+    .1 setlinewidth
+    0 d_footer_h moveto
+    0 d_output_h rlineto
+    d_output_w 0 rlineto
+    0 d_output_h neg rlineto
+    closepath stroke
+  grestore
+} def
+
+% Do the actual underlay drawing
+/draw_underlay {
+  ul_style 0 eq {
+    ul_str true charpath stroke
+  } {
+    ul_str show
+  } ifelse
+} def
+
+% Underlay
+/underlay {	% - -> -
+  gsave
+    0 d_page_h translate
+    d_page_h neg d_page_w atan rotate
+
+    ul_gray setgray
+    ul_font setfont
+    /dw d_page_h dup mul d_page_w dup mul add sqrt def
+    ul_str stringwidth pop dw exch sub 2 div ul_h_ptsize -2 div moveto
+    draw_underlay
+  grestore
+} def
+
+/user_underlay {	% - -> -
+  gsave
+    ul_x ul_y translate
+    ul_angle rotate
+    ul_gray setgray
+    ul_font setfont
+    0 0 ul_h_ptsize 2 div sub moveto
+    draw_underlay
+  grestore
+} def
+
+% Page prefeed
+/page_prefeed {		% bool -> -
+  statusdict /prefeed known {
+    statusdict exch /prefeed exch put
+  } {
+    pop
+  } ifelse
+} def
+
+% Wrapped line markers
+/wrapped_line_mark {	% x y charwith charheight type -> -
+  /type exch def
+  /h exch def
+  /w exch def
+  /y exch def
+  /x exch def
+
+  type 2 eq {
+    % Black boxes (like TeX does)
+    gsave
+      0 setlinewidth
+      x w 4 div add y M
+      0 h rlineto w 2 div 0 rlineto 0 h neg rlineto
+      closepath fill
+    grestore
+  } {
+    type 3 eq {
+      % Small arrows
+      gsave
+        .2 setlinewidth
+        x w 2 div add y h 2 div add M
+        w 4 div 0 rlineto
+        x w 4 div add y lineto stroke
+
+        x w 4 div add w 8 div add y h 4 div add M
+        x w 4 div add y lineto
+	w 4 div h 8 div rlineto stroke
+      grestore
+    } {
+      % do nothing
+    } ifelse
+  } ifelse
+} def
+
+% EPSF import.
+
+/BeginEPSF {
+  /b4_Inc_state save def    		% Save state for cleanup
+  /dict_count countdictstack def	% Count objects on dict stack
+  /op_count count 1 sub def		% Count objects on operand stack
+  userdict begin
+  /showpage { } def
+  0 setgray 0 setlinecap
+  1 setlinewidth 0 setlinejoin
+  10 setmiterlimit [ ] 0 setdash newpath
+  /languagelevel where {
+    pop languagelevel
+    1 ne {
+      false setstrokeadjust false setoverprint
+    } if
+  } if
+} bind def
+
+/EndEPSF {
+  count op_count sub { pos } repeat	% Clean up stacks
+  countdictstack dict_count sub { end } repeat
+  b4_Inc_state restore
+} bind def
+
+% Check PostScript language level.
+/languagelevel where {
+  pop /gs_languagelevel languagelevel def
+} {
+  /gs_languagelevel 1 def
+} ifelse
+%%EndResource
+%%BeginResource: procset Enscript-Encoding-ascii 1.6.5 90
+/encoding_vector [
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/space        	/exclam       	/quotedbl     	/numbersign   	
+/dollar       	/percent      	/ampersand    	/quoteright   	
+/parenleft    	/parenright   	/asterisk     	/plus         	
+/comma        	/hyphen       	/period       	/slash        	
+/zero         	/one          	/two          	/three        	
+/four         	/five         	/six          	/seven        	
+/eight        	/nine         	/colon        	/semicolon    	
+/less         	/equal        	/greater      	/question     	
+/at           	/A            	/B            	/C            	
+/D            	/E            	/F            	/G            	
+/H            	/I            	/J            	/K            	
+/L            	/M            	/N            	/O            	
+/P            	/Q            	/R            	/S            	
+/T            	/U            	/V            	/W            	
+/X            	/Y            	/Z            	/bracketleft  	
+/backslash    	/bracketright 	/asciicircum  	/underscore   	
+/quoteleft    	/a            	/b            	/c            	
+/d            	/e            	/f            	/g            	
+/h            	/i            	/j            	/k            	
+/l            	/m            	/n            	/o            	
+/p            	/q            	/r            	/s            	
+/t            	/u            	/v            	/w            	
+/x            	/y            	/z            	/braceleft    	
+/bar          	/braceright   	/tilde        	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+/.notdef      	/.notdef      	/.notdef      	/.notdef      	
+] def
+%%EndResource
+%%EndProlog
+%%BeginSetup
+%%IncludeResource: font OxygenMono-Regular
+/HFpt_w 8 def
+/HFpt_h 8 def
+/OxygenMono-Regular /HF-gs-font MF
+/HF /HF-gs-font findfont [HFpt_w 0 0 HFpt_h 0 0] makefont def
+/OxygenMono-Regular /F-gs-font MF
+/F-gs-font 8 8 SF
+/#copies 1 def
+% Pagedevice definitions:
+gs_languagelevel 1 gt {
+  <<
+    /PageSize [595 842] 
+  >> setpagedevice
+} if
+%%BeginResource: procset Enscript-Header-simple 1.6.5 90
+
+/do_header {	% print default simple header
+  gsave
+    d_header_x d_header_y HFpt_h 3 div add translate
+
+    HF setfont
+    user_header_p {
+      5 0 moveto user_header_left_str show
+
+      d_header_w user_header_center_str stringwidth pop sub 2 div
+      0 moveto user_header_center_str show
+
+      d_header_w user_header_right_str stringwidth pop sub 5 sub
+      0 moveto user_header_right_str show
+    } {
+      5 0 moveto fname show
+      45 0 rmoveto fmodstr show
+      45 0 rmoveto pagenumstr show
+    } ifelse
+
+  grestore
+} def
+%%EndResource
+/d_page_w 587 def
+/d_page_h 834 def
+/d_header_x 0 def
+/d_header_y 822 def
+/d_header_w 587 def
+/d_header_h 12 def
+/d_footer_x 0 def
+/d_footer_y 0 def
+/d_footer_w 587 def
+/d_footer_h 0 def
+/d_output_w 587 def
+/d_output_h 822 def
+/cols 1 def
+%%EndSetup
+%%Page: (1) 1
+%%BeginPageSetup
+_S
+4 4 translate
+/pagenum 1 def
+/fname (./src/api_bdy/types.adb) def
+/fdir (./src/api_bdy) def
+/ftail (types.adb) def
+% User defined strings:
+/fmodstr (Mon Sep 30 16:03:41 2024) def
+/pagenumstr (1A) def
+/user_header_p true def
+/user_header_left_str (-- vincent.morin@univ-brest.fr ) def
+/user_header_center_str ( types.adb le: 30.9.2024 a: 16:3:41 ) def
+/user_header_right_str ( page 1A / 1) def
+/user_footer_p false def
+%%EndPageSetup
+do_header
+5 811 M
+(--        1         2         3         4         5         6         7         8         9         10        11        ) s
+5 802 M
+(with TEXT_IO;) s
+5 793 M
+(use  TEXT_IO;) s
+5 766 M
+(                    package body                  TYPES                         is) s
+5 730 M
+(  BITS_ADRESSE                : ADDRESS_WIDTH;                                                                          ) s
+5 694 M
+(  function                     "AND"              \( B :BYTE; U :UBYTE \)         return BYTE) s
+5 676 M
+(  is) s
+5 667 M
+(  begin return B and BYTE_OF\( U \);) s
+5 658 M
+(  end      "AND";   pragma INLINE\( "AND" \);) s
+5 622 M
+(  function                     "OR"               \( B :BYTE; U :UBYTE \)         return BYTE) s
+5 604 M
+(  is) s
+5 595 M
+(  begin return B or BYTE_OF\( U \);) s
+5 586 M
+(  end      "OR";    pragma INLINE\( "OR" \);) s
+5 559 M
+(  function                     COPY               \( NAME :STRING \)              return FILNAM) s
+5 541 M
+(  is) s
+5 532 M
+(    FNAM  : FILNAM;) s
+5 523 M
+(  begin) s
+5 514 M
+(    if NAME'LENGTH < FNAM.S'LENGTH then                                                                                 ) s
+5 505 M
+(      FNAM.LEN := UBYTE\( NAME'LENGTH \);                                                                                 ) s
+5 496 M
+(    else                                                                                                                ) s
+5 487 M
+(      FNAM.LEN := UBYTE\( FNAM.S'LENGTH \);                                                                               ) s
+5 478 M
+(    end if;) s
+5 469 M
+(    FNAM.S\( 1..NATURAL\( FNAM.LEN \) \) := NAME\( NAME'FIRST..NAME'FIRST + NATURAL\( FNAM.LEN \) -1 \);                        ) s
+5 460 M
+(    return FNAM;) s
+5 442 M
+(  end      COPY;) s
+5 415 M
+(  function                    DIFF_ADDRESS                  \( A1, A2 :SYSTEM.ADDRESS \)    return INT                    ) s
+5 397 M
+(  is) s
+5 388 M
+(    D               : INT;) s
+5 379 M
+(    function TO_INT is new UNCHECKED_CONVERSION\( SYSTEM.ADDRESS, INT \);) s
+5 361 M
+(  begin) s
+5 343 M
+(    begin) s
+5 334 M
+(      D := TO_INT\( A1 \) - TO_INT\( A2 \);) s
+5 325 M
+(    exception) s
+5 316 M
+(      when others => put_line\( "INT siz" & integer'image\( INT'size \) & "A1" & INT'image\( TO_INT\( A1 \) \)) s
+5 307 M
+(                                & "A2" & INT'image\( TO_INT\( A2 \) \) \);) s
+5 298 M
+(    end;) s
+5 280 M
+(    return D;) s
+5 262 M
+(  end     DIFF_ADDRESS;       pragma INLINE\( DIFF_ADDRESS \);) s
+5 235 M
+(  function                    OFFSET_ADDRESS                \( A :SYSTEM.ADDRESS; OFFSET :INT \) return SYSTEM.ADDRESS) s
+5 217 M
+(  is) s
+5 208 M
+(    AOFS            : SYSTEM.ADDRESS;) s
+5 199 M
+(    function TO_INT    is new UNCHECKED_CONVERSION \( SYSTEM.ADDRESS, INT \);) s
+5 190 M
+(    function TO_ADDRESS is new UNCHECKED_CONVERSION \( INT, SYSTEM.ADDRESS \);) s
+5 181 M
+(  begin) s
+5 172 M
+(    AOFS := TO_ADDRESS \( TO_INT\( A \) + OFFSET \);) s
+5 163 M
+(    return AOFS;) s
+5 145 M
+(  end     OFFSET_ADDRESS;) s
+5 136 M
+(  pragma INLINE\( OFFSET_ADDRESS \);) s
+5 109 M
+(begin) s
+5 100 M
+(  if SYSTEM.ADDRESS'SIZE = 32 then) s
+5 91 M
+(    BITS_ADRESSE := ARCH32;) s
+5 82 M
+(  else) s
+5 73 M
+(    BITS_ADRESSE := ARCH64;) s
+5 64 M
+(  end if;) s
+5 37 M
+(end                                               TYPES;) s
+5 19 M
+(--        1         2         3         4         5         6         7         8         9         10        11        ) s
+_R
+S
+%%Trailer
+%%Pages: 1
+%%DocumentNeededResources: font OxygenMono-Regular 
+%%EOF

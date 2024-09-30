@@ -15,7 +15,7 @@ W machine_code%s	machcode.ads		machcode.ali
 Z system.machine_code%s	s-maccod.ads		s-maccod.ali
 W unchecked_conversion%s
 
-U asm_code%s		asm_code.ads		144b2caf BN EE OO PK IU
+U asm_code%s		asm_code.ads		6cd205db BN EE OO PK IU
 W memory%s		memory.adb		memory.ali
 W system%s		system.ads		system.ali
 W types%s		types.adb		types.ali
@@ -33,7 +33,7 @@ D asm_code.ads		20240414203600 bd98905a asm_code%s
 D asm_code.adb		20240414203943 f1f5e639 asm_code%b
 D interfac.ads		20230508121439 edec285f interfaces%s
 D machcode.ads		20230508121439 678d4680 machine_code%s
-D memory.ads		20231216185223 274f033d memory%s
+D memory.ads		20240929190117 8f948dc2 memory%s
 D system.ads		20230508121439 a2da961d system%s
 D s-exctab.ads		20230508121439 91bef6ef system.exception_table%s
 D s-finmas.ads		20230508121439 bd688734 system.finalization_masters%s
@@ -51,7 +51,7 @@ D s-stoele.adb		20230508121439 8f5a9db6 system.storage_elements%b
 D s-stopoo.ads		20230508121439 e9fa2dd8 system.storage_pools%s
 D s-traent.ads		20230508121439 c81cbf8c system.traceback_entries%s
 D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
-D types.ads		20231217175207 2c4629d5 types%s
+D types.ads		20240930135629 fc048e5e types%s
 D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
 G a e
 G c Z s b [init_tsk_state asm_code 19 13 none]
@@ -75,12 +75,12 @@ X 10 asm_code.ads
 6K33*ASM_CODE 48E8 70l9 70e17 11|6b33 235l5 235t13
 11R8*PROC_STATE 12r44 20r49 48c8 59e35 62r28 11|13r81
 12r3*NO_PROC_STATE{11R8} 62c3
-14I11*PROCESSOR_STATE{32|28I11} 25r54 26r50 51r43 61r27 11|92r86 97r21 107r82
+14I11*PROCESSOR_STATE{32|29I11} 25r54 26r50 51r43 61r27 11|92r86 97r21 107r82
 . 112r21
 16b3*INTERRUPTIONS_ON{boolean} 11|125m3 138m3
 17b3*HALTED{boolean}
 19U13*INIT_TSK_STATE 19>43 19>61 19>72 20=35 11|11b49 20l9 20t23
-19i43 STK_SIZE{14|15I8} 11|11b67 16r48
+19i43 STK_SIZE{14|17I8} 11|11b67 16r48
 19m61 STK_LIMIT{15|67M9} 11|12b59 16r32
 19m72 CODE{15|67M9} 11|12b70 17r16
 20r35 STATE{11R8} 11|13b59 16m3 17m3 18m9 18r9
@@ -95,22 +95,22 @@ X 10 asm_code.ads
 27U13*ALIT 11|122b49 129l9 129t13 131r17
 28U13*SLIT 11|135b49 142l9 142t13 144r17
 31U13*INB 31>35 31<48 11|149b11 154t4
-31i35 PORT{32|24I11} 11|149b17
-31a48 B{32|16A8} 11|149b30
+31i35 PORT{32|25I11} 11|149b17
+31a48 B{32|17A8} 11|149b30
 32U13*INB 32>35 32<48 11|161b11 164t4
-32i35 PORT{32|24I11} 11|161b17
-32i48 B{32|36I8} 11|161b30
+32i35 PORT{32|25I11} 11|161b17
+32i48 B{32|37I8} 11|161b30
 33U13*OUTB 33>43 33>56 11|171b11 176t4
-33i43 PORT{32|24I11} 11|171b18
-33a56 B{32|16A8} 11|171b31
+33i43 PORT{32|25I11} 11|171b18
+33a56 B{32|17A8} 11|171b31
 34U13*OUTB 34>43 34>56 11|183b11 186t4
-34i43 PORT{32|24I11} 11|183b18
-34i56 B{32|36I8} 11|183b31
+34i43 PORT{32|25I11} 11|183b18
+34i56 B{32|37I8} 11|183b31
 35U13*BIP 35>35 35>41 11|193b11 198l5 198t8
 35i35 FREQ{natural} 11|193b17
 35i41 MSEC{natural} 11|193b23
 36U13*SET_IT 36>43 36>61 11|204b11 209l5 209t11
-36i43 IT_NUMBER{32|36I8} 11|204b20
+36i43 IT_NUMBER{32|37I8} 11|204b20
 36m61 IT_VECTOR{15|67M9} 11|204b38
 37U13*WAIT 37>43 11|226b33 231l5 231t9
 37i43 MILLISECONDES{natural} 11|226b51
@@ -130,8 +130,8 @@ X 10 asm_code.ads
 X 13 machcode.ads
 18K9*Machine_Code=18:37 11|2w6 3r5
 X 14 memory.ads
-6K41*MEMORY 10|2w21 3r21 14|247e15
-15I8*SBYTES<32|27I11> 10|19r53 11|11r82
+8K41*MEMORY 10|2w21 3r21 14|249e39
+17I8*SBYTES<32|28I11> 10|19r53 11|11r82
 X 15 system.ads
 37K9*System 10|2w6 3r6 36r72 11|204r49 15|154e11
 67M9*Address 10|19r78 21r56 36r79 49r35 50r35 52r35 53r35 54r35 55r35 56r35
@@ -148,13 +148,13 @@ X 19 s-maccod.ads
 86i6 Inputs{44I9} 11|112r9
 88b6 Volatile{boolean} 11|98r9 113r9
 X 32 types.ads
-5K41*TYPES 10|2w14 3r14 32|106e10
-16A8*BYTE(boolean)<integer> 10|31r55 33r59 11|149r37 171r34
-24I11*SHORT<short_integer> 10|31r41 32r41 33r49 34r49 11|149r23 161r23 171r24
+6K41*TYPES 10|2w14 3r14 32|104e38
+17A8*BYTE(boolean)<integer> 10|31r55 33r59 11|149r37 171r34
+25I11*SHORT<short_integer> 10|31r41 32r41 33r49 34r49 11|149r23 161r23 171r24
 . 183r24
-27I11*LONG<integer>
-28I11*LONG_LONG<long_integer> 10|14r44
-36I8*UBYTE<short_integer> 10|32r55 34r59 36r54 11|161r37 183r34 204r31
+28I11*LONG<integer>
+29I11*LONG_LONG<long_integer> 10|14r44
+37I8*UBYTE<short_integer> 10|32r55 34r59 36r54 11|161r37 183r34 204r31
 97I9*INT<long_long_long_integer> 11|16r43
 100V12*OFFSET_ADDRESS{15|67M9} 11|16s16
 X 33 unchconv.ads

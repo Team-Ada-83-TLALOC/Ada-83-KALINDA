@@ -1,10 +1,16 @@
+--	1	2	3	4	5	6	7	8	9	10	11	12
 
 with SYSTEM, CALENDAR, TYPES, MEMORY;
+
 --======================================================================================================================
 
 
 
-			package			KALINDA			is
+
+
+		package			KALINDA			is
+
+
 
 
 
@@ -12,7 +18,7 @@ with SYSTEM, CALENDAR, TYPES, MEMORY;
 										pragma PAGE;
 --======================================================================================================================
 
-	package			NOYAU			is
+			package		NOYAU			is
 
 --======================================================================================================================
 
@@ -36,11 +42,11 @@ with SYSTEM, CALENDAR, TYPES, MEMORY;
   APPL_PRIORITY		: constant PRIO	:= 20;							--| PRIORITE PAR DEFAUT POUR LES TACHES DES PROGRAMMES
 
 
-					--  INITIALISATION
+		--  INITIALISATION
   
   procedure GO			( NOM :STRING; HEAP_SIZE, STK_SIZE :SBYTES; STK_LIMIT, CODE :ADDRESS );	--| DEMARRAGE DU NOYAU SUR UN PROGRAMME INITIAL (LE FINDER NORMALEMENT)
 
-					--  GESTION DES PROGRAMMES
+		--  GESTION DES PROGRAMMES
   
   function  SYSTEM_PROG								return PROG;	--| RETOURNE LE PROGRAMME SYSTEME (CONTIENT LES TACHES DES PILOTES ET SERVICES)
   function  NEW_PROG		( NOM :STRING; PROG_ZONE :ZONE; GLOBS :ADDRESS;
@@ -48,7 +54,7 @@ with SYSTEM, CALENDAR, TYPES, MEMORY;
   function  FIND_PROG		( SIGNATURE :OS_TYPE )				return PROG;	--| TROUVE UN PROGRAMME PAR SA SIGNATURE
   procedure DISPOSE_PROG		( THE_PROG :PROG );							--| DETRUIT UN PROGRAMME
        
-					--  GESTION DES TACHES
+		--  GESTION DES TACHES
   
   function  NEW_TSK			( PRIORITY :PRIO; DEBUG :BOOLEAN; STK_LIMIT, CODE :ADDRESS;			--| DECLARE UNE NOUVELLE TACHE POUR LE PROGRAMME DONNE
 				  STK_SIZE :SBYTES; TSK_INFO :LONG; P :PROG )		return TSK;
@@ -62,12 +68,12 @@ with SYSTEM, CALENDAR, TYPES, MEMORY;
   procedure END_TSK			( T :in out TSK );							--| TERMINE UNE TACHE, DETRUIT SES ENTREES ET LA DETRUIT
   procedure DISPOSE_TSK		( T :in out TSK );							--| DETRUIT UNE TACHE (DANGEREUX)
 
-					--  ALLOCATION ET LIBERATION DES ENTREES DE TACHE
+		--  ALLOCATION ET LIBERATION DES ENTREES DE TACHE
    
   function  NEW_NTRY		( T :TSK )					return NTRY;	--| DONNE UNE NOUVELLE ENTREE A LA TACHE T ET REND L'ENTREE
   procedure DISPOSE_NTRY		( N :in out NTRY );							--| DETRUIT UNE ENTREE (DANGEREUX)
 
-					--  COMMUNICATION ENTRE TACHES
+		--  COMMUNICATION ENTRE TACHES
    
   procedure IT_CALL			( N :NTRY; M :MESSAGE );						--| APPELLE UNE ENTREE SANS S'ARRETER NI REEVALUER LA LISTE DES TACHES
   procedure CALL_RDV		( N :NTRY; M :MESSAGE );						--| APPELLE UNE ENTREE, REEVALUE LA LISTE DES TACHES (COMMUTATION POSSIBLE) ATTEND INDEFINIMENT UN RENDEZ VOUS
@@ -80,7 +86,7 @@ with SYSTEM, CALENDAR, TYPES, MEMORY;
 
 ------------------------------------------------------------------------------------------------------------------------
 
-pragma PAGE;
+										pragma PAGE;
 private
 --......................................................................................................................
 
@@ -111,10 +117,10 @@ private
   NO_NTRY			: constant NTRY			:= 0;
 
 --======================================================================================================================
-end NOYAU;									pragma PAGE;
+end				NOYAU;						pragma PAGE;
 --======================================================================================================================
 
-	package			DEVICES			is
+			package		DEVICES			is
 
 --======================================================================================================================
 
@@ -130,24 +136,24 @@ end NOYAU;									pragma PAGE;
   type DRVR_FLAGS			is array ( DRVR_FLAG ) of BOOLEAN;					--| MASQUE DES CARACTERES D'UN DRIVER
 
 
-			--  PARCOURS DES PILOTES (ILS SONT CHAINES. UN PILOTE PEUT GERER PLUSIEURS PERIPHERIQUES)
+		--  PARCOURS DES PILOTES (ILS SONT CHAINES. UN PILOTE PEUT GERER PLUSIEURS PERIPHERIQUES)
 
   function  FIRST_DRIVER								return DRIVER;
   function  NEXT_DRIVER		( OF_DRIVER: DRIVER)				return DRIVER;
 
-					--  OUVERTURE/FERMETURE DES PILOTES
+		--  OUVERTURE/FERMETURE DES PILOTES
 
   procedure OPEN_DRIVER		( THE_DRIVER :out DRIVER; ID :SHORT );
   procedure CLOSE_DRIVER		( THE_DRIVER :in out DRIVER);
 
-					--  CONTROLE/ETAT SUR LES PILOTES
+		--  CONTROLE/ETAT SUR LES PILOTES
 
   procedure CONTROL_DRIVER		( P :PERIPHERAL; CMD :LONG; PARAM :ADDRESS );
   procedure STATUS_DRIVER		( P :PERIPHERAL; STAT :ADDRESS );
   function  GET_FLAGS		( OF_DRIVER :DRIVER )				return DRVR_FLAGS;
   procedure SET_FLAGS		( OF_DRIVER :DRIVER; FLAGS :DRVR_FLAGS );
 
-					--  PARCOURS DES PERIPHERIQUES
+		--  PARCOURS DES PERIPHERIQUES
 
   function  NEW_PERIPHERAL		( FOR_DRIVER :DRIVER )				return PERIPHERAL;
   function  FIRST_PERIPHERAL		( OF_DRIVER :DRIVER )				return PERIPHERAL;
@@ -157,7 +163,7 @@ end NOYAU;									pragma PAGE;
   function  GET_SPECIFICS		( OF_PERIPHERAL :PERIPHERAL )				return ADDRESS;
   procedure SET_SPECIFICS		( OF_PERIPHERAL :PERIPHERAL; SPECIFICS :ADDRESS );
  
-					--  LECTURE/ECRITURE AUX PERIPHERIQUES
+		--  LECTURE/ECRITURE AUX PERIPHERIQUES
 
   generic
     type BLOC is private;
@@ -231,10 +237,10 @@ private
   type PERIPH_TABLE			is array( PERIPHERAL_IDX'FIRST..PERIPHERAL_IDX'LAST ) of PERIPH_REC;
 
 --======================================================================================================================
-end DEVICES;									pragma PAGE;
+end				DEVICES;						pragma PAGE;
 --======================================================================================================================
 
-	package			DRAW			is
+			package		DRAW			is
 
 --======================================================================================================================
 
@@ -246,42 +252,42 @@ end DEVICES;									pragma PAGE;
 
   package RGNS			is new MEMORY.TABLES ( RECT, SHORT, POSITIVE_SHORT );			--| RGN_B_BOX :RECT PUIS TABLE DES VHHM : ARRAY OF SHORT INDICES PAR POSITIVE_SHORT
   subtype RGN_HDL			is RGNS.HDL;							--| RENOMMAGE PAR COMMODITE
-  function "="			( R1, R2 :RGN_HDL )		return BOOLEAN	renames RGNS."=";		--| PAREIL
+  function "="			( R1, R2 :RGN_HDL )			return BOOLEAN	renames RGNS."=";	--| PAREIL
   END_MARK			: constant SHORT	:= -32768;					--| SERT A TERMINER LES LIGNES DE REGIONS ET LES REGIONS
 
   type BITS_PLANE			is array ( SHORT range <>, SHORT range <> ) of BOOLEAN;			--| TYPE POUR LA MATRICE DE BITS
-					pragma PACk( BITS_PLANE );
+									pragma PACk( BITS_PLANE );
   type BIT_MAP			is record
 				  BASE_ADDR	: ADDRESS;					--| ON EVITE BEAUCOUP DE PROBLEMES AINSI (PROBLEMES LIES AUX ACCES ADA EN CONTEXTE SYSTEME)
 				  ROW_BYTES	: SHORT;						--| NOMBRE D'OCTETS PAR LIGNE
 				  BOUNDS		: RECT;						--| COORDONNEES DU RECTANGLE ENGLOBANT DEFINISSANT LES COORDONNEES DES PIXELS
 				end record;
 
-  N			: BOOLEAN renames TRUE;							--| NOIR (ENCRE) RENOMMAGE POUR FACILITER L ECRITURE DES DONNEES D'ICONE OU DE PATTERN
-  O			: BOOLEAN renames FALSE;							--| VIDE PAS D ENCRE
+  N				: BOOLEAN renames TRUE;						--| NOIR (ENCRE) RENOMMAGE POUR FACILITER L ECRITURE DES DONNEES D'ICONE OU DE PATTERN
+  O				: BOOLEAN renames FALSE;						--| VIDE PAS D ENCRE
 
-  subtype PATTERN		is BITS_PLANE ( 0..7, 0..7 );
+  subtype PATTERN			is BITS_PLANE ( 0..7, 0..7 );
   
-  PAT_BLACK		: constant PATTERN	:= ( others=>(others=> N) );
-  PAT_WHITE		: constant PATTERN	:= ( others=>(others=> O) );
-  PAT_GRAY		: constant PATTERN	:= (							--| MOTIF GRIS POUR LE FOND D ECRAN
-				( N,O,N,O,N,O,N,O ),
-				( O,N,O,N,O,N,O,N ),
-				( N,O,N,O,N,O,N,O ),
-				( O,N,O,N,O,N,O,N ),
-				( N,O,N,O,N,O,N,O ),
-				( O,N,O,N,O,N,O,N ),
-				( N,O,N,O,N,O,N,O ),
-				( O,N,O,N,O,N,O,N )		);
-  PAT_LTGRAY		: constant PATTERN	:= (							--| MOTIF GRIS POUR LES CONTOURS DE TIRAGE ET RETAILLE
- 				( N,O,O,O,N,O,O,O ),
-				( O,O,N,O,O,O,N,O ),
-				( N,O,O,O,N,O,O,O ),
-				( O,O,N,O,O,O,N,O ),
-				( N,O,O,O,N,O,O,O ),
-				( O,O,N,O,O,O,N,O ),
-				( N,O,O,O,N,O,O,O ),
-				( O,O,N,O,O,O,N,O )		);
+  PAT_BLACK			: constant PATTERN	:= ( others=>(others=> N) );
+  PAT_WHITE			: constant PATTERN	:= ( others=>(others=> O) );
+  PAT_GRAY			: constant PATTERN	:= (						--| MOTIF GRIS POUR LE FOND D ECRAN
+							( N,O,N,O,N,O,N,O ),
+							( O,N,O,N,O,N,O,N ),
+							( N,O,N,O,N,O,N,O ),
+							( O,N,O,N,O,N,O,N ),
+							( N,O,N,O,N,O,N,O ),
+							( O,N,O,N,O,N,O,N ),
+							( N,O,N,O,N,O,N,O ),
+							( O,N,O,N,O,N,O,N )		);
+  PAT_LTGRAY			: constant PATTERN	:= (						--| MOTIF GRIS POUR LES CONTOURS DE TIRAGE ET RETAILLE
+ 							( N,O,O,O,N,O,O,O ),
+							( O,O,N,O,O,O,N,O ),
+							( N,O,O,O,N,O,O,O ),
+							( O,O,N,O,O,O,N,O ),
+							( N,O,O,O,N,O,O,O ),
+							( O,O,N,O,O,O,N,O ),
+							( N,O,O,O,N,O,O,O ),
+							( O,O,N,O,O,O,N,O )		);
 		
   package PATTERNS			is new MEMORY.HANDLES( PATTERN );					--| POUR LES MOTIFS EN MEMOIRE
   subtype PAT_HDL			is PATTERNS.HDL;							--| RENOMMAGE COMMODE
@@ -297,7 +303,7 @@ end DEVICES;									pragma PAGE;
 
   type STYLE_ITEM			is ( BOLD, ITALIC, UNDERLINE, OUTLINE, SHADOW, CONDENSE, EXTEND, OVERLINE );	--| MODIFICATIONS DE STYLE POUR LES CARACTERES
   type STYLE			is array ( STYLE_ITEM ) of BOOLEAN;		pragma PACK( STYLE );
-					for STYLE'SIZE use CHAR'SIZE;					--| SUPERPOSITION DE MODIFICATIONS DE STYLE, FORCER SUR UN OCTET
+									for STYLE'SIZE use CHAR'SIZE;	--| SUPERPOSITION DE MODIFICATIONS DE STYLE, FORCER SUR UN OCTET
 
   type TRANSFER_MODE		is ( SRC_COPY, SRC_OR, SRC_XOR, SRC_BIC,				--| MODES DE TRANSFERT DE BITMAP
 				 NOT_SRC_COPY, NOT_SRC_OR, NOT_SRC_XOR, NOT_SRC_BIC );
@@ -318,7 +324,7 @@ end DEVICES;									pragma PAGE;
   type POINT_2D			is new LONG;							--| ASSOCIATION DES COORDONNEES H ET V DANS L'ORDRE HV (LITTLE ENDIAN) OU VH (BIG ENDIAN) POUR LE TRI DES POINTS
   package COLLECTEURS		is new MEMORY.TABLES ( SHORT, POINT_2D, POSITIVE_SHORT );			--| OPERATIONS SUR LES TABLES COLLECTRICES DE POINTS (ENTETE = DERNIER INDICE OCCUPE)
   subtype COLLECTEUR		is COLLECTEURS.HDL;							--| RENOMMAGE PAR COMMODITE
-
+										pragma PAGE;
   type GRAF_REC			is record								--| LE TYPE DU PPORT GRAPHIQUE OU ENVIRONNEMENT DE DESSIN
 				  DEVICE		: SHORT;						--| TYPE DE SUPPORT DE TRACE
 				  PORT_BITS	: BIT_MAP;					--| BITMAP DE TRACE
@@ -339,7 +345,7 @@ end DEVICES;									pragma PAGE;
 				  RGN_SAVE	: COLLECTEUR;					--| COLLECTEUR DE POINTS REGION EN FABRICATION
 				  POLY_SAVE	: POLY_HDL;					--| POLYGONE EN FABRICATION
 				end record;
- 
+
   package GRAF_PORTS		is new MEMORY.HANDLES ( GRAF_REC );					--| POIGNEES DE PORT GRAPHIQUE
   subtype GRAF_PORT			is GRAF_PORTS.HDL;							--| RENOMMAGE COMMODE
   function  "="			( G1, G2 :GRAF_PORT )				return BOOLEAN
@@ -350,7 +356,7 @@ end DEVICES;									pragma PAGE;
 				  WID_MAX, LEADING	: SHORT;						--| LARGEUR MAX ET RECOUVREMENT
 				end record;
 
-					--  GRAFPORT ROUTINES
+		--  GRAFPORT ROUTINES
  
   procedure OPEN_PORT		( PORT :in out GRAF_PORT );						--| ALLOCATION ET INITIALISATION D UN PORT GRAPHIQUE
   procedure INIT_PORT		( PORT :in out GRAF_PORT );						--| REINITIALISATION DE PORT (PAS DE REALLOC VIS_RGN ET CLIP_RGN)
@@ -367,7 +373,7 @@ end DEVICES;									pragma PAGE;
   procedure CLIP_RECT		( R :RECT );							--| AFFECTE UNE DECOUPE RECTANGULAIRE
   procedure BACK_PAT		( PAT :PATTERN );							--| AFFECTE UN MOTIF DE FOND
 
-					--  CURSOR HANDLING ROUTINES
+		--  CURSOR HANDLING ROUTINES
 
   procedure INIT_CURSOR;										--| INITIALISATION DU CURSEUR (FLECHE NIVEAU 0)
   procedure SET_CURSOR		( CRSR :CURSOR_REC );						--| AFFECTE LE CURSEUR
@@ -375,7 +381,7 @@ end DEVICES;									pragma PAGE;
   procedure SHOW_CURSOR;										--| REMONTE LE CURSEUR (VISIBLE AU NIVEAU 0)
   procedure OBSCURE_CURSOR;										--| EFFACE TEMPORAIREMENT LE CURSEUR (REAPPARAIT AU BOUGE SOURIS)
 
-					--  PEN AND LINE DRAWING ROUTINES
+		--  PEN AND LINE DRAWING ROUTINES
 
   procedure HIDE_PEN;										--| DESCEND LE NIVEAU PLUME (INVISIBLE SOUS PN_VIS 0)
   procedure SHOW_PEN;										--| REMONTE LE NIVEAU PLUME (VISIBLE A PN_VIS 0)
@@ -391,7 +397,7 @@ end DEVICES;									pragma PAGE;
   procedure LINE_TO			( P :POINT );							--| TRACE UNE LIGNE JUSQU AU POINT
   procedure LINE			( DH, DV :SHORT );							--| TRACE UNE LIGNE SUR LA DISTANCE
 
-					--  TEXT DRAWING ROUTINES
+		--  TEXT DRAWING ROUTINES
 
   procedure TEXT_FONT		( FONT :SHORT );							--| AFFECTE UNE POLICE
   procedure TEXT_FACE		( FACE :STYLE );							--| AFFECTE UN STYLE
@@ -408,7 +414,7 @@ end DEVICES;									pragma PAGE;
 				  BYTE_COUNT :POSITIVE )				return SHORT;	--| DONNE LA LARGEUR D UN TEXTE EN TAMPON
   function  GET_FONT_INFO								return FONT_INFO;	--| RETOURNE L INFORMATION DE POLICE CARACTERE
 
-					--  CALCULATIONS WITH RECTANGLES
+		--  CALCULATIONS WITH RECTANGLES
 
   procedure OFFSET_RECT		( R :in out RECT; DH_DV :POINT );					--| TRANSLATE UN RECTANGLE
   procedure INSET_RECT		( R :in out RECT; DH_DV :POINT );					--| CONTRACTION/DILATATION D UN RECTANGLE
@@ -419,7 +425,7 @@ end DEVICES;									pragma PAGE;
   procedure PT_TO_ANGLE		( R :RECT; PT :POINT; ANGLE :out SHORT );				--| ANGLE ENTIER EN DEGRES ENTRE LA VERTICALE ET LA LIGNE CENTRE RECT AU PT
   function  EMPTY_RECT		( R :RECT )					return BOOLEAN;	--| VRAI SI RECTANGLE VIDE
 
-					--  GRAPHIC OPERATIONS ON RECTANGLES
+		--  GRAPHIC OPERATIONS ON RECTANGLES
 
   procedure FRAME_RECT		( R :RECT );							--| CADRE INTERIEUR AU RECT AVEC LARGEUR/HAUTEUR DE PLUME
   procedure PAINT_RECT		( R :RECT );							--| REMPLISSAGE AVEC FILL_PAT ET MODE
@@ -427,7 +433,7 @@ end DEVICES;									pragma PAGE;
   procedure INVERT_RECT		( R :RECT );							--| INVERSION N ET B DU RECT
   procedure FILL_RECT		( R :RECT; PAT :PATTERN );						--| REMPLISSAGE EN SRC_COPY ET PAT
 
-					--  GRAPHIC OPERATIONS ON OVALS
+		--  GRAPHIC OPERATIONS ON OVALS
 
   procedure FRAME_OVAL		( R :RECT );
   procedure PAINT_OVAL		( R :RECT );
@@ -435,7 +441,7 @@ end DEVICES;									pragma PAGE;
   procedure INVERT_OVAL		( R :RECT );
   procedure FILL_OVAL		( R :RECT; PAT :PATTERN );
 
-					--  GRAPHIC OPERATIONS ON ROUNDED-CORNER RECTANGLES
+		--  GRAPHIC OPERATIONS ON ROUNDED-CORNER RECTANGLES
 
   procedure FRAME_ROUND_RECT		( R :RECT; OVAL_WIDTH, OVAL_HEIGHT :SHORT );
   procedure PAINT_ROUND_RECT		( R :RECT; OVAL_WIDTH, OVAL_HEIGHT :SHORT );
@@ -443,7 +449,7 @@ end DEVICES;									pragma PAGE;
   procedure INVERT_ROUND_RECT		( R :RECT; OVAL_WIDTH, OVAL_HEIGHT :SHORT );
   procedure FILL_ROUND_RECT		( R :RECT; OVAL_WIDTH, OVAL_HEIGHT :SHORT; PAT :PATTERN );
 
-					--  GRAPHIC OPERATIONS ON ARCS AND WEDGES
+		--  GRAPHIC OPERATIONS ON ARCS AND WEDGES
 
   procedure FRAME_ARC		( R :RECT; START_ANGLE, ARC_ANGLE :SHORT );
   procedure PAINT_ARC		( R :RECT; START_ANGLE, ARC_ANGLE :SHORT );
@@ -451,7 +457,7 @@ end DEVICES;									pragma PAGE;
   procedure INVERT_ARC		( R :RECT; START_ANGLE, ARC_ANGLE :SHORT );
   procedure FILL_ARC		( R :RECT; START_ANGLE, ARC_ANGLE :SHORT; PAT :PATTERN );
 
-					--  CALCULATIONS WITH REGIONS
+		--  CALCULATIONS WITH REGIONS
 
   function  NEW_RGN									return RGN_HDL;	--| ALLOCATION D UNE REGION
   procedure OPEN_RGN;										--| DEBUT D ACCUMULATION EN REGION
@@ -471,7 +477,7 @@ end DEVICES;									pragma PAGE;
   function  EQUAL_RGN		( RGN_A, RGN_B :RGN_HDL )				return BOOLEAN;	--| VRAI SI REGIONS A DEFINITIONS IDENTIQUES
   function  EMPTY_RGN		( RGN :RGN_HDL )					return BOOLEAN;	--| VRAI SI REGION VIDE
 
-					--  GRAPHIC OPERATIONS ON REGIONS
+		--  GRAPHIC OPERATIONS ON REGIONS
 
   procedure FRAME_RGN		( RGN :RGN_HDL );
   procedure PAINT_RGN		( RGN :RGN_HDL );
@@ -479,7 +485,7 @@ end DEVICES;									pragma PAGE;
   procedure INVERT_RGN		( RGN :RGN_HDL );
   procedure FILL_RGN		( RGN :RGN_HDL; PAT :PATTERN );
 
-					--  BIT TRANSFER OPERATIONS
+		--  BIT TRANSFER OPERATIONS
 
   procedure SCROLL_RECT		( R :RECT; DH, DV :SHORT; UPDATE_RGN :RGN_HDL );				--| GLISSEMENT DANS L INTERSECTION VIS CLIP PORT_RECT BOUNDS
   procedure COPY_BITS		( SRC_BITS :BIT_MAP; DST_BITS :in out BIT_MAP;
@@ -489,14 +495,14 @@ end DEVICES;									pragma PAGE;
 				  SRC_RECT, MSK_RECT, DST_RECT :RECT );					--| COPIE DE BITS CONDITIONNE PAR BITS MASQUE , SANS DILATATION NI TEST DE RECOUVREMENT
 		  
 
-					--  CALCULATIONS WITH POLYGONS
+		--  CALCULATIONS WITH POLYGONS
 
   function  OPEN_POLY								return POLY_HDL;	--| DEBUT DE COLLECTE POLYGONE
   procedure CLOSE_POLY;										--| FIN DE COLLECTE POLYGONE
   procedure KILL_POLY		( POLY :in out POLY_HDL );						--| DESTRUCTION DE POLYGONE
   procedure OFFSET_POLY		( POLY :in out POLY_HDL; DH, DV :SHORT );				--| TRANSLATION DE POLYGONE
 
-					--  GRAPHIC OPERATIONS ON POLYGONS
+		--  GRAPHIC OPERATIONS ON POLYGONS
 
   procedure FRAME_POLY		( POLY :POLY_HDL );							--| CADRE EN TRACE DE PLUME SUR LE CONTOUR (DEPASSE EN BAS ET A DROITE)
   procedure PAINT_POLY		( POLY :POLY_HDL );							--| REMPLISSAGE INTERNE AU CONTOUR
@@ -504,7 +510,7 @@ end DEVICES;									pragma PAGE;
   procedure INVERT_POLY		( POLY :POLY_HDL );
   procedure FILL_POLY		( POLY :POLY_HDL; PAT :PATTERN );
 
-					--  CALCULATIONS WITH POINTS
+		--  CALCULATIONS WITH POINTS
 
   function  "+"			( A, B :POINT )					return POINT;
   function  "-"			( A, B :POINT )					return POINT;
@@ -512,7 +518,7 @@ end DEVICES;									pragma PAGE;
   function  LOCAL_TO_GLOBAL		( PT :POINT )					return POINT;	--| PASSAGE AUX COORDONNEES PORT_BITS.BOUNDS.TOP_LEFT = (0,0)
   function  GLOBAL_TO_LOCAL		( PT :POINT )					return POINT;
 
-					--  MISCELLANEOUS ROUTINES
+		--  MISCELLANEOUS ROUTINES
 
   function  RANDOM									return SHORT;	--| ENTIER UNIFORMEMENT DISTRIBUE
   function  GET_PIXEL		( H, V :SHORT )					return BOOLEAN;	--| LECTURE D UN PIXEL
@@ -524,10 +530,10 @@ end DEVICES;									pragma PAGE;
   procedure MAP_POLY		( POLY :in out POLY_HDL; SRC_RECT, DST_RECT :RECT );			--| REPOSITION DE POLYGONE SUIVANT PROPORTIONS
 
 --======================================================================================================================
-end DRAW;										pragma PAGE;
+end				DRAW;						pragma PAGE;
 --======================================================================================================================
 
-	package			FONTS			is
+			package		FONTS			is
 
 --======================================================================================================================
 
@@ -544,7 +550,8 @@ end DRAW;										pragma PAGE;
   type O_W_T			is array (CHAR range <>) of O_W;
   type LOC_T			is array (CHAR range <>) of SHORT;
 
-  type FONT_REC	( FIRST_CHAR, LAST_CHAR :CHAR; COL, F_RECT_HEIGHT :SHORT ) is record
+  type FONT_REC ( FIRST_CHAR, LAST_CHAR :CHAR; COL, F_RECT_HEIGHT :SHORT )
+				is record
 				  FNT_TYPE	: FONT_TYPE;
 				  WID_MAX		: SHORT;
 				  KERN_MAX	: SHORT;
@@ -588,25 +595,25 @@ end DRAW;										pragma PAGE;
   type FM_OUT_PTR			is access FM_OUTPUT;
 
 
-					--  GETTING FONT INFORMATION
+		--  GETTING FONT INFORMATION
 
   procedure GET_FONT_NAME		( FONT_NUM :SHORT; THE_NAME :out STRING );
   procedure GET_F_NUM		( FONT_NAME :STRING; THE_NUM :out SHORT );
   function  REAL_FONT		( FONT_NUM :SHORT; SIZE :SHORT )			return BOOLEAN;
 
-					--  KEEPING FONTS IN MEMORY
+		--  KEEPING FONTS IN MEMORY
 
   procedure SET_FONT_LOCK		( LOCK_FLAG :BOOLEAN );
 
-					--  ADVANCED ROUTINES
+		--  ADVANCED ROUTINES
 
   function  FM_SWAP_FONT		( IN_REC :FM_INPUT )				return FM_OUT_PTR;
 
 --======================================================================================================================
-end FONTS;									pragma PAGE;
+end				FONTS;						pragma PAGE;
 --======================================================================================================================
 
-	package			EVENTS			is
+			package		EVENTS			is
 
 --======================================================================================================================
 
@@ -640,37 +647,37 @@ end FONTS;									pragma PAGE;
 
   type KEY_MAP			is array (0..127) of BOOLEAN;
 
-  function CLOCK									return CALENDAR.TIME;
 
-					--  ACCESSING EVENTS
+		--  ACCESSING EVENTS
 
   procedure GET_NEXT_EVENT		( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD );
   procedure EVENT_AVAIL		( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD );
 
-					--  READING THE MOUSE
+		--  READING THE MOUSE
 
-  function  GET_MOUSE								return DRAW.POINT;
-  function  BUTTON									return BOOLEAN;
-  function  STILL_DOWN								return BOOLEAN;
-  function  WAIT_MOUSE_UP								return BOOLEAN;
+  function  GET_MOUSE							return DRAW.POINT;
+  function  BUTTON								return BOOLEAN;
+  function  STILL_DOWN							return BOOLEAN;
+  function  WAIT_MOUSE_UP							return BOOLEAN;
 
-					--  READING THE KEYBOARD AND KEYPAD
+		--  READING THE KEYBOARD AND KEYPAD
 
   procedure GET_KEYS		( THE_KEYS :out KEY_MAP );
 
-					--  MISCELLANEOUS ROUTINES
+		--  MISCELLANEOUS ROUTINES
 
-  function  TICK_COUNT								return CALENDAR.TIME;
-  function  GET_DBL_TIME								return DURATION;
-  function  GET_CARET_TIME								return DURATION;
+  function  CLOCK								return CALENDAR.TIME;
+  function  TICK_COUNT							return CALENDAR.TIME;
+  function  GET_DBL_TIME							return DURATION;
+  function  GET_CARET_TIME							return DURATION;
 
-  function "+"			( T1, T2 :EVENT_TYPE )				return EVENT_MASK;
-  function "+"			( M  :EVENT_MASK; T  :EVENT_TYPE )			return EVENT_MASK;
-  function "-"			( M  :EVENT_MASK; T  :EVENT_TYPE )			return EVENT_MASK;
-  function "-"			( M1 :EVENT_MASK; M2 :EVENT_MASK )			return EVENT_MASK;
-  function "/"			( T  :EVENT_TYPE; M  :EVENT_MASK )			return BOOLEAN;	--| FONCTION APPARTENANCE
+  function "+"			( T1, T2 :EVENT_TYPE )			return EVENT_MASK;
+  function "+"			( M  :EVENT_MASK; T  :EVENT_TYPE )		return EVENT_MASK;
+  function "-"			( M  :EVENT_MASK; T  :EVENT_TYPE )		return EVENT_MASK;
+  function "-"			( M1 :EVENT_MASK; M2 :EVENT_MASK )		return EVENT_MASK;
+  function "/"			( T  :EVENT_TYPE; M  :EVENT_MASK )		return BOOLEAN;		--| FONCTION APPARTENANCE
 
-					--  OS EVENTS
+		--  OS EVENTS
 
   procedure POST_EVENT		( T :EVENT_TYPE; VAL :LONG; MESSAGE :MEMORY.HDL );
   procedure FLUSH_EVENTS		( FLUSH_MASK, STOP_MASK :EVENT_MASK );
@@ -687,19 +694,19 @@ private
 
 --......................................................................................................................
 
-  type EVENT_MASK		is array (EVENT_TYPE) of BOOLEAN;			pragma PACK ( EVENT_MASK );
-  EVERY_EVENT		: constant EVENT_MASK	:= ( others => TRUE );
-  NONE			: constant EVENT_MASK	:= ( others => FALSE );
-  INTERACTIVES		: constant EVENT_MASK	:= ( MOUSE_DOWN..AUTO_KEY   => TRUE,
-						     DISK_EVENT..NULL_EVENT => FALSE );
-  NON_INTERACTIVES		: constant EVENT_MASK	:= ( MOUSE_DOWN..AUTO_KEY   => FALSE,
-						     DISK_EVENT..NULL_EVENT => TRUE );
+  type EVENT_MASK			is array (EVENT_TYPE) of BOOLEAN;		pragma PACK ( EVENT_MASK );
+  EVERY_EVENT			: constant EVENT_MASK	:= ( others => TRUE );
+  NONE				: constant EVENT_MASK	:= ( others => FALSE );
+  INTERACTIVES			: constant EVENT_MASK	:= ( MOUSE_DOWN..AUTO_KEY   => TRUE,
+							     DISK_EVENT..NULL_EVENT => FALSE );
+  NON_INTERACTIVES			: constant EVENT_MASK	:= ( MOUSE_DOWN..AUTO_KEY   => FALSE,
+							     DISK_EVENT..NULL_EVENT => TRUE );
 
 --======================================================================================================================
-end EVENTS;									pragma PAGE;
+end				EVENTS;						pragma PAGE;
 --======================================================================================================================
 
-	package			TOOL_UTILS		is
+			package		TOOL_UTILS		is
 
 --======================================================================================================================
 
@@ -744,20 +751,20 @@ end EVENTS;									pragma PAGE;
   function  "="			(STR1, STR2 :STRING_HDL)				return BOOLEAN
     renames STRS."=";
 
-					--  FIXED POINT ARITHMETIC
+		--  FIXED POINT ARITHMETIC
 
   function FIX_RATIO		( NUMER, DENOM :SHORT )				return FIXED;
   function FIX_MUL			( A, B :FIXED )					return FIXED;
   function FIX_ROUND		( X :FIXED )					return SHORT;
 
-					--  STRING MANIPULATION
+		--  STRING MANIPULATION
 
   function  NEW_STRING		( THE_STRING :STRING )				return STRING_HDL;
   procedure SET_STRING		( H :in out STRING_HDL; THE_STRING :STRING );
   function  GET_STRING		( STRING_ID :SHORT )				return STRING_HDL;
   procedure GET_IND_STRING		( STR_LIST_ID :SHORT; INDEX :SHORT; THE_STR :in out STR255 );
 
-					--  BYTE MANIPULATION
+		--  BYTE MANIPULATION
 
   function  MUNGER			( STR :STRING_HDL; START_POS :POSITIVE;
  				  STR1 :STRING; S1 :POSITIVE; L1 :INTEGER;
@@ -765,13 +772,13 @@ end EVENTS;									pragma PAGE;
   procedure PACK_BITS		( SRC_PTR, DST_PTR :in out PTR; SRC_BYTES :SHORT );
   procedure UNPACK_BITS		( SRC_PTR, DST_PTR :in out PTR; SRC_BYTES :SHORT );
 
-					--  BIT MANIPULATION
+		--  BIT MANIPULATION
 
   function  BIT_TST			( BYTE_PTR :PTR; BIT_NUM :LONG )			return BOOLEAN;
   procedure BIT_SET			( BYTE_PTR :PTR; BIT_NUM :LONG );
   procedure BIT_CLR			( BYTE_PTR :PTR; BIT_NUM :LONG );
 
-					--  LOGICAL OPERATIONS
+		--  LOGICAL OPERATIONS
 
   function  BIT_AND			( VALUE1, VALUE2 :LONG )				return LONG;
   function  BIT_OR			( VALUE1, VALUE2 :LONG )				return LONG;
@@ -779,13 +786,13 @@ end EVENTS;									pragma PAGE;
   function  BIT_NOT			( VALUE :LONG )					return LONG;
   function  BIT_SHIFT		( VALUE :LONG; COUNT :SHORT )				return LONG;
 
-					--  OTHER OPERATIONS ON LONG INTEGERS
+		--  OTHER OPERATIONS ON LONG INTEGERS
 
   function  HI_WORD			( X :LONG )					return SHORT;
   function  LO_WORD			( X :LONG )					return SHORT;
   procedure LONG_MUL		( A, B :LONG; DEST :out INT_64_BIT );
 
-					--  GRAPHIC UTILITIES
+		--  GRAPHIC UTILITIES
 
   procedure SCREEN_RES		( SCRN_H_RES, SCRN_V_RES :out SHORT );
   function  GET_ICON		( ICON_ID :SHORT )					return ICON_HDL;
@@ -796,7 +803,7 @@ end EVENTS;									pragma PAGE;
   procedure SHIELD_CURSOR		( SHIELD_RECT :RECT; OFFSET_PT :POINT );
   function  GET_PICTURE		( PIC_ID :SHORT )					return PIC_HDL;
 
-					--  MISCELLANEOUS UTILITIES
+		--  MISCELLANEOUS UTILITIES
 
   function  DELTA_POINT		( PTA, PTB :POINT )					return LONG;
   function  SLOPE_FROM_ANGLE		( ANGLE :SHORT )					return FIXED;
@@ -810,10 +817,10 @@ end EVENTS;									pragma PAGE;
   PAT_WHITE_NUM			: constant SHORT	:= 5;
 
 --======================================================================================================================
-end TOOL_UTILS;									pragma PAGE;
+end				TOOL_UTILS;					pragma PAGE;
 --======================================================================================================================
 
-	package			WINDOWS			is
+			package		WINDOWS			is
 
 --======================================================================================================================
 
@@ -845,7 +852,7 @@ end TOOL_UTILS;									pragma PAGE;
   type CONSTRAINT			is ( NO_CONSTRAINT, H_AXIS_ONLY, V_AXIS_ONLY );
 
 
-					--  INITIALIZATION AND ALLOCATION
+		--  INITIALIZATION AND ALLOCATION
 
   function  GET_W_MGR_PORT								return GRAF_PORT;
   function  NEW_WINDOW		( BOUNDS_RECT :RECT; TITLE :STRING; VISIBLE :BOOLEAN:= TRUE;
@@ -855,7 +862,7 @@ end TOOL_UTILS;									pragma PAGE;
   procedure CLOSE_WINDOW		( THE_WINDOW :in out WINDOW );
   procedure DISPOSE_WINDOW		( THE_WINDOW :in out WINDOW );
 
-					--  WINDOW_DISPLAY
+		--  WINDOW_DISPLAY
 
   procedure SET_W_TITLE		( THE_WINDOW :WINDOW; TITLE :STRING );
   procedure GET_W_TITLE		( THE_WINDOW :WINDOW; TITLE :out STRING );
@@ -870,19 +877,19 @@ end TOOL_UTILS;									pragma PAGE;
   function  FRONT_WINDOW								return WINDOW;
   procedure DRAW_GROW_ICON		( THE_WINDOW :WINDOW );
 
-					--  MOUSE LOCATION
+		--  MOUSE LOCATION
 
   procedure FIND_WINDOW		( THE_PT :POINT; WHICH_WINDOW :out WINDOW; PART :out WIN_ZONE );
   function  TRACK_GO_AWAY		( THE_WINDOW :WINDOW; THE_PT :POINT )			return BOOLEAN;
 
-					--  WINDOW MOVEMENT AND SIZING
+		--  WINDOW MOVEMENT AND SIZING
 
   procedure MOVE_WINDOW		( THE_WINDOW :WINDOW; PT_GLOBAL :POINT; FRONT :BOOLEAN );
   procedure DRAG_WINDOW		( THE_WINDOW :WINDOW; START_PT :POINT; BOUNDS_RECT :RECT );
   function  GROW_WINDOW		( THE_WINDOW :WINDOW; START_PT :POINT; SIZE_RECT :RECT )	return POINT;
   procedure SIZE_WINDOW		( THE_WINDOW :WINDOW; WIDTH_HEIGHT :POINT; F_UPDATE :BOOLEAN );
 
-					--  UPDATE REGION MAINTENANCE
+		--  UPDATE REGION MAINTENANCE
 
   procedure INVAL_RECT		( BAD_RECT :RECT );
   procedure INVAL_RGN		( BAD_RGN :RGN_HDL );
@@ -891,7 +898,7 @@ end TOOL_UTILS;									pragma PAGE;
   procedure BEGIN_UPDATE		( THE_WINDOW :WINDOW );
   procedure END_UPDATE		( THE_WINDOW :WINDOW );
 
-					--  MISCELLANEOUS ROUTINES
+		--  MISCELLANEOUS ROUTINES
 
   function  PORT_OF			( THE_WINDOW :WINDOW )				return GRAF_PORT;	--| POUR CONTROLS ENTRE AUTRES
   function  NEXT_OF			( THE_WINDOW :WINDOW )				return WINDOW;
@@ -906,7 +913,7 @@ end TOOL_UTILS;									pragma PAGE;
   procedure SET_CONTROL_LIST_OF	( THE_WINDOW :WINDOW; DATA :MEMORY.HDL );
   function  CONTROL_LIST_OF		( THE_WINDOW :WINDOW )				return MEMORY.HDL;
 
-					--  LOW LEVEL ROUTINES
+		--  LOW LEVEL ROUTINES
 
   procedure CHECK_UPDATE		( THE_EVENT :out EVENT_RECORD );
   procedure CLIP_ABOVE		( THE_WINDOW :WINDOW );
@@ -961,10 +968,10 @@ private
   NO_WINDOW			: constant WINDOW	:= null;
 
 --======================================================================================================================
-end WINDOWS;									pragma PAGE;
+end				WINDOWS;						pragma PAGE;
 --======================================================================================================================
 
-	package			CONTROLS			is
+			package		CONTROLS			is
 
 --======================================================================================================================
 
@@ -973,32 +980,19 @@ end WINDOWS;									pragma PAGE;
   type CONTROL			is private;
 
   type FAMILY_ID			is new SBYTE;
-  type VARIANT			is new SBYTE;
-  CHECK_BOX			: constant VARIANT	:= 1;
-  PUSH_BUTTON			: constant VARIANT	:= 2;
-  RADIO_BUTTON			: constant VARIANT	:= 3;
-  SCROLL_BAR			: constant VARIANT	:= 4;						--| VAR CODE
+  type VARIANT			is ( CHECK_BOX,	PUSH_BUTTON,	RADIO_BUTTON, 	SCROLL_BAR );
 
   type ACTION			is ( OP_INIT, OP_FINAL, OP_DRAW, OP_TEST, OP_CALC,			--| OPERATIONS FOURNIES PAR LA DEFINITION DE CONTROLE
 				     OP_DRAG, OP_POSITION, OP_THUMB, OP_TRACK );
   type OFFSETS			is array( ACTION ) of INT;						--| DECALAGES AUX ROUTINES DE LA DEFINITION DU CONTROLE
   package CDEFS			is new MEMORY.TABLES( OFFSETS, UBYTE, NATURAL );				--| CODE DES ROUTINES PRECEDE D UN ENTETE CONTENANT LES DECALAGES
 
-  type CONTROL_PART			is new SBYTE;
+  type CONTROL_PART			is ( NOTHING,	INACTIVE,		WHOLE,	 	BUTTON_OR_BOX,
+				     THUMB,	UP_ARROW,		DOWN_ARROW,
+				     PAGE_UP,	PAGE_DOWN
+				);
 
-
-  NOTHING				: constant CONTROL_PART	:= 0;
-  INACTIVE			: constant CONTROL_PART	:= 1;
-  WHOLE				: constant CONTROL_PART	:= 2;
-  BUTTON_OR_BOX			: constant CONTROL_PART	:= 2;					--| POUR BOUTON OU CASE A COCHER
-  THUMB				: constant CONTROL_PART	:= 3;					--| POUR SCROLL_BAR	
-  UP_ARROW			: constant CONTROL_PART	:= 4;
-  DOWN_ARROW			: constant CONTROL_PART	:= 5;
-  PAGE_UP				: constant CONTROL_PART	:= 6;
-  PAGE_DOWN			: constant CONTROL_PART	:= 7;
-
-
-					--  INITIALIZATION AND ALLOCATION
+		--  INITIALIZATION AND ALLOCATION
 
   function  NEW_CONTROL		( THE_WINDOW :WINDOW; BOUNDS_RECT :RECT; TITLE :STRING;
 				  PROC_ID :SHORT; VISIBLE :BOOLEAN := TRUE;
@@ -1008,7 +1002,7 @@ end WINDOWS;									pragma PAGE;
   procedure DISPOSE_CONTROL		( THE_CONTROL :in out CONTROL );
   procedure KILL_CONTROLS		( OF_WINDOW :WINDOW );
 
-					--  CONTROL DISPLAY
+		--  CONTROL DISPLAY
 
   procedure SET_C_TITLE		( THE_CONTROL :CONTROL; TITLE :STRING );
   procedure GET_C_TITLE		( THE_CONTROL :CONTROL; TITLE :in out STR255 );
@@ -1017,7 +1011,7 @@ end WINDOWS;									pragma PAGE;
   procedure DRAW_CONTROLS		( OF_WINDOW :WINDOW );
   procedure HILITE_CONTROL		( THE_CONTROL :CONTROL; PART :CONTROL_PART:= WHOLE );
 
-					--  MOUSE LOCATION
+		--  MOUSE LOCATION
 
   procedure FIND_CONTROL		( LOCAL_POINT :POINT; THE_WINDOW :WINDOW;
  				  WHICH_CONTROL :out CONTROL; PART :out CONTROL_PART );
@@ -1025,14 +1019,14 @@ end WINDOWS;									pragma PAGE;
  				  ACTION_PROC :ADDRESS:= NULL_ADDRESS )			return CONTROL_PART;
   function  TEST_CONTROL		( THE_CONTROL :CONTROL; LOCAL_POINT :POINT)		return CONTROL_PART;
 
-					--  CONTROL MOVEMENT AND SIZING
+		--  CONTROL MOVEMENT AND SIZING
 
   procedure MOVE_CONTROL		( THE_CONTROL :CONTROL; LOCAL_VECTOR :POINT );
   procedure DRAG_CONTROL		( THE_CONTROL :CONTROL; START_PT :POINT;
 				  LIMIT_RECT, SLOP_RECT :RECT; AXE :CONSTRAINT );
   procedure SIZE_CONTROL		( THE_CONTROL :CONTROL; WIDTH, HEIGHT :SHORT );
 
-					--  CONTROL SETTING AND RANGE
+		--  CONTROL SETTING AND RANGE
 
   procedure SET_CTL_VALUE		( OF_CONTROL :CONTROL; TO :SHORT );
   function  GET_CTL_VALUE		( OF_CONTROL :CONTROL )				return SHORT;
@@ -1041,7 +1035,7 @@ end WINDOWS;									pragma PAGE;
   procedure SET_CTL_MAX		( OF_CONTROL :CONTROL; TO :SHORT );
   function  GET_CTL_MAX		( OF_CONTROL :CONTROL )				return SHORT;
 
-					--  MISCELLANEOUS ROUTINES
+		--  MISCELLANEOUS ROUTINES
 
   procedure SET_C_REF_CON		( THE_CONTROL :CONTROL; DATA :LONG );
   function  GET_C_REF_CON		( THE_CONTROL :CONTROL )				return LONG;
@@ -1053,7 +1047,7 @@ end WINDOWS;									pragma PAGE;
   function  BOX_OF			( THE_CONTROL :CONTROL )				return RECT;
   function  WINDOW_OF		( THE_CONTROL :CONTROL )				return WINDOW;
  
-					--  ACTION PROCEDURE FOR TRACK_CONTROL
+		--  ACTION PROCEDURE FOR TRACK_CONTROL
 
   -- PROCEDURE MY_ACTION;
   -- PROCEDURE MY_ACTION	( THE_CONTROL :CONTROL; PART_CODE :SHORT );
@@ -1092,10 +1086,10 @@ private
   type CONTROL			is new CTRLS.HDL;
 
 --======================================================================================================================
-end CONTROLS;									pragma PAGE;
+end				CONTROLS;						pragma PAGE;
 --======================================================================================================================
 
-	package			MENUS			is
+			package		MENUS			is
 
 --======================================================================================================================
 
@@ -1116,18 +1110,18 @@ end CONTROLS;									pragma PAGE;
 
   THE_END				: constant MENU_ID	:= 0;						--| CONSTANTE POUR INSERT
 
-					--  INITIALIZATION AND ALLOCATION
+		--  INITIALIZATION AND ALLOCATION
 
   function  NEW_MENU		( NUMBER :MENU_ID; ENTITLED :STRING )			return MENU;
   function  GET_MENU		( RESOURCE_ID :SHORT )				return MENU;
   procedure DISPOSE_MENU		( THE_MENU :in out MENU );
 
-					--  FORMING THE MENUS
+		--  FORMING THE MENUS
 
   procedure APPEND_MENU		( TO_MENU :in out MENU; DATA :STRING );
   procedure ADD_RES_NAMES		( THE_MENU :in out MENU; THE_TYPE :RES_TYPE; AFTER_ITEM :LINE_ID );
 
-					--  FORMING THE MENU BAR
+		--  FORMING THE MENU BAR
 
   procedure INSERT_MENU		( THE_MENU :MENU; BEFORE :MENU_ID );
   procedure DRAW_MENU_BAR;
@@ -1137,13 +1131,13 @@ end CONTROLS;									pragma PAGE;
   function  GET_MENU_BAR								return MBAR;
   procedure SET_MENU_BAR		( MB :MBAR );
 
-					--  CHOOSING FROM A MENU
+		--  CHOOSING FROM A MENU
 
   function  MENU_SELECT		( START_PT :POINT )					return COORD;
   function  MENU_KEY		( CH :CHAR )					return COORD;
   procedure HILITE_MENU		( OF_ID :MENU_ID );
 
-					--  CONTROLLING THE APPEARANCE OF ITEMS
+		--  CONTROLLING THE APPEARANCE OF ITEMS
 
   procedure SET_ITEM		( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :STRING );
   procedure GET_ITEM		( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :in out STR255 );
@@ -1157,7 +1151,7 @@ end CONTROLS;									pragma PAGE;
   procedure SET_ITEM_STYLE		( IN_MENU :MENU; ITEM :LINE_ID; CH_STYLE :STYLE );
   function  GET_ITEM_STYLE		( IN_MENU :MENU; ITEM :LINE_ID )			return STYLE;
 
-					--  MISCELLANEOUS ROUTINES
+		--  MISCELLANEOUS ROUTINES
 
   procedure CALC_MENU_SIZE		( THE_MENU :MENU );
   function  COUNT_M_ITEM		( THE_MENU :MENU )					return SHORT;
@@ -1165,7 +1159,7 @@ end CONTROLS;									pragma PAGE;
   procedure FLASH_MENU_BAR		( M :MENU_ID );
   procedure SET_MENU_FLASH		( COUNT :SHORT );
 
-					--  MENU DEFINITION PROCEDURE
+		--  MENU DEFINITION PROCEDURE
 
   -- PROCEDURE MY_MENU	( MESSAGE :SHORT; THE_MENU :MENU; MENU_RECT :OUT RECT;
   -- 		  HIT_PT :POINT; WHICH_ITEM :OUT SHORT );
@@ -1217,10 +1211,10 @@ private
   NO_MBAR				: constant MBAR	:= null;
 
 --======================================================================================================================
-end MENUS;									pragma PAGE;
+end				MENUS;						pragma PAGE;
 --======================================================================================================================
 
-	package			TEXT_EDIT			is
+			package		TEXT_EDIT			is
 
 --======================================================================================================================
 
@@ -1229,37 +1223,27 @@ end MENUS;									pragma PAGE;
   type JUSTIFICATION 		is ( LEFT_JUST, CENTER_JUST, RIGHT_JUST );
 
   type TE_REC			is record
-				  DEST_RECT	: RECT;
-				  VIEW_RECT	: RECT;
-				  SEL_RECT	: RECT;
-				  LINE_HEIGHT	: SHORT;
-				  FONT_ASCENT	: SHORT;
-				  SEL_POINT	: POINT;
-				  SEL_START	: NATURAL;
-				  SEL_END		: NATURAL;
-				  WORD_BREAK	: ADDRESS;
-				  CLICK_LOOP	: ADDRESS;
-				  CLICK_TIME	: CALENDAR.TIME;
-				  CLICK_LOC	: SHORT;
-				  CARET_TIME	: DURATION;
-				  CARET_STATE	: BOOLEAN;
-				  CARET_BUSY	: BOOLEAN;
-				  ACTIVE		: BOOLEAN;
-				  JUST		: JUSTIFICATION;
-				  TE_LENGTH	: NATURAL;
-				  H_TEXT		: STRING_HDL;
-				  RECAL_BACK	: INTEGER;
-				  RECAL_LINES	: SHORT;
-				  CLICK_STUFF	: SHORT;
-				  CR_ONLY		: SHORT;
-				  TX_FONT		: SHORT;
-				  TX_FACE		: STYLE;
-				  TX_MODE		: TRANSFER_MODE;
-				  TX_SIZE		: SHORT;
-				  IN_PORT		: GRAF_PORT;
-				  HIGH_HOOK	: ADDRESS;
-				  CARET_HOOK	: ADDRESS;
-				  NLINES		: POSITIVE;
+				  DEST_RECT,   VIEW_RECT,   SEL_RECT	: RECT;
+				  LINE_HEIGHT, FONT_ASCENT		: SHORT;
+				  SEL_POINT			: POINT;
+				  SEL_START,   SEL_END		: NATURAL;
+				  WORD_BREAK,  CLICK_LOOP		: ADDRESS;
+				  CLICK_TIME			: CALENDAR.TIME;
+				  CLICK_LOC			: SHORT;
+				  CARET_TIME			: DURATION;
+				  CARET_STATE, CARET_BUSY,  ACTIVE	: BOOLEAN;
+				  JUST				: JUSTIFICATION;
+				  TE_LENGTH			: NATURAL;
+				  H_TEXT				: STRING_HDL;
+				  RECAL_BACK			: INTEGER;
+				  RECAL_LINES, CLICK_STUFF, CR_ONLY	: SHORT;
+				  TX_FONT				: SHORT;
+				  TX_FACE				: STYLE;
+				  TX_MODE				: TRANSFER_MODE;
+				  TX_SIZE				: SHORT;
+				  IN_PORT				: GRAF_PORT;
+				  HIGH_HOOK,   CARET_HOOK		: ADDRESS;
+				  NLINES				: POSITIVE;
 				end record;
 
   package TE_RECS			is new MEMORY.TABLES( TE_REC, NATURAL, POSITIVE );			--| ENTETE PUIS TABLE DES INDICES (POSITIFS) DES CARACTERES DEBUTS DE LIGNES
@@ -1267,17 +1251,17 @@ end MENUS;									pragma PAGE;
   function  "="			( T1, T2 :TE_HDL )					return BOOLEAN
     renames TE_RECS."=";
 
-					--  INITIALIZATION AND ALLOCATION
+		--  INITIALIZATION AND ALLOCATION
 
   function  TE_NEW			( DEST_RECT, VIEW_RECT :RECT )			return TE_HDL;
   procedure TE_DISPOSE		( HTE :in out TE_HDL );
 
-					--  ACCESSING THE TEXT OF AN EDIT RECORD
+		--  ACCESSING THE TEXT OF AN EDIT RECORD
 
   procedure TE_SET_TEXT		( TEXT :STRING_HDL; HTE :in out TE_HDL );
   function  TE_GET_TEXT		( HTE :TE_HDL )					return STRING_HDL;
 
-					--  INSERTION POINT AND SELECTION RANGE
+		--  INSERTION POINT AND SELECTION RANGE
 
   procedure TE_IDLE			( HTE :TE_HDL );
   procedure TE_CLICK		( PT :POINT; EXTEND :BOOLEAN; TEH :TE_HDL );
@@ -1285,7 +1269,7 @@ end MENUS;									pragma PAGE;
   procedure TE_ACTIVATE		( TEH :TE_HDL );
   procedure TE_DEACTIVATE		( TEH :TE_HDL );
 
-					--  EDITING
+		--  EDITING
 
   procedure TE_KEY			( KEY :CHAR; TEH :in out TE_HDL );
   procedure TE_CUT			( TEH :in out TE_HDL );
@@ -1294,14 +1278,14 @@ end MENUS;									pragma PAGE;
   procedure TE_DELETE		( TEH :in out TE_HDL );
   procedure TE_INSERT		( TEXT :STRING; TEH :in out TE_HDL );
 
-					--  TEXT DISPLAY AND SCROLLING
+		--  TEXT DISPLAY AND SCROLLING
 
   procedure TE_SET_JUST		( JUST :JUSTIFICATION;  TEH :TE_HDL );
   procedure TE_UPDATE		( R_UPDATE :RECT; TEH :TE_HDL );
   procedure TEXT_BOX		( TEXT :STRING; BOX :RECT; JUST :JUSTIFICATION );
   procedure TE_SCROLL		( DH, DV :SHORT; TEH :TE_HDL );
 
-					--  SCRAP HANDLING
+		--  SCRAP HANDLING
 
   procedure TE_FROM_SCRAP;
   procedure TE_TO_SCRAP;
@@ -1309,17 +1293,17 @@ end MENUS;									pragma PAGE;
   function  TE_GET_SCRAP_LENGTH						return LONG;
   procedure TE_SET_SCRAP_LENGTH	( LENGTH :LONG );
 
-					--  ADVANCED ROUTINES
+		--  ADVANCED ROUTINES
 
   procedure SET_WORD_BREAK		( W_BRK_PROC :ADDRESS; TEH :TE_HDL );
   procedure SET_CLICK_LOOP		( CLICK_PROC :ADDRESS; TEH :TE_HDL );
   procedure TE_CAL_TEXT		( TEH :in out TE_HDL );
 
 --======================================================================================================================
-end TEXT_EDIT;									pragma PAGE;
+end				TEXT_EDIT;					pragma PAGE;
 --======================================================================================================================
 
-	package			DIALOGS			is
+			package		DIALOGS			is
 
 --======================================================================================================================
 
@@ -1345,10 +1329,10 @@ end TEXT_EDIT;									pragma PAGE;
 				end record;
 
   type ITEM_RECORD			is record								--| ELEMENT DE DIALOGUE EN MEMOIRE
-				  KIND	: ITEM_TYPE;
-				  ENABLED	: BOOLEAN;
-				  BOUNDS	: RECT;							--| LIMITES DE L'ITEM
-				  H	: MEMORY.HDL;
+				  KIND		: ITEM_TYPE;
+				  ENABLED		: BOOLEAN;
+				  BOUNDS		: RECT;						--| LIMITES DE L'ITEM
+				  H		: MEMORY.HDL;
 				end record;
 
   package DIALOGS_HDLS		is new MEMORY.TABLES( DIALOG_RECORD, ITEM_RECORD, ITEM_NUM );
@@ -1386,12 +1370,12 @@ end TEXT_EDIT;									pragma PAGE;
 
   STD_FILTER_PROC			: ADDRESS;
 
-					--  INITIALIZATION
+		--  INITIALIZATION
 
   procedure ERROR_SOUND		( SOUND_PROC :ADDRESS );
   procedure SET_DA_FONT		( FONT_NUM :SHORT );
 
-					--  CREATING AND DISPOSING OF DIALOGS
+		--  CREATING AND DISPOSING OF DIALOGS
 
   function  NEW_DIALOG		( TEMPLATE :DLOGS.HDL; BEHIND :WINDOW := NO_WINDOW )	return DIALOG;
   function  GET_NEW_DIALOG		( DIALOG_ID :SHORT; BEHIND :WINDOW := NO_WINDOW )		return DIALOG;
@@ -1399,7 +1383,7 @@ end TEXT_EDIT;									pragma PAGE;
   procedure COULD_DIALOG		( DIALOG_ID :SHORT );
   procedure FREE_DIALOG		( DIALOG_ID :SHORT );
 
-					--  HANDLING DIALOG EVENTS
+		--  HANDLING DIALOG EVENTS
 
   function  MODAL_DIALOG		( D :DIALOG; FILTER_PROC :ADDRESS := STD_FILTER_PROC )	return ITEM_NUM;
   function  IS_DIALOG_EVENT		( THE_EVENT :EVENT_RECORD )				return BOOLEAN;
@@ -1413,7 +1397,7 @@ end TEXT_EDIT;									pragma PAGE;
   procedure DRAW_DIALOG		( THE_DIALOG :DIALOG );
   procedure UPDATE_DIALOG		( THE_DIALOG :DIALOG; RGN_UPDATE : RGN_HDL );
 
-					--  INVOKING ALERTS
+		--  INVOKING ALERTS
 
   function  ALERT			( ALERT_ID :SHORT; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;
   function  STOP_ALERT		( ALERT_ID :SHORT; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;
@@ -1422,7 +1406,7 @@ end TEXT_EDIT;									pragma PAGE;
   procedure COULD_ALERT		( ALERT_ID :SHORT );
   procedure FREE_ALERT		( ALERT_ID :SHORT );
 
-					--  MANIPULATING ITEMS IN DIALOGS AND ALERTS
+		--  MANIPULATING ITEMS IN DIALOGS AND ALERTS
 
   procedure PARAM_TEXT		( PARAM0 :STRING; PARAM1, PARAM2, PARAM3 :STRING := "" );
   procedure GET_D_ITEM		( THE_DIALOG :DIALOG; ITEM_NO :ITEM_ID;
@@ -1451,10 +1435,10 @@ end TEXT_EDIT;									pragma PAGE;
   -- PROCEDURE MY_FILTER	( THE_DIALOG :DIALOG THE_EVENT :OUT EVENT_RECORD; ITEM_HIT :OUT SHORT; GOT :OUT BOOLEAN );
 
 --======================================================================================================================
-end DIALOGS;									pragma PAGE;
+end				DIALOGS;						pragma PAGE;
 --======================================================================================================================
 
-	package			FILES			is
+			package		FILES			is
 
 --======================================================================================================================
 
@@ -1469,8 +1453,7 @@ end DIALOGS;									pragma PAGE;
   type FILE_TYPE			is private;
   function  "="			( F1, F2 :FILE_TYPE )				return BOOLEAN;
  
-
-					--  OPERATIONS SUR LES VOLUMES
+		--  OPERATIONS SUR LES VOLUMES
 
   procedure FORMAT			( PER :PERIPHERAL; VOL_NAME :STRING );					--| FORMATTAGE D'UNE PARTITION
   function  MOUNT			( PER :PERIPHERAL )					return VOLUME;	--| MONTAGE D'UNE PARTITION
@@ -1481,20 +1464,20 @@ end DIALOGS;									pragma PAGE;
   procedure SET_EXTERNAL_DATA		( DATA :ADDRESS; FOR_VOLUME :VOLUME );
   function  GET_EXTERNAL_DATA		( OF_VOLUME :VOLUME )				return ADDRESS;
 
-					--  ACCES AUX VOLUMES
+		--  ACCES AUX VOLUMES
 
   function  FIRST_VOLUME								return VOLUME;	--| DONNE LE PREMIER VOLUME DE LA LISTE DES VOLUMES MONTES
   function  NEXT_VOL		( TO_VOLUME :VOLUME )				return VOLUME;	--| DONNE LE VOLUME SUIVANT CELUI DONNE DANS LA LISTE DES VOLUMES MONTES
   function  VOLNAMED		( NOM :STRING )					return VOLUME;	--| VOLUME TROUVE PAR NOM SUR L'ENSEMBLE DES SUPPORTS
   function  PARVOL			( OFFOLDER :FOLDER)					return VOLUME;	--| VOLUME DANS LEQUEL EST LE FOLDER
 
-					--  INFORMATIONS SUR LES VOLUMES
+		--  INFORMATIONS SUR LES VOLUMES
 
   procedure NAME_OF_VOL		( VOL :VOLUME; NAME :in out FILNAM );					--| DONNE LE NOM D'UN VOLUME
   function  VOL_PERIPHERAL		( OF_VOLUME :VOLUME )			return DEVICES.PERIPHERAL;	--| PERIPHERIQUE DU VOLUME
   function  ROOT_FOLDER		( OF_VOLUME :VOLUME )				return FOLDER;
 
-					--  OPERATIONS SUR LES FICHIERS
+		--  OPERATIONS SUR LES FICHIERS
 
   type FILE_MODE			is ( IN_FILE, OUT_FILE, INOUT_FILE );
 
@@ -1524,33 +1507,26 @@ end DIALOGS;									pragma PAGE;
     type ANYTHING is limited private;
   procedure OUTPUT			( FILE :FILE_TYPE; A :ANYTHING );					--| ECRITURE DE QUELQUE CHOSE A LA MARQUE COURANTE
 
-					--  MOUVEMENTS DE DOSSIERS ET FICHIERS
+		--  MOUVEMENTS DE DOSSIERS ET FICHIERS
 
   function  ACCESS_FOLDER		( PATH_NAME :STRING; FROM_FOLDER :FOLDER )		return FOLDER;	--| ACCEDE A UN DOSSIER A PARTIR D UN AUTTRE AVEC CHEMIN
   procedure RENAME			( OLD_NAME, NEW_NAME :STRING; FROMFOLDER :FOLDER );			--| RENOMMER UN DOSSIER
   procedure CAT_MOVE		( NOM :STRING; FROMFOLDER :FOLDER; TOFOLDER :FOLDER );			--| DEPLACER UN DOSSIER OU UN FICHIER
 
-
-  NOPARTITION,
-  VOLNOTFOUND,
-  NAMENOTSIMPLE,											--| UN NOM DE FICHIER AVEC CHEMIN A ETE DONNE ALORS QUE C'EST INTERDIT
-  VOLONLINE,											--| VOLUME DEJA MONTE
-  VOLOFFLINE,											--| LE VOLUME EST HORS LIGNE
+  NOPARTITION, 	VOLNOTFOUND,	NAMENOTSIMPLE,							--| UN NOM DE FICHIER AVEC CHEMIN A ETE DONNE ALORS QUE C'EST INTERDIT
+  VOLONLINE,	VOLOFFLINE,	VOLEJECTED,	VOLUME_INCORRECT,	TOO_MANY_VOLUMES,			--| VOLUME DEJA MONTE	LE VOLUME EST HORS LIGNE	LE VOLUME EST DEJA EJECTE	LE RECTYPE DU VOLINFO PAS $564D
+  VOLUMEVERROUILLEPARFICHIERSOUVERTS,									--| DES FICHIERS OUVERTS EMPECHENT LE SYSTEME DE METTRE OFFLINE UN VOLUME
   NO_SUCH_PERIPHERAL,										--| LECTEUR INEXISTANT (NUMERO DE LECTEUR INEXACT)
   CHEMININCORRECT,											--| LE NOM DE FICHIER OU DE DOSSIER EST INCORRECT (LONGUEUR NULLE)
   NOMEXISTANT,											--| UN FICHIER OU UN DOSSIER EXISTE DEJA
   DISKFULL,											--| PLUS DE PLACE DISQUE POUR L'ALLOCATION FICHIER
   BAFICHIERINEXISTANT,										--| LE BLOC D'ALLOCATION FICHIER N'EXISTE PAS (NEGATIF)
   DIRNOTEMPTY,											--| LE BLOC D'ALLOCATION FICHIER N'EXISTE PAS (NEGATIF)
-  VOLUME_INCORRECT,											--| LE RECTYPE DU VOLINFO N'EST PAS $564D INDICATEUR POUR MON SYSTEME
-  VOLUMEVERROUILLEPARFICHIERSOUVERTS,									--| DES FICHIERS OUVERTS EMPECHENT LE SYSTEME DE METTRE OFFLINE UN VOLUME
-  VOLEJECTED,											--| LE VOLUME EST DEJA EJECTE
-  TOO_MANY_VOLUMES,
   INTERNALEXCEPTION		: exception;
-							pragma PAGE;
+										pragma PAGE;
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
---	OPERATIONS SPECIALES VOLUMES
+--		OPERATIONS SPECIALES VOLUMES
 
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -1589,36 +1565,29 @@ end DIALOGS;									pragma PAGE;
   function  GET_VOL_INFO		( OFVOLUME :VOLUME )		return VOL_INFO;
   procedure SET_VOL_INFO		( VI :VOL_INFO; FORVOLUME :VOLUME );
   procedure PRINTTREES		( V :VOLUME );
+										pragma PAGE;
 
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
---	OPERATIONS SPECIALES FICHIERS
+--		OPERATIONS SPECIALES FICHIERS
 
 -- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-  type FINFOATTRIB		is
-			( INVISIBLE,
-			BUNDLE,
-			OPENED,									--| BITS POUR LES INDICATEURS DE L'INFO (LE BIT 0 EST RESERVE POUR LE MODIFIED BIT DES LISTES BUREAU)
-			ON_DESK,
-			IN_FOLDER,
-			IN_TRASH,
-			MODIFIED,
-			RIEN7,									--| POUR LES REPERTOIRES
--- INDICATEURS POUR LE BUREAU
-			RIEN8,
-			RIEN9,
-			IS_OFF_LINE,								--| MIS A 1 SI L'ELEMENT EST HORS LIGNE
-			MOUSE_IS_OVER,								--| MIS A 1 SI LA SOURIS EST AU DESSUS DE L'ELEMENT (TEMPORAIRE POUR LES DEPLACEMENTS)
-			TO_DELETE,								--| MIS A 1 SI L'ELEMENT EST A DETRUIRE
-			INFO_OPEN,								--| MIS A 1 SI UNE FENETRE INFORMATION EST OUVERTE
-			RIEN14,									--| MIS A 1 SI L'ELEMENT EST OUVERT (A UNE FENETRE SI DIR OU TRASH, LANCE SI EXE OU FIL)
-			SELECTED );								--| MIS A 1 SI L'ELEMENT EST SELECTIONNE
-  type FINFOFLAGS		is array( FINFOATTRIB ) of BOOLEAN;
-				pragma PACK( FINFOFLAGS ); for FINFOFLAGS'SIZE use 16;
+  type FINFOATTRIB			is
+				( INVISIBLE,	BUNDLE,		OPENED,		ON_DESK,		--| BITS POUR LES INDICATEURS DE L'INFO (LE BIT 0 EST RESERVE POUR LE MODIFIED BIT DES LISTES BUREAU)
+				IN_FOLDER,	IN_TRASH,		MODIFIED,		RIEN7,		--| POUR LES REPERTOIRES
+		-- INDICATEURS POUR LE BUREAU
+				RIEN8,		RIEN9,		IS_OFF_LINE,	MOUSE_IS_OVER,	--| MIS A 1 SI L'ELEMENT EST HORS LIGNE MIS A 1 SI LA SOURIS EST AU DESSUS DE L'ELEMENT (TEMPORAIRE POUR LES DEPLACEMENTS)
+				TO_DELETE,							--| MIS A 1 SI L'ELEMENT EST A DETRUIRE
+				INFO_OPEN,							--| MIS A 1 SI UNE FENETRE INFORMATION EST OUVERTE
+				RIEN14,								--| MIS A 1 SI L'ELEMENT EST OUVERT (A UNE FENETRE SI DIR OU TRASH, LANCE SI EXE OU FIL)
+				SELECTED );							--| MIS A 1 SI L'ELEMENT EST SELECTIONNE
+  type FINFOFLAGS			is array( FINFOATTRIB ) of BOOLEAN;
+						pragma PACK( FINFOFLAGS ); for FINFOFLAGS'SIZE use 16;
 
-  type ELTTYPE		is ( FILE_ELT, FOLDER_ELT );							--| GENRE D'ELEMENT DU CATALOGUE
-  type FINFO ( ELTYP :ELTTYPE := FILE_ELT )	is record							--| UN ELEMENT DE LISTE CONTIENT L'INFORMATION SUIVANTE
+  type ELTTYPE			is ( FILE_ELT, FOLDER_ELT );						--| GENRE D'ELEMENT DU CATALOGUE
+  type FINFO ( ELTYP :ELTTYPE := FILE_ELT )
+				is record								--| UN ELEMENT DE LISTE CONTIENT L'INFORMATION SUIVANTE
 				  ICON_LOCUS		: DRAW.POINT;				--| SITUATION DE L'ICONE DU FICHIER DANS LA FENETRE
 				  ICON_ID			: SHORT;					--| IDENTIFICATEUR DE L'ICONE (ON UTILISE UN NOM COURT)
 				  VALENCE			: UBYTE;					--| VOLONTAIREMENT PAS PLUS DE 255 ELEMENTS (ÇA SUFFIT DANS UN DOSSIER ! )
@@ -1639,12 +1608,10 @@ end DIALOGS;									pragma PAGE;
 				    SCROLL_POS		: DRAW.POINT;				--| POSITION DE DEROULEMENT DES ELEMENTS DE LA FENETRE
 				  when others=> null;
 				  end case;
-				end record;	--PRAGMA PACK ( FINFO );				--| GNAT FAIT PROBLEME AVEC LE PACK
---						for FINFO'SIZE use 68*STORAGE_UNIT;
-						for FINFO'SIZE use 60*STORAGE_UNIT;
+				end record;
+							for FINFO'SIZE use 60*STORAGE_UNIT;
 
-
-  type CAT_ELTTYPE		is ( FILE_ELT, FOLDER_ELT );							--| GENRE D'ELEMENT DU CATALOGUE
+  type CAT_ELTTYPE			is ( FILE_ELT, FOLDER_ELT );						--| GENRE D'ELEMENT DU CATALOGUE
   type CATINFO ( ELTTYPE :CAT_ELTTYPE := FILE_ELT )	is record
 				  IPARENT			: FOL_ID;					--| IDENTIFICATEUR DU FOLDER PARENT
 				  case ELTTYPE is
@@ -1708,16 +1675,16 @@ private
   procedure  FILE_OUTPUT	( FILE :FILE_TYPE; SIZE :POSITIVE; A :ADDRESS );
   
 ------------------------------------------------------------------------------------------------------------------------
-end FILES;									pragma PAGE;
+end				FILES;						pragma PAGE;
 --======================================================================================================================
 
-	package			RESOURCES			is
+			package		RESOURCES			is
 
 --======================================================================================================================
 
   use TYPES, MEMORY, FILES;
 
-					--  RESOURCE ATTRIBUTES
+		--  RESOURCE ATTRIBUTES
 
   type RES_ATTR			is ( RES_CHANGED, RES_PRELOAD, RES_PROTECTED,
 		 		     RES_LOCKED, RES_PURGEABLE, RES_SYS_HEAP );
@@ -1725,7 +1692,7 @@ end FILES;									pragma PAGE;
   type RES_ATTRS			is array( RES_ATTR ) of BOOLEAN;
 					pragma PACK( RES_ATTRS );      for RES_ATTRS'SIZE use 8;
 
-					--  RESOURCE FILE ATTRIBUTES
+		--  RESOURCE FILE ATTRIBUTES
 
   type RES_FILE_ATTR		is ( MAP_CHANGED, MAP_COMPACT, MAP_READ_ONLY, ROM_FILE );
   type RES_FILE_ATTRS		is array( RES_FILE_ATTR ) of BOOLEAN;
@@ -1733,29 +1700,29 @@ end FILES;									pragma PAGE;
 
   subtype RES_IDX			is SHORT range 1..SHORT'LAST;
 
-					--  INITIALIZATION
+		--  INITIALIZATION
 
   function  INIT_RESOURCES							return SHORT;
   procedure RSRC_ZONE_INIT;
 
-					--  OPENING AND CLOSING RESOURCE FILES
+		--  OPENING AND CLOSING RESOURCE FILES
 
   procedure CREATE_RES_FILE		( FILE_NAME :STRING; IN_FOLDER :FOLDER := NO_FOLDER );
   procedure OPEN_RES_FILE		( FILE :in out FILE_TYPE; FILE_NAME :STRING; IN_FOLDER :FOLDER := NO_FOLDER );
   procedure CLOSE_RES_FILE		( FILE :in out FILE_TYPE );
 
-					--  SETTING THE CURRENT RESOURCE FILE
+		--  SETTING THE CURRENT RESOURCE FILE
 
   function  CUR_RES_FILE							return FILE_TYPE;
   function  HOME_RES_FILE		( THE_RESOURCE :HDL )			return FILE_TYPE;
   procedure USE_RES_FILE		( FILE :FILE_TYPE );
 
-					--  GETTING RESOURCE TYPES
+		--  GETTING RESOURCE TYPES
 
   function  COUNT_TYPES							return SHORT;
   procedure GET_IND_TYPE		( THE_TYPE :out RES_TYPE; INDEX :SHORT );
 
-					--  GETTING AND DISPOSING OF RESOURCES
+		--  GETTING AND DISPOSING OF RESOURCES
 
   procedure SET_RES_LOAD		( LOAD :BOOLEAN );
   function  COUNT_RESOURCES		( THE_TYPE :RES_TYPE )			return SHORT;
@@ -1768,7 +1735,7 @@ end FILES;									pragma PAGE;
   procedure RELEASE_RESOURCE		( THE_RESOURCE :HDL );
   procedure DETACH_RESOURCE		( THE_RESOURCE :HDL );
 
-					--  GETTING RESOURCE INFORMATION
+		--  GETTING RESOURCE INFORMATION
 
   function  UNIQUE_ID		( THE_TYPE :RES_TYPE )			return SHORT;
   procedure GET_RES_INFO		( THE_RESOURCE :HDL;
@@ -1776,7 +1743,7 @@ end FILES;									pragma PAGE;
   function  GET_RES_ATTRS		( THE_RESOURCE :HDL )			return RES_ATTRS;
   function  SIZE_RESOURCE		( THE_RESOURCE :HDL )			return NATURAL_LONG;
 
-					--  MODIFYING RESOURCES
+		--  MODIFYING RESOURCES
 
   procedure SET_RES_INFO		( THE_RESOURCE :HDL; THE_ID :SHORT; NAME :STRING );
   procedure SET_RES_ATTRS		( THE_RESOURCE :HDL; ATTRS :RES_ATTRS );
@@ -1787,13 +1754,12 @@ end FILES;									pragma PAGE;
   procedure WRITE_RESOURCE		( THE_RESOURCE :HDL );
   procedure SET_RES_PURGE		( INSTALL :BOOLEAN );
 
-					--  ADVANCED ROUTINES
+		--  ADVANCED ROUTINES
 
   function  GET_RES_FILE_ATTRS	( FILE :FILE_TYPE )				return RES_FILE_ATTRS;
   procedure SET_RES_FILE_ATTRS	( FILE :in out FILE_TYPE; ATTRS :RES_FILE_ATTRS );
  
- 
- 
+
   type RESOURCES_GLOBS		is private;
   DEFAULT_RES_GLOBS			: constant RESOURCES_GLOBS;
 
@@ -1806,10 +1772,9 @@ private
 
 --......................................................................................................................
 
-	--  LA CARTOGRAPHIE D'UN FICHIER RESSOURCE CONTIENT UNE TABLE D'ELEMENTS MAP_ELT DE GENRE RES_TYP OU RES_REF
+--  LA CARTOGRAPHIE D'UN FICHIER RESSOURCE CONTIENT UNE TABLE D'ELEMENTS MAP_ELT DE GENRE RES_TYP OU RES_REF
 
   type MAP_ELT_TYP			is ( RES_TYP, RES_REF );
-
 
   type BITS24			is range 0..2**24-1;	for BITS24'SIZE use 24;
 
@@ -1830,7 +1795,7 @@ private
 
   type MAP_ELTS_ARRAY		is array( SHORT range <> ) of MAP_ELT;
 
-					--  EN DEBUT DE FICHIER RESSOURCE SE TROUVE UN ENTETE
+		--  EN DEBUT DE FICHIER RESSOURCE SE TROUVE UN ENTETE
 
   type RES_FILE_HEADER		is record
 				  IDX_DATA	: LONG;						--| INDEX EN OCTETS DE LA PREMIERE DONNEE RESSOURCE
@@ -1838,7 +1803,7 @@ private
 				  MAP_LAST	: SHORT;						--| PERMET DE RELIRE LE MAPS.OBJET
 				end record;
 
-					--  LA CARTOGRAPHIE COMMENCE PAR UN ENTETE
+		--  LA CARTOGRAPHIE COMMENCE PAR UN ENTETE
 
   type MAP_HEADER			is record
 				  RH_COPY		: RES_FILE_HEADER;					--| UNE COPIE DE CELUI EN TETE DE FICHIER
@@ -1861,13 +1826,13 @@ private
 
   ROM_MAP_HDL			: MAPS.HDL	:= MAPS.NEW_HANDLE( 35 );				--| A MODIFIER LE NOMBRE SI L'ON AJOUTE DES RESSOURCES !
 
-  DEFAULT_RES_GLOBS		: constant RESOURCES_GLOBS	:= (ROM_MAP_HDL, ROM_MAP_HDL, null, TRUE);
+  DEFAULT_RES_GLOBS			: constant RESOURCES_GLOBS	:= (ROM_MAP_HDL, ROM_MAP_HDL, null, TRUE);
 
 --======================================================================================================================
-end RESOURCES;									pragma PAGE;
+end				RESOURCES;					pragma PAGE;
 --======================================================================================================================
 
-		package			DISK_INIT				is
+			package		DISK_INIT			is
 
 --======================================================================================================================
 use  TYPES, DRAW, DEVICES, FILES;
@@ -1880,12 +1845,19 @@ use  TYPES, DRAW, DEVICES, FILES;
   procedure DI_ZERO			( P :PERIPHERAL; VOL_NAME :STRING  );
 
 --======================================================================================================================
-end DISK_INIT;									pragma PAGE;
+end				DISK_INIT;					pragma PAGE;
+
+
+
 --======================================================================================================================
 
 
-						-------
+
+
+
 				end		KALINDA;
+
+
 
 
 

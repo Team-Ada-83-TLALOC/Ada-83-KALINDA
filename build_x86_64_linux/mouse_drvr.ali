@@ -19,7 +19,7 @@ RV NO_ELABORATION_CODE
 RV NO_OBSOLESCENT_FEATURES
 RV MAX_TASKS=1
 
-U mouse_drvr%b		mouse_drvr.adb		3148e970 OO PK IU
+U mouse_drvr%b		mouse_drvr.adb		7a387636 OO PK IU
 W ada%s			ada.ads			ada.ali
 Z ada.io_exceptions%s	a-ioexce.ads		a-ioexce.ali
 Z ada.real_time%s	a-reatim.adb		a-reatim.ali
@@ -47,7 +47,7 @@ W text_io%s		text_io.ads		text_io.ali
 W types%s		types.adb		types.ali
 W video_drvr%s		video_drvr.adb		video_drvr.ali
 
-U mouse_drvr%s		mouse_drvr.ads		e62844e6 EE NE OO PK IU
+U mouse_drvr%s		mouse_drvr.ads		7d1a7c2b EE NE OO PK IU
 Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
 W kalinda%s		kalinda.adb		kalinda.ali
 W system%s		system.ads		system.ali
@@ -73,8 +73,8 @@ D globales.ads		20231211202453 d56ef046 globales%s
 D interfac.ads		20230508121439 edec285f interfaces%s
 D i-c.ads		20230508121439 2284bf7c interfaces.c%s
 D i-cstrea.ads		20230508121439 e53d8b8e interfaces.c_streams%s
-D kalinda.ads		20231223225359 d5792a88 kalinda%s
-D memory.ads		20231216185223 274f033d memory%s
+D kalinda.ads		20240930085646 4e4b1245 kalinda%s
+D memory.ads		20240929190117 8f948dc2 memory%s
 D mouse_drvr.ads	20231202195952 918bf873 mouse_drvr%s
 D mouse_drvr.adb	20240920220222 0ecaea4e mouse_drvr%b
 D sequenio.ads		20230508121439 46f09bdc sequential_io%s
@@ -112,7 +112,7 @@ D s-traent.ads		20230508121439 c81cbf8c system.traceback_entries%s
 D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
 D s-wchcon.ads		20230508121439 d9032363 system.wch_con%s
 D text_io.ads		20230508121439 21b2c898 text_io%s
-D types.ads		20231217175207 2c4629d5 types%s
+D types.ads		20240930135629 fc048e5e types%s
 D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
 D video_drvr.ads	20240718142215 5882cb48 video_drvr%s
 G a e
@@ -140,20 +140,20 @@ G c Z b b [to_sio mouse_drvr__mouse_msg_io 61 13 23_3]
 G c Z b b [byte_swap mouse_drvr__mouse_msg_io 66 14 23_3]
 G c Z b b [mouse_listenTK mouse_drvr 32 17 none]
 G c Z b b [mouse_listenTKVIP mouse_drvr 32 3 none]
-G r c none [b mouse_drvr 9 17 none] [hide_cursor kalinda__draw 374 13 none]
-G r c none [b mouse_drvr 9 17 none] [Oadd kalinda__draw 509 13 none]
-G r c none [b mouse_drvr 9 17 none] [show_cursor kalinda__draw 375 13 none]
-G r c none [b mouse_drvr 9 17 none] [post_event kalinda__events 675 13 none]
-G r c none [mouse_open mouse_drvr 12 13 none] [get_flags kalinda__devices 147 13 none]
-G r c none [mouse_open mouse_drvr 12 13 none] [set_flags kalinda__devices 148 13 none]
-G r c none [mouse_open mouse_drvr 12 13 none] [new_peripheral kalinda__devices 152 13 none]
-G r c none [mouse_open mouse_drvr 12 13 none] [init_cursor kalinda__draw 372 13 none]
-G r c none [mouse_close mouse_drvr 13 13 none] [get_flags kalinda__devices 147 13 none]
-G r c none [mouse_close mouse_drvr 13 13 none] [set_flags kalinda__devices 148 13 none]
-G r c none [mouse_listenTK mouse_drvr 32 17 none] [hide_cursor kalinda__draw 374 13 none]
-G r c none [mouse_listenTK mouse_drvr 32 17 none] [Oadd kalinda__draw 509 13 none]
-G r c none [mouse_listenTK mouse_drvr 32 17 none] [show_cursor kalinda__draw 375 13 none]
-G r c none [mouse_listenTK mouse_drvr 32 17 none] [post_event kalinda__events 675 13 none]
+G r c none [b mouse_drvr 9 17 none] [hide_cursor kalinda__draw 380 13 none]
+G r c none [b mouse_drvr 9 17 none] [Oadd kalinda__draw 515 13 none]
+G r c none [b mouse_drvr 9 17 none] [show_cursor kalinda__draw 381 13 none]
+G r c none [b mouse_drvr 9 17 none] [post_event kalinda__events 682 13 none]
+G r c none [mouse_open mouse_drvr 12 13 none] [get_flags kalinda__devices 153 13 none]
+G r c none [mouse_open mouse_drvr 12 13 none] [set_flags kalinda__devices 154 13 none]
+G r c none [mouse_open mouse_drvr 12 13 none] [new_peripheral kalinda__devices 158 13 none]
+G r c none [mouse_open mouse_drvr 12 13 none] [init_cursor kalinda__draw 378 13 none]
+G r c none [mouse_close mouse_drvr 13 13 none] [get_flags kalinda__devices 153 13 none]
+G r c none [mouse_close mouse_drvr 13 13 none] [set_flags kalinda__devices 154 13 none]
+G r c none [mouse_listenTK mouse_drvr 32 17 none] [hide_cursor kalinda__draw 380 13 none]
+G r c none [mouse_listenTK mouse_drvr 32 17 none] [Oadd kalinda__draw 515 13 none]
+G r c none [mouse_listenTK mouse_drvr 32 17 none] [show_cursor kalinda__draw 381 13 none]
+G r c none [mouse_listenTK mouse_drvr 32 17 none] [post_event kalinda__events 682 13 none]
 X 7 a-sequio.ads
 53P9*File_Type<44|63P9> 25|26r48[23]
 55E9*File_Mode
@@ -170,63 +170,63 @@ X 16 asm_code.ads
 X 18 globales.ads
 7K49*GLOBALES 68e17 25|4w22
 X 22 kalinda.ads
-7K49*KALINDA 1888e56 24|1w14 2r6 25|4w13 5r6 35r15 56r9
-117K33*DEVICES 234e12 24|8r7 25|98r36 117r36
-123I8*PERIPHERAL<61|36I8> 24|10r35 14r38 25|131r90
-126I8*DRIVER<61|36I8> 24|12r32 13r32 25|95r88 114r88
-129n54*OPEN{129E8} 25|102r11 121r11
-130A8*DRVR_FLAGS(boolean)<129E8> 25|98r19 117r19
-147V13*GET_FLAGS{130A8} 25|98s44 117s44
-148U13*SET_FLAGS 25|103s5 122s5
-148i35 OF_DRIVER{126I8} 25|103r16 122r16
-148a54 FLAGS{130A8} 25|103r34 122r34
-152V13*NEW_PERIPHERAL{123I8} 25|104s25
-237K33*DRAW 527e9 25|15r35 35r9 105r5 135r11
-243R8*POINT 243e66 25|15r40 135r16
-243i43*H{61|24I11} 25|47r22 47m43 48r22 49m21
-243i46*V{61|24I11} 25|51r22 51m43 52r22 53m21
-372U13*INIT_CURSOR 25|105s10
-374U13*HIDE_CURSOR 25|45s9
-375U13*SHOW_CURSOR 25|55s9
-509V14*"+"{243R8} 25|46s32
-609K33*EVENTS 699e11 25|35r23 56r17 68r13 74r13
-615n46*MOUSE_DOWN{615E8} 25|68r32
-615n58*MOUSE_UP{615E8} 25|74r32
-615n68*MOUSE_MOVE{615E8} 25|56r36
-675U13*POST_EVENT 25|56s24 68s20 74s20
-675i50 VAL{61|27I11} 25|56r48 68r44 74r42
-675p61 MESSAGE{23|14P8} 25|56r57 68r54 74r52
+11K41*KALINDA 1858e56 24|1w14 2r6 25|4w13 5r6 35r15 56r9
+123K41*DEVICES 240e40 24|8r7 25|98r36 117r36
+129I8*PERIPHERAL<61|37I8> 24|10r35 14r38 25|131r90
+132I8*DRIVER<61|37I8> 24|12r32 13r32 25|95r88 114r88
+135n54*OPEN{135E8} 25|102r11 121r11
+136A8*DRVR_FLAGS(boolean)<135E8> 25|98r19 117r19
+153V13*GET_FLAGS{136A8} 25|98s44 117s44
+154U13*SET_FLAGS 25|103s5 122s5
+154i35 OF_DRIVER{132I8} 25|103r16 122r16
+154a54 FLAGS{136A8} 25|103r34 122r34
+158V13*NEW_PERIPHERAL{129I8} 25|104s25
+243K41*DRAW 533e37 25|15r35 35r9 105r5 135r11
+249R8*POINT 249e66 25|15r40 135r16
+249i43*H{61|25I11} 25|47r22 47m43 48r22 49m21
+249i46*V{61|25I11} 25|51r22 51m43 52r22 53m21
+378U13*INIT_CURSOR 25|105s10
+380U13*HIDE_CURSOR 25|45s9
+381U13*SHOW_CURSOR 25|55s9
+515V14*"+"{249R8} 25|46s32
+616K41*EVENTS 706e39 25|35r23 56r17 68r13 74r13
+622n46*MOUSE_DOWN{622E8} 25|68r32
+622n58*MOUSE_UP{622E8} 25|74r32
+622n68*MOUSE_MOVE{622E8} 25|56r36
+682U13*POST_EVENT 25|56s24 68s20 74s20
+682i50 VAL{61|28I11} 25|56r48 68r44 74r42
+682p61 MESSAGE{23|16P8} 25|56r57 68r54 74r52
 X 23 memory.ads
-13M11*PTR{27|67M9}
-14P8*HDL(13M11)
+15M11*PTR{27|67M9}
+16P8*HDL(15M11)
 X 24 mouse_drvr.ads
 5K41*MOUSE_DRVR 17l5 17e15 25|9b41 143l5 143t15
-10i3*MOUSE_PERIPHERAL{22|123I8} 25|104m5
+10i3*MOUSE_PERIPHERAL{22|129I8} 25|104m5
 12U13*MOUSE_OPEN 12>27 25|95b49 107l9 107t19
-12i27 PIL{22|126I8} 25|95b83 98r55 103r29 104r41
+12i27 PIL{22|132I8} 25|95b83 98r55 103r29 104r41
 13U13*MOUSE_CLOSE 13>27 25|114b49 124l9 124t20
-13i27 PIL{22|126I8} 25|114b83 117r55 122r29
+13i27 PIL{22|132I8} 25|114b83 117r55 122r29
 14U13*MOUSE_STATUS 14>35 14>50 25|131b49 140l9 140t21
-14i35 P{22|123I8} 25|131b83
+14i35 P{22|129I8} 25|131b83
 14m50 PARAM{27|67M9} 25|132b75 136r23
 X 25 mouse_drvr.adb
 14b3 BOUTON_ETAIT_ENFONCE{boolean} 66r18 69m13 72r14 75m13
-15r3 MOUSE_LOC{22|243R8} 46m9 46r22 47r12 47m33 48r12 49m11 51r12 51m33 52r12
+15r3 MOUSE_LOC{22|249R8} 46m9 46r22 47r12 47m33 48r12 49m11 51r12 51m33 52r12
 . 53m11 138r11
 17b3 MOUSE_ACTIVE{boolean} 42r10 100m5 119m5
 18R8 MOUSE_MSG 22e43 22r70 23r55 27r35
-19a35*BTNS{61|16A8} 63r54 63r67 63r80
-20i35*X{61|23I11} 44r16 46r45
-21i35*Y{61|23I11} 44r27 46r60
+19a35*BTNS{61|17A8} 63r54 63r67 63r80
+20i35*X{61|24I11} 44r16 46r45
+21i35*Y{61|24I11} 44r27 46r60
 23K11 MOUSE_MSG_IO[7|43] 24r7 26r35 37r5 40r7 85r5
 26p3 MICE_DEV{7|53P9[23]} 37m24 37r24 40r26 85m25 85r25
 27r3 M{18R8} 40m36 44r14 44r25 46r43 46r58 63r52 63r65 63r78
 32t17 MOUSE_LISTEN 34b17 90l9 90t21
 60q33 TRAITE_BOUTON 78l17 78e30
 63b9 BUTTON_STATE{boolean} 65r12
-98a5 FLGS{22|130A8} 102m5 103r43
-117a5 FLGS{22|130A8} 121m5 122r43
-135r5 PT{22|243R8} 136m13 136r13 138m5
+98a5 FLGS{22|136A8} 102m5 103r43
+117a5 FLGS{22|136A8} 121m5 122r43
+135r5 PT{22|249R8} 136m13 136r13 138m5
 X 26 sequenio.ads
 24k17*Sequential_IO 25|3w6 23r40
 X 27 system.ads
@@ -241,14 +241,14 @@ X 47 s-stausa.ads
 X 60 text_io.ads
 24K9*Text_IO=24:29 25|1w6 1r19
 X 61 types.ads
-5K41*TYPES 25|4w6 12r15 61|106e10
-16A8*BYTE(boolean)<integer> 25|19r43
-23I11*SBYTE<short_short_integer> 25|20r43 21r43
-24I11*SHORT<short_integer> 25|46r36 46r51
-27I11*LONG<integer>
-36I8*UBYTE<short_integer>
+6K41*TYPES 25|4w6 12r15 61|104e38
+17A8*BYTE(boolean)<integer> 25|19r43
+24I11*SBYTE<short_short_integer> 25|20r43 21r43
+25I11*SHORT<short_integer> 25|46r36 46r51
+28I11*LONG<integer>
+37I8*UBYTE<short_integer>
 X 63 video_drvr.ads
 8K41*VIDEO_DRVR 25|4w32 48r27 49r26 52r27 53r26 63|38e15
-13i3*SCREEN_HEIGHT{61|24I11} 25|52r38 53r37
-14i3*SCREEN_WIDTH{61|24I11} 25|48r38 49r37
+13i3*SCREEN_HEIGHT{61|25I11} 25|52r38 53r37
+14i3*SCREEN_WIDTH{61|25I11} 25|48r38 49r37
 

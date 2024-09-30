@@ -1,0 +1,22 @@
+{
+  "name": "Kalinda",
+  "files": [
+    {
+     "directory": "./src",
+      "filters": [
+        "*.ads",
+        "*.adb"
+      ],
+      "recursive": 1
+    }
+  ],
+  "build": {
+    "directory": "build_x86_64_linux",
+    "targets": [
+      {
+        "name": "Kalinda",
+        "build_cmd": "./make_x86_64_linux.sh ."
+      }
+    ]
+  }
+}

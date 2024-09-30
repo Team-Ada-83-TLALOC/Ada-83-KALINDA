@@ -1,11 +1,13 @@
+--	1	2	3	4	5	6	7	8	9	10	11	12
 
 with SYSTEM, TYPES;
 use  SYSTEM, TYPES;
---======================================================================================================================
+
+
 
 		package			MEMORY			is
 
---======================================================================================================================
+
 
   type ZONE			is private;							--| ESPACE CONTENANT LES BLOCS FIXES OU RELOGEABLES
   NO_ZONE				: constant ZONE;							--| INDICATEUR ZONE INEXISTANTE
@@ -20,21 +22,21 @@ use  SYSTEM, TYPES;
 				  pragma PACK( HDL_ATTRS ); for HDL_ATTRS'SIZE use 8;
 
 
-  -- INITIALIZATION AND ALLOCATION
+		-- INITIALIZATION AND ALLOCATION
   
   procedure NEW_ZONE		( HEAP_SIZE :SBYTES;						--| (0) CREATION D'UNE ZONE (DEVIENT COURANTE) AVEC ESPACE POUR LES BLOCS
        				  STACK_SIZE :SBYTES := 0; MASTERS :LONG := 0;				--|     ESPACE POUR UNE PILE, NOMBRE DE POINTEURS MAITRES POUR POIGNEES
        				  P_GROW_ZONE :ADDRESS := NULL_ADDRESS );				--|     PROCEDURE DE GAIN DE PLACE
   procedure MORE_MASTERS;										--| (1) AJOUTE UN BLOC (FIXE) DE POINTEURS MAITRES (POUR PLUS DE POIGNEES)
      
-  -- HEAP ZONE ACCESS
+		-- HEAP ZONE ACCESS
   
   function  GET_ZONE							return ZONE;		--| (2) REND LA ZONE EN COURS D'UTILISATION
   procedure SET_ZONE		( Z :ZONE );							--| (3) CHOISIT LA ZONE COURANTE A UTILISER
   function  SYSTEM_ZONE							return ZONE;		--| (4) REND LA ZONE DU SYSTEME
   function  ORIG_ZONE							return ZONE;		--| (5) REND LA ZONE ORIGINE (CELLE AU DEMARRAGE DU SYSTEME DANS LAQUELLE SONT LES AUTRES)
    
-  -- ALLOCATING AND RELEASING UNTYPED RELOCATABLE BLOCKS							--| CORRESPOND AUX OPERATIONS ORIGINALES DU MACINTOSH, PREFERER UTILISER LES RELOGEABLES TYPES (PLUS BAS)
+		-- ALLOCATING AND RELEASING UNTYPED RELOCATABLE BLOCKS					--| CORRESPOND AUX OPERATIONS ORIGINALES DU MACINTOSH, PREFERER UTILISER LES RELOGEABLES TYPES (PLUS BAS)
   
   function  NEW_EMPTY_HANDLE							return HDL;		--| (6) POIGNEE NON TYPEE (EVITER L USAGE) VIDE DE DONNEES (INSIDE MACINTOSH VOL 4)
   function  NEW_HANDLE		( NB_BITS :LONG )				return HDL;		--| (7) POIGNEE NON TYPEE AVEC DONNEES DE TAILLE FIXE
@@ -45,7 +47,7 @@ use  SYSTEM, TYPES;
   function  RECOVER_HANDLE		( P :PTR )				return HDL;		--| (12) POIGNEE NON TYPEE RECONSTITUEE A PARTIR D UN PTR
   procedure REALLOC_HANDLE		( H :HDL; NB_BITS :LONG );						--| (13) REALLOUE DE L ESPACE POUR UNE POIGNEE VIDEE
        
-  -- ALLOCATING AND RELEASING UNTYPED NONRELOCATABLE BLOCKS
+		-- ALLOCATING AND RELEASING UNTYPED NONRELOCATABLE BLOCKS
   
   function  NEW_PTR			( NB_BITS :LONG; Z :ZONE:= GET_ZONE )		return PTR;		--| (14) ALLOUER UN BLOC FIXE
   procedure DISPOS_PTR		( P :PTR );							--| (15) DETRUIRE LE BLOC FIXE
@@ -53,7 +55,7 @@ use  SYSTEM, TYPES;
   procedure SET_PTR_SIZE		( P :PTR; NB_BITS :LONG );						--| (17) ALLONGER LE BLOC FIXE
   function  PTR_ZONE		( P :PTR )				return ZONE;		--| (18) REND LA ZONE DU BLOC FIXE
 
-  -- FREEING SPACE IN THE HEAP
+		-- FREEING SPACE IN THE HEAP
   
   function  FREE_MEM		( Z :ZONE:= GET_ZONE )			return SBYTES;		--| (19) ESPACE LIBRE (NON NECESSAIREMENT CONTIGU) EN OCTETS
   function  MAX_BLOCK		( Z :ZONE:= GET_ZONE )			return LONG;		--| (20) PLUS GRANDE TAILLE DE BLOC CONTIGU EN BITS (INSIDE MACINTOSH VOL 4)
@@ -64,7 +66,7 @@ use  SYSTEM, TYPES;
   procedure PURGE_MEM		( NB_BITS :LONG; Z :ZONE:= GET_ZONE );					--| (25) PURGE JUSQU A TROUVER L ESPACE DEMANDE
   procedure EMPTY_HANDLE		( H :in out HDL );							--| (26) VIDER DES DONNEES (SANS DETRUIRE LA POIGNEE NON TYPEE)
 
-  -- PROPERTIES OF RELOCATABLE BLOCKS
+		-- PROPERTIES OF RELOCATABLE BLOCKS
   
   procedure HLOCK			( H :HDL );							--| VERROUILLER LA POIGNEE
   procedure HUNLOCK			( H :HDL );							--| DEVERROUILLER LA POIGNEE
@@ -76,23 +78,24 @@ use  SYSTEM, TYPES;
   procedure H_SET_STATE		( H :HDL; FLAGS :HDL_ATTRS );						--| POSITIONNER LES ATTRIBUTS (INSIDE MACINTOSH VOL 4)
   function  IS_RESOURCE		( H :HDL )				return BOOLEAN;		--| TESTER SI POIGNEE RESSOURCE
 
-  -- GROW ZONE OPERATIONS
+		-- GROW ZONE OPERATIONS
   
   procedure SET_GROW_ZONE		( GROW_ZONE :ADDRESS; Z :ZONE:= GET_ZONE );				--| ROUTINE UTILISATEUR DE GAIN DE PLACE
   function  GZ_SAVE_HND							return HDL;		--| BLOC RELOGEABLE A NE PAS BOUGER AVEC GROW_ZONE
    
-  -- MISCELLANEOUS ROUTINES
+		-- MISCELLANEOUS ROUTINES
   
   function  TOP_MEM								return PTR;		--| (27) FIN DE RAM
   procedure MOVE_HHI		( H :HDL );							--| (28) DEPLACE UN BLOC MOBILE
+										pragma PAGE;
 
-  -- ALLOCATING AND RELEASING TYPED RELOCATABLE BLOCKS							--| IL FAUT PREFERER LES BLOCS TYPES
+		-- ALLOCATING AND RELEASING TYPED RELOCATABLE BLOCKS					--| IL FAUT PREFERER LES BLOCS TYPES
     
   generic
     type CONTENU			is private;							--| TYPE PRIVE POUR LE CONTENU DE HANDLE
   --|-------------------------------------------------------------------------------------------------------------------
 
-  package		HANDLES		is
+			package		HANDLES		is
 
   --|-------------------------------------------------------------------------------------------------------------------
 
@@ -113,14 +116,14 @@ use  SYSTEM, TYPES;
   --|-------------------------------------------------------------------------------------------------------------------
   end HANDLES;
 
-							pragma PAGE;
+
   generic
     type ENTETE			is limited private;							--| TYPE POUR UNE ENTETE D'OBJET (EVENTUELLEMENT VIDE)
     type ELEMENT			is limited private;							--| TYPE QUELCONQUE POUR LES ELEMENTS DE TABLEAU (EVENTUELLEMENT VIDE)
     type INDICE			is (<>);								--| TYPE DISCRET POUR L'INDICE (SI TABLEAU)
   --|-------------------------------------------------------------------------------------------------------------------
 												--| BLOCS MOBILES TABLEAUX A ENTETE
-  package		TABLES		is
+			package		TABLES		is
 
   --|-------------------------------------------------------------------------------------------------------------------
 
@@ -149,15 +152,15 @@ use  SYSTEM, TYPES;
             
 --|---------------------------------------------------------------------------------------------------------------------
   end TABLES;
-   
-      
-  -- ALLOCATING AND RELEASING TYPED NONRELOCATABLE BLOCKS
+										pragma PAGE;
+
+		-- ALLOCATING AND RELEASING TYPED NON-RELOCATABLE BLOCKS
    
   generic
     type CONTENU			is private;							--| TYPE POUR LE CONTENU (TAILLE FIXE) DE BLOC FIXE
   --|-------------------------------------------------------------------------------------------------------------------
 
-  package		PTRS		is
+			package		PTRS		is
 
   --|-------------------------------------------------------------------------------------------------------------------
        
@@ -182,10 +185,9 @@ use  SYSTEM, TYPES;
    ERR				: EXCEPTION_CODE;
 
 --|---------------------------------------------------------------------------------------------------------------------
-private							pragma PAGE;
-					
+										pragma PAGE;
+private
 
-   
   type IHDR			is new LONG;	for IHDR'SIZE use 32;				--| TYPE DERIVE POUR L'INDICAGE DES ENTETES DANS LE TABLEAU DE LA ZONE
 
   type ZONE_REC (LAST : IHDR);									--| STRUCTURE DE ZONE (VOIR PLUS BAS)
@@ -243,5 +245,7 @@ private							pragma PAGE;
   TAILLE_PILE_APPLICATION,
   TAILLE_TAS_APPLICATION		: LONG;
 
---======================================================================================================================
-end	MEMORY;
+
+end				MEMORY;
+
+--	1	2	3	4	5	6	7	8	9	10	11	12

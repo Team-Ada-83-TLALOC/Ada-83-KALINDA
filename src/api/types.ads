@@ -1,18 +1,19 @@
+--	1	2	3	4	5	6	7	8	9	10	11	12
 
 with SYSTEM, UNCHECKED_CONVERSION;
---======================================================================================================================
+
 
 		package			TYPES			is
 
---======================================================================================================================
 
-  type ADDRESS_WIDTH		is ( ARCH32, ARCH64 );						--| CELA A DES CONSEQUENCES POUR LE MEMORY_MANAGER EN PARTICULIER
 
-  subtype CHAR			is CHARACTER;							--| RENOMMAGE
+  type ADDRESS_WIDTH		is ( ARCH32, ARCH64 );
+
+  subtype CHAR			is CHARACTER;
 
 		-- TYPES LOGIQUES
 
-  type BIT_FIELD			is array( INTEGER range <> ) of BOOLEAN;				--| BYTE ET WORD PEUVENT ETRE CONVERTIS EN BIT_FIELD
+  type BIT_FIELD			is array( INTEGER range <> ) of BOOLEAN;
   type BYTE			is array( 0..7 )	         of BOOLEAN;	pragma PACK( BYTE );
 									for BYTE'SIZE use 8;
   type WORD			is array( 0..15 )	         of BOOLEAN;	pragma PACK( WORD );
@@ -66,8 +67,7 @@ with SYSTEM, UNCHECKED_CONVERSION;
 
   type NULL_RECORD			is record null; end record;
 
-
-  type STR255			is record								--| TYPE CHAINE COMPACTE (STYLE PASCAL) POUR ASSURER 256 OCTETS D'ENCOMBREMENT
+  type STR255			is record
 				  LEN	: UBYTE;
 				  S	: STRING( 1 .. 255 );
 				end record;			pragma PACK( STR255 );
@@ -77,9 +77,9 @@ with SYSTEM, UNCHECKED_CONVERSION;
   STD_BLK_SIZE			: constant	:= 512;
   subtype DISK_BLOC			is UBYTE_ARRAY( 1 .. STD_BLK_SIZE );
 
--- DEFINITIONS LIEES AU FILE MANAGER
+		-- DEFINITIONS LIEES AU FILE MANAGER
 
-  type FILNAM			is record								--| TYPE CHAINE COMPACTE (STYLE PASCAL) POUR ASSURER 32 OCTETS D'ENCOMBREMENT
+  type FILNAM			is record
 				  LEN	: UBYTE;
 				  S	: STRING( 1 .. 31 );
 				end record;			pragma PACK( FILNAM );
@@ -94,13 +94,13 @@ with SYSTEM, UNCHECKED_CONVERSION;
 
 		--| FONCTIONS DONT IL EST DECONSEILLE DE FAIRE USAGE MAIS INEVITABLES EN PROGRAMMATION SYSTEME
 
-  type	INT	is range SYSTEM.MIN_INT .. SYSTEM.MAX_INT;
+  type	INT			is range SYSTEM.MIN_INT .. SYSTEM.MAX_INT;
 
-  function DIFF_ADDRESS		( A1, A2 :SYSTEM.ADDRESS )		return INT;			--| DIFFERENCE DE DEUX ADRESSES
-  function OFFSET_ADDRESS		( A :SYSTEM.ADDRESS; OFFSET :INT )	return SYSTEM.ADDRESS;		--| ADRESSE DECALEE
+  function DIFF_ADDRESS		( A1, A2 :SYSTEM.ADDRESS )		return INT;
+  function OFFSET_ADDRESS		( A :SYSTEM.ADDRESS; OFFSET :INT )	return SYSTEM.ADDRESS;
 
 
-  procedure stop;
 
---======================================================================================================================
-end TYPES;
+end				TYPES;
+
+--	1	2	3	4	5	6	7	8	9	10	11	12
