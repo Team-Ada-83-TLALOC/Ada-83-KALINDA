@@ -1929,7 +1929,9 @@ end;
       
 --______________________________________________________________________________________________________________________
 
-				---------------
+
+
+
   procedure			CREATE_RES_FILE		( FILE_NAME :STRING;
 							  IN_FOLDER :FOLDER := NO_FOLDER )
   is
@@ -1959,151 +1961,163 @@ end;
     FILES.CLOSE( RF );										--| FERMETURE DU FICHIER CREE
 
   end	CREATE_RES_FILE;
-	---------------
-      
---|---------------------------------------------------------------------------------------------------------------------
 
-	procedure		LIRE_RES_SIZE	( THE_MAP :MAPS.HDL; THE_REF :in MAP_ELT; THE_SIZE :out NATURAL ) is	--| LIT LA TAILLE D UNE RESSOURCE
-
-
-  FILE	: FILES.FILE_TYPE	renames THE_MAP.all.all.E.R_FILE;						--| RENOMMAGE COMMODE
-  T	: LONG;
-begin
-  SET_INDEX( FILE, POSITIVE( THE_REF.OFS_IN_DATA ) );							--| SE PLACER AU BON ENDROIT SUR LE FICHIER
-  INPUT_LONG( FILE, T );										--| LIRE LA TAILLE DE LA RESSOURCE
-  THE_SIZE := NATURAL( T );										--| RENDRE CETTE TAILLE EN NATUREL
-
-end	LIRE_RES_SIZE;
-
-
---|---------------------------------------------------------------------------------------------------------------------
-
-	procedure		LOAD_RES_BODY	( THE_MAP :MAPS.HDL; THE_REF :in out MAP_ELT ) is			--| CHARGE UN BLOC RESSOURCE
-
-
-  SIZE		: NATURAL;
-  FILE		: FILES.FILE_TYPE		renames THE_MAP.all.all.E.R_FILE;				--| RENOMMAGE COMMODE
-begin
-  LIRE_RES_SIZE( THE_MAP, THE_REF, SIZE );								--| LIRE LA TAILLE DE LA RESSOURCE
-  declare
-    subtype B_ARRAY			is UBYTE_ARRAY (1..SIZE);						--| UN TAMPON DE LA BONNE TAILLE
-    package B_ARRAYS		is new MEMORY.HANDLES ( B_ARRAY );					--| GESTION DE BLOCS MOBILES
-    procedure INPUT_B_ARRAY		is new FILES.INPUT ( B_ARRAY );					--| PROCEDURE DE LECTURE
-    H				: B_ARRAYS.HDL		:= B_ARRAYS.NEW_HANDLE;			--| ALLOCATION DU BLOC RESSOURCE
-  begin
-    INPUT_B_ARRAY( FILE, H.all.all.O  );								--| LECTURE DU BLOC RESSOURCE
-    THE_REF.H :=  B_ARRAYS.TO_HDL( H );									--| POIGNEE NON TYPEE DANS LE RES_REF
-  end;
-
-end	LOAD_RES_BODY;
-
-
---______________________________________________________________________________________________________________________
-
-
-	procedure		OPEN_RES_FILE	( FILE :in out FILE_TYPE; FILE_NAME :STRING; IN_FOLDER :FOLDER := NO_FOLDER ) is
-
-
-  RF_H		: RES_FILE_HEADER;
-  F_NAME		: STRING( 1 .. FILE_NAME'LENGTH+1 );							--| VARIABLE INTERMEDIAIRE POUR EVITER UN APPEL SYSTEM_CONCAT DU COMPILATEUR
-begin
-  F_NAME( 1 ) := '#'; F_NAME( 2.. F_NAME'LAST ) := FILE_NAME;						--| AJOUTER UN CARACTERE DISTINCTIF DEVANT LE NOM POUR LA BRANCHE RESSOURCE
-  FILES.OPEN( FILE, INOUT_FILE, F_NAME, FROM_FOLDER=> IN_FOLDER );						--| OUVRIR LE FICHIER RESSOURCES
-  INPUT_RES_FILE_HEADER( FILE, RF_H );									--| LIRE L ENTETE
-
-  declare
-    HMAP		: MAPS.HDL		:= MAPS.NEW_HANDLE ( NATURAL( RF_H.MAP_LAST ) );			--| ALLOCATION D UNE CARTOGRAPHIE DE TAILLE IDOINE
-    AGLOBS	: APROG_TASK_GLOBS		:= GLOBS( GADR( NOYAU.CUR_TSK ) );
-  begin
-    HMAP.all.all.NEXT := AGLOBS.all.RES_GLOBS.TOP_MAP;							--| CHAINER LA CARTOGRAPHIE TOP
-    AGLOBS.all.RES_GLOBS.TOP_MAP := HMAP;								--| METTRE A JOUR LA TOP A CELLE JUSTE OUVERTE
-    AGLOBS.all.RES_GLOBS.CUR_MAP := HMAP;								--| ET LA COURANTE
-
-    FILES.SET_INDEX( FILE, 257 );									--| SE PLACER SUR LE DEBUT DE LA PARTIE SIGNIFICATIVE, OCTET 257
-
-LECTURE_CARTO:
-    declare
-      subtype A_MAP	is MAPS.OBJET(HMAP.all.all.PREMIER, HMAP.all.all.DERNIER);					--| TYPE MODELE POUR LECTURE DE LA CARTOGRAPHIE
-      procedure INPUT_RES_MAP	is new FILES.INPUT( A_MAP );							--| PROCEDURE DE LECTURE DE CETTE CARTO
-    begin
-      INPUT_RES_MAP( FILE, HMAP.all.all );								--| LIRE LA CARTO
-    end LECTURE_CARTO;
-
-PRECHARGES:
-    for IR in HMAP.all.all.E.FIRST_RES_REF ..  HMAP.all.all.T'LAST loop					--| PARCOURIR TOUTES LES RESSOURCES
-      if  HMAP.all.all.T(IR).ATTRS(RES_PRELOAD) then							--| SI RESSOURCE A PRECHARGER
-        LOAD_RES_BODY( HMAP, HMAP.all.all.T( IR ) );							--| CAHRGER LE BLOC RESSOURCE
-        if HMAP.all.all.T( IR ).ATTRS( RES_LOCKED ) then							--| SI VERROUILLEE
-          HLOCK( HMAP.all.all.T(IR).H );								--| VERROUILLER
-        end if;
-        if HMAP.all.all.T( IR ).ATTRS( RES_PURGEABLE ) then							--| SI PURGEABLE
-          HPURGE( HMAP.all.all.T( IR ).H );								--| PURGEABLE
-        end if;  
-      end if;
-    end loop PRECHARGES;
-  end;
-
-end	OPEN_RES_FILE;
 
       
---|---------------------------------------------------------------------------------------------------------------------
 
-	procedure		FIND_MAP_BY_FILE		( FILE :FILE_TYPE; THE_MAP, THE_PREC :out MAPS.HDL ) is	--| TROUVER LA CARTOGRAPHIE QUI VA AVEC UN FICHIER
- 
- use MAPS;
-  HMAP		: MAPS.HDL	:= GLOBS( GADR( CUR_TSK ) ).all.RES_GLOBS.TOP_MAP;			--| DERNIERE CARTO OUVERTE
-  HPREC		: MAPS.HDL	:= null;								--| PRECEDENTE
-begin
-  while HMAP /= null loop										--| TANT QUE CARTO DISPO
-    if HMAP.all.all.E.R_FILE = FILE then								--| SI LE FICHIER CORRESPOND
-      THE_PREC := HPREC; THE_MAP := HMAP;								--| RENDRE LA PRECEDENTE ET CELLE DU FICHIER
-      return;											--| FINI
-    end if;
-    HPREC := HMAP; HMAP := HMAP.all.all.NEXT;								--| SINON CARTO SUIVANTE
-  end loop;
+	procedure		LIRE_RES_SIZE	( THE_MAP :MAPS.HDL; THE_REF :in MAP_ELT; THE_SIZE :out NATURAL )	--| LIT LA TAILLE D UNE RESSOURCE
 
-end	FIND_MAP_BY_FILE;
-
-
---______________________________________________________________________________________________________________________
-
-
-	procedure		CLOSE_RES_FILE		( FILE :in out FILE_TYPE ) is
-
-begin
-  UPDATE_RES_FILE( FILE );										--| METTRE A JOUR ET VIDER LES TAMPONS
-         
-  declare
-    HMAP, HMAP_PREC		: MAPS.HDL;								--| CARTO ET PRECEDENTE D ICELLE
+  is
+    FILE	: FILES.FILE_TYPE	renames THE_MAP.all.all.E.R_FILE;						--| RENOMMAGE COMMODE
+    T	: LONG;
   begin
-    FIND_MAP_BY_FILE( FILE, HMAP, HMAP_PREC );								--| TROUVER LA CARTODU FICHIER ET SA PRECEDENTE (POUR RECHAINER)
+    SET_INDEX( FILE, POSITIVE( THE_REF.OFS_IN_DATA ) );							--| SE PLACER AU BON ENDROIT SUR LE FICHIER
+    INPUT_LONG( FILE, T );										--| LIRE LA TAILLE DE LA RESSOURCE
+    THE_SIZE := NATURAL( T );										--| RENDRE CETTE TAILLE EN NATUREL
+
+  end	LIRE_RES_SIZE;
+
+
+
+
+	procedure		LOAD_RES_BODY	( THE_MAP :MAPS.HDL; THE_REF :in out MAP_ELT )			--| CHARGE UN BLOC RESSOURCE
+
+  is
+    SIZE		: NATURAL;
+    FILE		: FILES.FILE_TYPE		renames THE_MAP.all.all.E.R_FILE;				--| RENOMMAGE COMMODE
+  begin
+    LIRE_RES_SIZE( THE_MAP, THE_REF, SIZE );								--| LIRE LA TAILLE DE LA RESSOURCE
     declare
-      T		: MAPS.TABLE_ELEMENTS	renames  HMAP.all.all.T;					--| RENOMMAGE COMMODE DE LA TABLE DES MAP_ELTS
+      subtype B_ARRAY		is UBYTE_ARRAY (1..SIZE);						--| UN TAMPON DE LA BONNE TAILLE
+      package B_ARRAYS		is new MEMORY.HANDLES ( B_ARRAY );					--| GESTION DE BLOCS MOBILES
+      procedure INPUT_B_ARRAY		is new FILES.INPUT ( B_ARRAY );					--| PROCEDURE DE LECTURE
+      H				: B_ARRAYS.HDL		:= B_ARRAYS.NEW_HANDLE;			--| ALLOCATION DU BLOC RESSOURCE
     begin
-      for R in HMAP.all.all.E.FIRST_RES_REF..T'LAST loop							--| PARCOURIR TOUTES LES RESSOURCES
-        MEMORY.DISPOS_HANDLE( T(R).H );									--| LIBERER LES POIGNEES
-      end loop;
+      INPUT_B_ARRAY( FILE, H.all.all.O  );								--| LECTURE DU BLOC RESSOURCE
+      THE_REF.H :=  B_ARRAYS.TO_HDL( H );								--| POIGNEE NON TYPEE DANS LE RES_REF
     end;
 
-    HMAP_PREC.all.all.NEXT := HMAP.all.all.NEXT;								--| RECHAINER LES CARTO POUR CONTOURNER CELLE FERMEE
-    MAPS.DISPOS_HANDLE( HMAP );									--| LIBERER LA CARTO FERMEE
-  end;
-            
-  FILES.CLOSE( FILE );										--| FERMER LE FICHIER RESSOURCE
+  end	LOAD_RES_BODY;
 
-end	CLOSE_RES_FILE;
+
+
+
+	procedure		OPEN_RES_FILE	( FILE :in out FILE_TYPE; FILE_NAME :STRING;
+					  IN_FOLDER :FOLDER := NO_FOLDER )
+  is
+
+
+    RF_H		: RES_FILE_HEADER;
+    F_NAME	: STRING( 1 .. FILE_NAME'LENGTH+1 );							--| VARIABLE INTERMEDIAIRE POUR EVITER UN APPEL SYSTEM_CONCAT DU COMPILATEUR
+  begin
+    F_NAME( 1 ) := '#'; F_NAME( 2.. F_NAME'LAST ) := FILE_NAME;						--| AJOUTER UN CARACTERE DISTINCTIF DEVANT LE NOM POUR LA BRANCHE RESSOURCE
+    FILES.OPEN( FILE, INOUT_FILE, F_NAME, FROM_FOLDER=> IN_FOLDER );						--| OUVRIR LE FICHIER RESSOURCES
+    INPUT_RES_FILE_HEADER( FILE, RF_H );								--| LIRE L ENTETE
+
+    declare
+      HMAP	: MAPS.HDL		:= MAPS.NEW_HANDLE ( NATURAL( RF_H.MAP_LAST ) );			--| ALLOCATION D UNE CARTOGRAPHIE DE TAILLE IDOINE
+      AGLOBS	: APROG_TASK_GLOBS		:= GLOBS( GADR( NOYAU.CUR_TSK ) );
+    begin
+
+      FILES.SET_INDEX( FILE, 257 );									--| SE PLACER SUR LE DEBUT DE LA PARTIE SIGNIFICATIVE, OCTET 257
+
+		LECTURE_CARTO:
+      declare
+        subtype A_MAP	is MAPS.OBJET(HMAP.all.all.PREMIER, HMAP.all.all.DERNIER);				--| TYPE MODELE POUR LECTURE DE LA CARTOGRAPHIE
+        procedure INPUT_RES_MAP	is new FILES.INPUT( A_MAP );						--| PROCEDURE DE LECTURE DE CETTE CARTO
+      begin
+        INPUT_RES_MAP( FILE, HMAP.all.all );								--| LIRE LA CARTO
+      end LECTURE_CARTO;
+
+      HMAP.all.all.NEXT := AGLOBS.all.RES_GLOBS.TOP_MAP;							--| CHAINER LA CARTOGRAPHIE TOP
+      AGLOBS.all.RES_GLOBS.TOP_MAP := HMAP;								--| METTRE A JOUR LA TOP A CELLE JUSTE OUVERTE
+      AGLOBS.all.RES_GLOBS.CUR_MAP := HMAP;								--| ET LA COURANTE
+
+		PRECHARGES:
+      for IR in HMAP.all.all.E.FIRST_RES_REF ..  HMAP.all.all.T'LAST loop					--| PARCOURIR TOUTES LES RESSOURCES
+        if  HMAP.all.all.T(IR).ATTRS(RES_PRELOAD) then							--| SI RESSOURCE A PRECHARGER
+          LOAD_RES_BODY( HMAP, HMAP.all.all.T( IR ) );							--| CAHRGER LE BLOC RESSOURCE
+          if HMAP.all.all.T( IR ).ATTRS( RES_LOCKED ) then							--| SI VERROUILLEE
+            HLOCK( HMAP.all.all.T(IR).H );								--| VERROUILLER
+          end if;
+          if HMAP.all.all.T( IR ).ATTRS( RES_PURGEABLE ) then						--| SI PURGEABLE
+            HPURGE( HMAP.all.all.T( IR ).H );								--| PURGEABLE
+          end if;
+        end if;
+      end loop PRECHARGES;
+    end;
+
+  end	OPEN_RES_FILE;
+
+      
+
+
+	procedure		FIND_MAP_BY_FILE		( FILE :FILE_TYPE; THE_MAP, THE_PREC :out MAPS.HDL )	--| TROUVER LA CARTOGRAPHIE QUI VA AVEC UN FICHIER
+  is
+    use MAPS;
+    HMAP		: MAPS.HDL	:= GLOBS( GADR( CUR_TSK ) ).all.RES_GLOBS.TOP_MAP;			--| DERNIERE CARTO OUVERTE
+    HPREC		: MAPS.HDL	:= null;								--| PRECEDENTE
+  begin
+    while HMAP /= null loop										--| TANT QUE CARTO DISPO
+      if HMAP.all.all.E.R_FILE = FILE then								--| SI LE FICHIER CORRESPOND
+        THE_PREC := HPREC; THE_MAP := HMAP;								--| RENDRE LA PRECEDENTE ET CELLE DU FICHIER
+        return;											--| FINI
+      end if;
+      HPREC := HMAP; HMAP := HMAP.all.all.NEXT;								--| SINON CARTO SUIVANTE
+    end loop;
+
+  end	FIND_MAP_BY_FILE;
+
+
+
+
+	procedure		CLOSE_RES_FILE		( FILE :in out FILE_TYPE )
+  is
+  begin
+    UPDATE_RES_FILE( FILE );										--| METTRE A JOUR ET VIDER LES TAMPONS
+         
+    declare
+      HMAP, HMAP_PREC	: MAPS.HDL;								--| CARTO ET PRECEDENTE D ICELLE
+    begin
+      FIND_MAP_BY_FILE( FILE, HMAP, HMAP_PREC );								--| TROUVER LA CARTO DU FICHIER ET SA PRECEDENTE (POUR RECHAINER)
+
+		FREE_HANDLES:
+      declare
+        T			: MAPS.TABLE_ELEMENTS	renames  HMAP.all.all.T;				--| RENOMMAGE COMMODE DE LA TABLE DES MAP_ELTS
+      begin
+        for R in HMAP.all.all.E.FIRST_RES_REF..T'LAST loop							--| PARCOURIR TOUTES LES RESSOURCES
+          MEMORY.DISPOS_HANDLE( T(R).H );								--| LIBERER LES POIGNEES
+        end loop;
+      end		FREE_HANDLES;
+
+		UPDATE_MAP_CHAIN:
+      declare
+        R_GLOBS		: RESOURCES_GLOBS		renames GLOBS( GADR( CUR_TSK ) ).all.RES_GLOBS;		--| GLOBALES RESSOURCES
+        use MAPS;
+      begin											--| FERMETURE DU DEBUT DE LISTE
+        if HMAP_PREC /= null then									--| FERMETURE EN MILIEU DE LISTE
+          HMAP_PREC.all.all.NEXT := HMAP.all.all.NEXT;							--| RECHAINER LES CARTO POUR CONTOURNER CELLE FERMEE
+        else
+          R_GLOBS.TOP_MAP := HMAP.all.all.NEXT;
+        end if;
+        if R_GLOBS.CUR_MAP = HMAP then R_GLOBS.CUR_MAP := HMAP.all.all.NEXT; end if;
+      end		UPDATE_MAP_CHAIN;
+
+      MAPS.DISPOS_HANDLE( HMAP );									--| LIBERER LA CARTO FERMEE
+    end;
+            
+    FILES.CLOSE( FILE );										--| FERMER LE FICHIER RESSOURCE
+
+  end	CLOSE_RES_FILE;
 
      
-				-- SETTING THE CURRENT RESOURCE FILE
       
---______________________________________________________________________________________________________________________
-
 
 	function		CUR_RES_FILE		return FILE_TYPE is
 
-begin
-  return GLOBS( GADR( CUR_TSK ) ).all.RES_GLOBS.CUR_MAP.all.all.E.R_FILE;					--| RETOUR DE LA VARIABLE GLOBALE CORRESPONDANTE
-end;
+  begin
+    return GLOBS( GADR( CUR_TSK ) ).all.RES_GLOBS.CUR_MAP.all.all.E.R_FILE;					--| RETOUR DE LA VARIABLE GLOBALE CORRESPONDANTE
+  end;
       
 --|---------------------------------------------------------------------------------------------------------------------
 
@@ -2276,18 +2290,19 @@ end	SET_RES_LOAD;
       
 --|---------------------------------------------------------------------------------------------------------------------
 
-	function		IDX_OF_RES_TYPE		( HMAP :MAPS.HDL; THE_TYPE :RES_TYPE ) return SHORT is
 
-  I	: RES_IDX		:= 1;
-begin
-  while HMAP.all.all.T( I ).ELT_TYP = RES_TYP loop							--| POUR TOUS LES TYPES DE LA CARTO
-    if  HMAP.all.all.T( I ).R_TYP = THE_TYPE then								--| SI CORRESPOND AU TYPE DEMANDE
-      return SHORT( I );										--| RENDRE L INDICE ET FINIR
-    end if;
-    I := I + 1;											--| SINON TYPE SUIVANT
-  end loop;
-  return -1;											--| ARRIVE ICI C EST ECHEC
-end	IDX_OF_RES_TYPE;
+	function		IDX_OF_RES_TYPE		( HMAP :MAPS.HDL; THE_TYPE :RES_TYPE ) return SHORT
+  is
+  begin
+    for I in HMAP.all.all.T'RANGE loop
+      exit when HMAP.all.all.T( I ).ELT_TYP /= RES_TYP;							--| SEULEMENT POUR LES TYPES DE LA CARTO
+      if  HMAP.all.all.T( I ).R_TYP = THE_TYPE then							--| SI CORRESPOND AU TYPE DEMANDE
+        return SHORT( I );										--| RENDRE L INDICE ET FINIR
+      end if;
+    end loop;
+    return -1;											--| ARRIVE ICI C EST ECHEC
+
+  end	IDX_OF_RES_TYPE;
 
 
 --______________________________________________________________________________________________________________________
@@ -2377,7 +2392,8 @@ end	LOAD_SEQUENCE;
 
 
   use MAPS;
-  HMAP		: MAPS.HDL	:= GLOBS( GADR( CUR_TSK ) ).all.RES_GLOBS.CUR_MAP;			--| CARTO COURANTE
+  R_GLOBS		: RESOURCES_GLOBS	renames GLOBS( GADR( CUR_TSK ) ).all.RES_GLOBS;				--| GLOBALES
+  HMAP		: MAPS.HDL	:= R_GLOBS.CUR_MAP;							--| CARTO COURANTE
 begin
   while HMAP /= null loop										--| TANT QUE CARTO DISPO
     declare

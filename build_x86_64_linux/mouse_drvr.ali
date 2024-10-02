@@ -19,7 +19,7 @@ RV NO_ELABORATION_CODE
 RV NO_OBSOLESCENT_FEATURES
 RV MAX_TASKS=1
 
-U mouse_drvr%b		mouse_drvr.adb		7a387636 OO PK IU
+U mouse_drvr%b		mouse_drvr.adb		64fade82 OO PK IU
 W ada%s			ada.ads			ada.ali
 Z ada.io_exceptions%s	a-ioexce.ads		a-ioexce.ali
 Z ada.real_time%s	a-reatim.adb		a-reatim.ali
@@ -69,7 +69,7 @@ D a-textio.ads		20230508121439 deada98a ada.text_io%s
 D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
 D asm_code.ads		20240414203600 bd98905a asm_code%s
 D calendar.ads		20230508121439 2cb525cd calendar%s
-D globales.ads		20231211202453 d56ef046 globales%s
+D globales.ads		20241001091651 cbac58f2 globales%s
 D interfac.ads		20230508121439 edec285f interfaces%s
 D i-c.ads		20230508121439 2284bf7c interfaces.c%s
 D i-cstrea.ads		20230508121439 e53d8b8e interfaces.c_streams%s

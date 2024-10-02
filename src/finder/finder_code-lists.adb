@@ -1,10 +1,12 @@
+--	1	2	3	4	5	6	7	8	9	10	11	12
+
 with CALENDAR, VIDEO_DRVR;
 separate( FINDER_CODE )
---======================================================================================================================
 
-		package body			LISTS			is
 
---======================================================================================================================
+		package body		LISTS			is
+
+
    
   use FONTS, TOOL_UTILS;
 
@@ -17,15 +19,19 @@ separate( FINDER_CODE )
 
   procedure TRACK_LIST_OVER_ELT;
 
---|------------------------------------------------------------------------------------------------- 
---|	OPERATIONS SUR LES ELEMENTS
---|------------------------------------------------------------------------------------------------- 
 
---|#################################################################################################
---|	FUNCTION NEW_LOC_IN_LIST
-function NEW_LOC_IN_LIST ( DL :FLIST; ELT :FELT_IDX; VIS :RECT ) return POINT is
+--|		OPERATIONS SUR LES ELEMENTS
+
+
+
+
+	function			NEW_LOC_IN_LIST		( DL  :FLIST;
+							  ELT :FELT_IDX;
+							  VIS :RECT )
+							return POINT
+is
   SEARCH_RECT		: RECT		:= VIS;
-  ELTRGN			: RGN_HDL		:= BOUNDARY ( (DL,ELT) );
+  ELTRGN			: RGN_HDL		:= BOUNDARY( (DL,ELT) );
   V,H, V0,H0		: SHORT;
   NV,NH			: SHORT;
   DV,DH			: SHORT;
@@ -35,165 +41,181 @@ function NEW_LOC_IN_LIST ( DL :FLIST; ELT :FELT_IDX; VIS :RECT ) return POINT is
   procedure EXPLORE_GRID ( FOUND :out BOOLEAN ) is
     RGN_BLOCAGE		: RGN_HDL;
     BLOCK_SECT		: RGN_HDL		:= NEW_RGN;						--| ALLOUER LA REGION POUR LE CALCUL DE L'INTERSECTION ENTRE REGION ELEMENT ET REGION DE BLOCAGE
-    --|---------------------------------------------------------------------------------------------
-    --|	PROCEDURE RGNELTSSUROUVERTURE
-    procedure RGN_ELTS_SUR_OUVERTURE ( LB :FLIST; OUVERTURE :RECT; ICONES_SANS_NOM :BOOLEAN; RGNELTS :out RGN_HDL ) is
-      RGN_UNION	: RGN_HDL	:= NEW_RGN;						--| ALLOUER UNE REGION NEUVE POUR L'UNION DES ELEMENTS
-      T	: FLISTS.TABLE_ELEMENTS	renames LB.all.all.T;
+
+
+    procedure	RGN_ELTS_SUR_OUVERTURE	( LB :FLIST; OUVERTURE :RECT; ICONES_SANS_NOM :BOOLEAN;
+					  RGNELTS :out RGN_HDL )
+    is
+      RGN_UNION	: RGN_HDL			:= NEW_RGN;						--| ALLOUER UNE REGION NEUVE POUR L'UNION DES ELEMENTS
+      T		: FLISTS.TABLE_ELEMENTS	renames LB.all.all.T;
     begin
-PARCOURSELEMENTS:
-      for IDX in T'range loop							--| POUR TOUS LES ELEMENTS DU MORCEAU
-        if IDX /= ELT and not T(IDX).INFO.FLAGS( INVISIBLE ) then					--| SI L'ELEMENT EST VISIBLE ET N'EST PAS CELUI A PLACER
-UNION:
+
+		PARCOURSELEMENTS:
+      for IDX in T'range loop										--| POUR TOUS LES ELEMENTS DU MORCEAU
+        if IDX /= ELT and not T( IDX ).INFO.FLAGS( INVISIBLE ) then						--| SI L'ELEMENT EST VISIBLE ET N'EST PAS CELUI A PLACER
+		UNION:
           declare
-            RGN_ELT	: RGN_HDL;							--| REGION DE L ELEMENT EN COURS
+            RGN_ELT	: RGN_HDL;									--| REGION DE L ELEMENT EN COURS
           begin
-            if ICONES_SANS_NOM then							--| CALCULER LA REGION DE L'ICONE SANS LE NOM
+            if ICONES_SANS_NOM then									--| CALCULER LA REGION DE L'ICONE SANS LE NOM
               declare
                 ICN		: ICON_HDL;
                 INUTILE	: SHORT;
               begin
-                ICONS.SET_ICON ( T(IDX).INFO, ICN, INUTILE );					--| PRENDRE L ICONE
-                ICONS.BOUNDARY ( ICN, RGN_ELT );						--| CALCULER SA FRONTIERE
+                ICONS.SET_ICON( T(IDX).INFO, ICN, INUTILE );						--| PRENDRE L ICONE
+                ICONS.BOUNDARY( ICN, RGN_ELT );								--| CALCULER SA FRONTIERE
               end;
             else
-              RGN_ELT := LISTS.BOUNDARY ( (LB,IDX) );						--| CALCULER LA REGION DE L'ICONE AVEC LE NOM
+              RGN_ELT := LISTS.BOUNDARY( (LB,IDX) );							--| CALCULER LA REGION DE L'ICONE AVEC LE NOM
             end if;
-            OFFSET_RGN ( RGN_ELT, T(IDX).INFO.ICON_LOCUS );						--| PLACER LA REGION DE L'ELEMENT DE LA LISTE A SON LIEU
+            OFFSET_RGN( RGN_ELT, T( IDX ).INFO.ICON_LOCUS );						--| PLACER LA REGION DE L'ELEMENT DE LA LISTE A SON LIEU
             declare
               R	: RECT := SECT_RECT( RGN_ELT.all.all.E, OUVERTURE );					--| RECTANGLE INTERSECTION ENGLOBANT ELEMENT ET OUVERTURE
             begin
-              if not EMPTY_RECT ( R ) then						--| SI INTERSECTION
-                DRAW.UNION_RGN ( RGN_UNION, RGN_ELT, RGN_UNION );					--| L'INTEGRER A LA REGION DE BLOCAGE
+              if not EMPTY_RECT( R ) then								--| SI INTERSECTION
+                DRAW.UNION_RGN( RGN_UNION, RGN_ELT, RGN_UNION );						--| L'INTEGRER A LA REGION DE BLOCAGE
               end if;
             end;                     
-            DISPOSE_RGN ( RGN_ELT );							--| LIBERER LA REGION TEMPORAIRE D ELEMENT UNE FOIS INTEGREE
+            DISPOSE_RGN( RGN_ELT );									--| LIBERER LA REGION TEMPORAIRE D ELEMENT UNE FOIS INTEGREE
           end UNION;
+
         end if;
       end loop PARCOURSELEMENTS;
-      RGNELTS := RGN_UNION;							--| REGION DE BLOCAGE
+
+      RGNELTS := RGN_UNION;										--| REGION DE BLOCAGE
     end RGN_ELTS_SUR_OUVERTURE;
          
   begin
-    RGN_ELTS_SUR_OUVERTURE ( DL, SEARCH_RECT, FALSE, RGN_BLOCAGE );					--| FABRIQUER UNE REGION D'ENCOMBREMENT AVEC LES ICONES QUI COUPENT LE PORTRECT
+    RGN_ELTS_SUR_OUVERTURE( DL, SEARCH_RECT, FALSE, RGN_BLOCAGE );						--| FABRIQUER UNE REGION D'ENCOMBREMENT AVEC LES ICONES QUI COUPENT LE PORTRECT
 
-BOUCLE_DIR_SECONDAIRE:							--| PARCOURIR LA GRILLE DE PLACEMENT DANS LE PORTRECT POUR ESSAYER DE TROUVER UNE PLACE
+		BOUCLE_DIR_SECONDAIRE:								--| PARCOURIR LA GRILLE DE PLACEMENT DANS LE PORTRECT POUR ESSAYER DE TROUVER UNE PLACE
+
     for IDS in 1..NDIRSECOND loop
-      if NDIRPRIO = NH then NH := H0; else V := V0; end if;						--| RETOUR SUR UN PREMIER POINT DE LA DIRECTION PRIORITAIRE
+      if NDIRPRIO = NH then NH := H0; else V := V0; end if;							--| RETOUR SUR UN PREMIER POINT DE LA DIRECTION PRIORITAIRE
 
-BOUCLE_DIR_PRIMAIRE:
+		BOUCLE_DIR_PRIMAIRE:
+
       for IDP in 1..NDIRPRIO loop
-        OFFSET_RGN ( ELTRGN, (V=> V, H=> H) );						--| PLACER LA REGION D'ICONE A PLACER SUR LA GRILLE DU PORTRECT
-        SECT_RGN ( ELTRGN, RGN_BLOCAGE, BLOCK_SECT );						--| CALCULER L'INTERSECTION AVEC LA REGION DE BLOCAGE
-        if EMPTY_RGN ( BLOCK_SECT ) then						--| SI PAS DE RECOUPEMENT ON A TROUVE UNE PLACE
-          FOUND := TRUE;							--| PLACE TROUVEE
-          return;								--| RETOUR DIRECT
+        OFFSET_RGN( ELTRGN, (V=> V, H=> H) );								--| PLACER LA REGION D'ICONE A PLACER SUR LA GRILLE DU PORTRECT
+        SECT_RGN  ( ELTRGN, RGN_BLOCAGE, BLOCK_SECT );							--| CALCULER L'INTERSECTION AVEC LA REGION DE BLOCAGE
+        if EMPTY_RGN( BLOCK_SECT ) then									--| SI PAS DE RECOUPEMENT ON A TROUVE UNE PLACE
+          FOUND := TRUE;										--| PLACE TROUVEE
+          return;											--| RETOUR DIRECT
         end if;
-        OFFSET_RGN ( ELTRGN, (V=> -V, H=> -H) );						--| REPLACER LA REGION D'ICONE AU ZERO
-        if NDIRPRIO = NH then H := H + DH; else V := V + DV; end if;					--| PASSER AU POINT DE GRILLE SUIVANT SUR LA DIRECTION PRIORITAIRE
+        OFFSET_RGN( ELTRGN, (V=> -V, H=> -H) );								--| REPLACER LA REGION D'ICONE AU ZERO
+        if NDIRPRIO = NH then H := H + DH; else V := V + DV; end if;						--| PASSER AU POINT DE GRILLE SUIVANT SUR LA DIRECTION PRIORITAIRE
       end loop BOUCLE_DIR_PRIMAIRE;
 
-      if NDIRSECOND = NV then V := V + DV; else H := H + DH; end if;					--| PASSER A LA LIGNE DE GRILLE SUIVANTE SUIVANT LES DIRECTIONS
+      if NDIRSECOND = NV then V := V + DV; else H := H + DH; end if;						--| PASSER A LA LIGNE DE GRILLE SUIVANTE SUIVANT LES DIRECTIONS
     end loop BOUCLE_DIR_SECONDAIRE;
 
-  end EXPLORE_GRID;
+  end	EXPLORE_GRID;
+
 
 begin
-  if DL = DESKTOP_LIST then							--| POUR LA LISTE BUREAU LES PARAMETRES DE PLACEMENT SONT DIFFERENTS
+  if DL = DESKTOP_LIST then										--| POUR LA LISTE BUREAU LES PARAMETRES DE PLACEMENT SONT DIFFERENTS
     declare
-      CPF	: RECT	:= GET_W_MGR_PORT.all.all.O.PORT_RECT;					--| RECT PORT DES FENETRES
+      CPF		: RECT	:= GET_W_MGR_PORT.all.all.O.PORT_RECT;						--| RECT PORT DES FENETRES
       use ICONS;
     begin
-      V := ICON_DISTANCE;							--| POSITION V INIT A UNE DISTANCE INTER ICONES
-      H := CPF.BOT_RIGHT.H - ICON_DISTANCE;						--| POSITION H INIT A UNE DISTANCE DE LA DROITE
-      NH := VIDEO_DRVR.SCREEN_WIDTH / ICON_DISTANCE -1;						--| NOMBRE DE POINTS DE GRILLE DANS LES DEUX DIRECTIONS
+      V  := ICON_DISTANCE;										--| POSITION V INIT A UNE DISTANCE INTER ICONES
+      H  := CPF.BOT_RIGHT.H - ICON_DISTANCE;								--| POSITION H INIT A UNE DISTANCE DE LA DROITE
+      NH := VIDEO_DRVR.SCREEN_WIDTH  / ICON_DISTANCE -1;							--| NOMBRE DE POINTS DE GRILLE DANS LES DEUX DIRECTIONS
       NV := VIDEO_DRVR.SCREEN_HEIGHT / ICON_DISTANCE -1;
-      NDIRPRIO := NV;							--| NB DE POINTS SUR LES DIRECTIONS PRIORITAIRE ET SECONDAIRE SUIVANT LA DIRECTION DE PARCOURS. RECHERCHE EN VERTICAL D ABORD
-      NDIRSECOND := NH;							--| PUIS HORIZONTAL ENSUITE
-      DV := ICON_DISTANCE;							--| INCREMENTS DE GRILLE. VERS LE BAS EN VERTICAL
-      DH := - ICON_DISTANCE;							--| VERS LA GAUCHE EN HORIZONTAL
-      V0:= V;								--| VALEUR DE RETOUR EN DEBUT DE LIGNE SUIVANT LA DIRECTION PRIORITAIRE
-      EXPLORE_GRID ( FOUND );
+      NDIRPRIO   := NV;										--| NB DE POINTS SUR LES DIRECTIONS PRIORITAIRE ET SECONDAIRE SUIVANT LA DIRECTION DE PARCOURS. RECHERCHE EN VERTICAL D ABORD
+      NDIRSECOND := NH;										--| PUIS HORIZONTAL ENSUITE
+      DV := +ICON_DISTANCE;										--| INCREMENTS DE GRILLE. VERS LE BAS EN VERTICAL
+      DH := -ICON_DISTANCE;										--| VERS LA GAUCHE EN HORIZONTAL
+      V0 := V;											--| VALEUR DE RETOUR EN DEBUT DE LIGNE SUIVANT LA DIRECTION PRIORITAIRE
+      EXPLORE_GRID( FOUND );
     end;
 
   else
     declare
-      DECALH	: SHORT;
+      DECALH		: SHORT;
     begin
       declare
-        VGRID		: constant SHORT	:= 50;
-        HGRID		: constant SHORT	:= 64;
+        VGRID		: constant SHORT		:= 50;
+        HGRID		: constant SHORT		:= 64;
         DEMILARGEUR		: SHORT	:= (ELTRGN.all.all.E.BOT_RIGHT.H - ELTRGN.all.all.E.TOP_LEFT.H) / 2;		--| DEMI LARGEUR DE L'ELEMENT
       begin
         DECALH := DEMILARGEUR + 3;
-        H  := SEARCH_RECT.TOP_LEFT.H + DECALH;						--| COORDONNEES DU PREMIER POINT DE GRILLE
+        H  := SEARCH_RECT.TOP_LEFT.H + DECALH;								--| COORDONNEES DU PREMIER POINT DE GRILLE
         V  := SEARCH_RECT.TOP_LEFT.V + 3;
         DV := VGRID;
-        DH := HGRID;							--| INCREMENTS DE GRILLE
+        DH := HGRID;										--| INCREMENTS DE GRILLE
         NV := 1+ (SEARCH_RECT.BOT_RIGHT.V - SEARCH_RECT.TOP_LEFT.V - 3) / VGRID;				--| NOMBRE DE POINTS DE GRILLE DANS LES DEUX DIRECTIONS
         NH := 1+ (SEARCH_RECT.BOT_RIGHT.H - SEARCH_RECT.TOP_LEFT.H - DECALH) / HGRID;
       end;
-      NDIRPRIO   := NH;							--| NB DE POINTS SUR LES DIRECTIONS PRIORITAIRE ET SECONDAIRE SUIVANT LA DIRECTION DE PARCOURS
+      NDIRPRIO   := NH;										--| NB DE POINTS SUR LES DIRECTIONS PRIORITAIRE ET SECONDAIRE SUIVANT LA DIRECTION DE PARCOURS
       NDIRSECOND := NV;
       loop
-        H0 := H;								--| VALEUR DE RETOUR EN DEBUT DE LIGNE SUIVANT LA DIRECTION PRIORITAIRE
-        EXPLORE_GRID ( FOUND );
+        H0 := H;											--| VALEUR DE RETOUR EN DEBUT DE LIGNE SUIVANT LA DIRECTION PRIORITAIRE
+        EXPLORE_GRID( FOUND );
         exit when FOUND;
-        OFFSET_RECT ( SEARCH_RECT,
+        OFFSET_RECT( SEARCH_RECT,
                      (V=> SEARCH_RECT.BOT_RIGHT.V - SEARCH_RECT.TOP_LEFT.V, H=> 0) );				--| DECALER LE RECTANGLE DE RECHERCHE D'ESPACE D'UNE HAUTEUR
         H := SEARCH_RECT.TOP_LEFT.H + DECALH;
-        V := SEARCH_RECT.TOP_LEFT.V + 3;						--| COORDONNEES DU PREMIER POINT DE GRILLE
+        V := SEARCH_RECT.TOP_LEFT.V + 3;								--| COORDONNEES DU PREMIER POINT DE GRILLE
       end loop;
     end;
   end if;
       --|	UNE PLACE A ETE DETERMINEE
 <<FIN>>
-  DISPOSE_RGN ( ELTRGN );							--| LIBERER LA REGION DE L'ELEMENT
-  return (V=> V, H=> H);							--| RENDRE LE POINT DE GRILLE TROUVE
-end NEW_LOC_IN_LIST;
---|#################################################################################################
---|	PROCEDURE NAME_RECT
-procedure NAME_RECT ( OF_ELEMENT :FELT_REF; NAMESTART :out POINT; R :out RECT ) is
-  FI	: FONT_INFO	:= GET_FONT_INFO;						--| INFORMATIONS SUR LA POLICE POUR LE NOM
+  DISPOSE_RGN( ELTRGN );										--| LIBERER LA REGION DE L'ELEMENT
+  return (V=> V, H=> H);										--| RENDRE LE POINT DE GRILLE TROUVE
+
+end	NEW_LOC_IN_LIST;
+
+
+
+
+	procedure			NAME_RECT			( OF_ELEMENT :FELT_REF;
+							  NAMESTART  :out POINT;
+							  R	   :out RECT )
+is
+  FI		: FONT_INFO	:= GET_FONT_INFO;							--| INFORMATIONS SUR LA POLICE POUR LE NOM
 begin
   declare
-    FLE	: FLIST_ELT	renames OF_ELEMENT.LST.all.all.T(OF_ELEMENT.IDX);				--| INFO BUREAU POUR LE LIEU ET LE NOM
-    L	: UBYTE	:= FLE.NAME.LEN;
-    LONGCHN	: SHORT	:= STRING_WIDTH ( FLE.NAME.S(1..NATURAL(L)) );				--| LARGEUR DU NOM EN PIXELS
-    HDEBCHN	: SHORT 	:= (COTE_ICONE - LONGCHN + 1) / 2;					--| COORDONNEE H DE DEBUT DU NOM
-    LINHEI	: SHORT	:= FI.LEADING + FI.ASCENT + FI.DESCENT;
-    HG	: POINT	:= FLE.INFO.ICON_LOCUS
-            		   + (V=> COTE_ICONE, H=> HDEBCHN);					--| HAUT GAUCHE DU RECTANGLE ENGLOBANT LE NOM
-    BD	: POINT	:= HG
-            		   + (V=> LINHEI, H=> LONGCHN);					--| BAS DROIT DU MEME RECTANGLE
+    FLE		: FLIST_ELT	renames OF_ELEMENT.LST.all.all.T( OF_ELEMENT.IDX );			--| INFO BUREAU POUR LE LIEU ET LE NOM
+    L		: UBYTE		:= FLE.NAME.LEN;
+    LONGCHN	: SHORT		:= STRING_WIDTH( FLE.NAME.S(1..NATURAL(L)) );				--| LARGEUR DU NOM EN PIXELS
+    HDEBCHN	: SHORT 		:= ( COTE_ICONE - LONGCHN + 1 ) / 2;					--| COORDONNEE H DE DEBUT DU NOM
+    LINHEI	: SHORT		:= FI.LEADING + FI.ASCENT + FI.DESCENT;
+    HG		: POINT		:= FLE.INFO.ICON_LOCUS + (V => COTE_ICONE, H => HDEBCHN);			--| HAUT GAUCHE DU RECTANGLE ENGLOBANT LE NOM
+    BD		: POINT		:= HG + (V => LINHEI, H => LONGCHN);					--| BAS DROIT DU MEME RECTANGLE
   begin
-    NAMESTART := (V=> BD.V-FI.DESCENT, H=> HG.H);						--| RETOURNER LES VALEURS DEMANDEES
+    NAMESTART := (V => BD.V-FI.DESCENT, H => HG.H);							--| RETOURNER LES VALEURS DEMANDEES
     R := (HG, BD);
   end;
-end;
---|#################################################################################################
---|	FUNCTION FIND_ELEMENT
-procedure FIND_ELEMENT ( HIT_POINT :POINT; IN_LIST :FLIST; IN_NAME :out BOOLEAN; FOUND :out FELT_REF ) is
---|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
---|	FUNCTION MASKOFICON
+end	NAME_RECT;
+
+
+
+
+	procedure			FIND_ELEMENT		( HIT_POINT :POINT;
+							  IN_LIST	  :FLIST;
+							  IN_NAME	  :out BOOLEAN;
+							  FOUND	  :out FELT_REF )
+is
 begin
   FOUND := (null,1);
   for NELT in IN_LIST.all.all.T'range loop
     declare
-      FI	: FINFO	renames IN_LIST.all.all.T(NELT).INFO;
+      FI		: FINFO		renames IN_LIST.all.all.T(NELT).INFO;
       BASECHN	: POINT;
       RNOM	: RECT;
-      function TO_ICON_HDL is new UNCHECKED_CONVERSION ( MEMORY.HDL, ICON_HDL );
-      ICN	: ICON_HDL	:= TO_ICON_HDL ( GET_RESOURCE ( ('I','C','O','N'), FI.ICON_ID ) );
+      function TO_ICON_HDL		is new UNCHECKED_CONVERSION ( MEMORY.HDL, ICON_HDL );
+      ICN		: ICON_HDL	:= TO_ICON_HDL ( GET_RESOURCE ( ('I','C','O','N'), FI.ICON_ID ) );
             
     begin
-      if not FI.FLAGS(INVISIBLE) then
-        if ICONS.IS_IN_ICON ( ICN.all.all.O.MSK, FI.ICON_LOCUS, HIT_POINT ) then
+      if not FI.FLAGS( INVISIBLE ) then
+        if ICONS.IS_IN_ICON( ICN.all.all.O.MSK, FI.ICON_LOCUS, HIT_POINT ) then
           IN_NAME := FALSE; FOUND := (IN_LIST, NELT);
           return;
         else
-          NAME_RECT ( (IN_LIST, NELT), BASECHN, RNOM );
-          if PT_IN_RECT ( HIT_POINT, RNOM ) then
+          NAME_RECT( (IN_LIST, NELT), BASECHN, RNOM );
+          if PT_IN_RECT( HIT_POINT, RNOM ) then
             IN_NAME := TRUE; FOUND := (IN_LIST, NELT);
             return;
           end if;
@@ -201,37 +223,47 @@ begin
       end if;
     end;
   end loop;
-end;
---|#################################################################################################
---|	FUNCTION BOX
-function BOX ( OF_ELEMENT :FELT_REF ) return RECT is
-  FLE	: FLIST_ELT	renames OF_ELEMENT.LST.all.all.T(OF_ELEMENT.IDX);
-  FI	: FONT_INFO	:= GET_FONT_INFO;						--| PRENDRE LES CARACTERISTIQUES DE LA POLICE
+
+end	FIND_ELEMENT;
+
+
+
+
+	function			BOX			( OF_ELEMENT :FELT_REF )
+							return RECT
+is
+  FLE		: FLIST_ELT	renames OF_ELEMENT.LST.all.all.T( OF_ELEMENT.IDX );
+  FI		: FONT_INFO	:= GET_FONT_INFO;							--| PRENDRE LES CARACTERISTIQUES DE LA POLICE
 begin
   declare
-    L	: NATURAL	:= NATURAL( FLE.NAME.LEN );
-    LONGCHN	: SHORT	:= STRING_WIDTH ( FLE.NAME.S(1..L) );
-    TOP	: SHORT	:= 0;
-    LEFT	: SHORT	:= COTE_ICONE / 2 - (LONGCHN / 2) - 3;
-    BOTTOM	: SHORT	:= COTE_ICONE + FI.LEADING + FI.ASCENT + FI.DESCENT;
-    RIGHT	: SHORT	:= LEFT + LONGCHN + 6;
+    L		: NATURAL		:= NATURAL( FLE.NAME.LEN );
+    LONGCHN	: SHORT		:= STRING_WIDTH ( FLE.NAME.S( 1 .. L ) );
+    TOP		: SHORT		:= 0;
+    LEFT		: SHORT		:= COTE_ICONE / 2 - (LONGCHN / 2) - 3;
+    BOTTOM	: SHORT		:= COTE_ICONE + FI.LEADING + FI.ASCENT + FI.DESCENT;
+    RIGHT		: SHORT		:= LEFT + LONGCHN + 6;
   begin
-    if LEFT > 0 then LEFT := 0; end if;							--| SI LE NOM NE DEPASSE PAS A GAUCHE DE L'ICONE, METTRE LA GAUCHE A CELLE DU CARRE D'ICONE
-    if RIGHT < COTE_ICONE then RIGHT := COTE_ICONE; end if;						--| SI LE NOM NE DEPASSE PAS A DROITE DU CARRE D'ICONE
-    return ( (V=> TOP, H=> LEFT), (V=> BOTTOM, H=> RIGHT) );
+    if LEFT > 0 then LEFT := 0; end if;									--| SI LE NOM NE DEPASSE PAS A GAUCHE DE L'ICONE, METTRE LA GAUCHE A CELLE DU CARRE D'ICONE
+    if RIGHT < COTE_ICONE then RIGHT := COTE_ICONE; end if;							--| SI LE NOM NE DEPASSE PAS A DROITE DU CARRE D'ICONE
+    return ( (V => TOP, H => LEFT), (V => BOTTOM, H => RIGHT) );
   end;
-end;
---|#################################################################################################
---|	FUNCTION BOUNDARY
-function BOUNDARY ( OF_ELEMENT :FELT_REF ) return RGN_HDL is
-  FLE	: FLIST_ELT	renames OF_ELEMENT.LST.all.all.T(OF_ELEMENT.IDX);
-  RGNELT	: RGN_HDL	:= NEW_RGN;
-  FI	: FONT_INFO	:= GET_FONT_INFO;						--| INFORMATIONS SUR LA POLICE POUR LE NOM
+
+end	BOX;
+
+
+
+
+	function			BOUNDARY			( OF_ELEMENT :FELT_REF )
+							return RGN_HDL
+is
+  FLE		: FLIST_ELT	renames OF_ELEMENT.LST.all.all.T(OF_ELEMENT.IDX);
+  RGNELT		: RGN_HDL		:= NEW_RGN;
+  FI		: FONT_INFO	:= GET_FONT_INFO;							--| INFORMATIONS SUR LA POLICE POUR LE NOM
 begin
   declare
     RGNICON	: RGN_HDL;
   begin
-    CALCRGNICON:								--| CALCULER LA REGION DE L'ICONE
+		CALCRGNICON:									--| CALCULER LA REGION DE L'ICONE
     declare
       IC	: ICON_HDL;
       INUTILE	: SHORT;
@@ -239,216 +271,282 @@ begin
     begin
       SET_ICON( FLE.INFO, IC, INUTILE );
       ICONS.BOUNDARY ( IC, RGNICON );
-    end CALCRGNICON;
 
-CALCRGNELT:
+    end		CALCRGNICON;
+
+		CALCRGNELT:
     declare
-      L		: NATURAL	:= NATURAL( FLE.NAME.LEN  );
-      LONGCHN		: SHORT	:= STRING_WIDTH ( FLE.NAME.S(1..L) );				--| LARGEUR DU NOM EN PIXELS
-      HDEBCHN		: SHORT	:= (COTE_ICONE - LONGCHN + 1) / 2;				--| COORDONNEE H DE DEBUT DU NOM
-      LINEHEIGHT		: SHORT	:= FI.LEADING + FI.ASCENT + FI.DESCENT;
-      HG		: POINT	:= (V=> COTE_ICONE, H=> HDEBCHN -3);				--| HAUT GAUCHE DU RECTANGLE ENGLOBANT LE NOM
-      BD		: POINT	:= HG + (V=> LINEHEIGHT, H=> LONGCHN +6);			--| BAS DROIT DU MEME RECTANGLE
+      L		: NATURAL		:= NATURAL( FLE.NAME.LEN  );
+      LONGCHN	: SHORT		:= STRING_WIDTH( FLE.NAME.S(1..L) );					--| LARGEUR DU NOM EN PIXELS
+      HDEBCHN	: SHORT		:= ( COTE_ICONE - LONGCHN + 1 ) / 2;					--| COORDONNEE H DE DEBUT DU NOM
+      LINEHEIGHT	: SHORT		:= FI.LEADING + FI.ASCENT + FI.DESCENT;
+      HG		: POINT		:= (V => COTE_ICONE, H => HDEBCHN -3);					--| HAUT GAUCHE DU RECTANGLE ENGLOBANT LE NOM
+      BD		: POINT		:= HG + (V => LINEHEIGHT, H => LONGCHN +6);				--| BAS DROIT DU MEME RECTANGLE
     begin
-      RECT_RGN ( RGNELT, (HG,BD) );							--| CONSTITUER LE RECTANGLE DU NOM
-    end CALCRGNELT;
-    UNION_RGN ( RGNICON, RGNELT, RGNELT );						--| ASSEMBLER LA REGION DE L'ICONE ET CELLE DU NOM
-    DISPOSE_RGN ( RGNICON );
+      RECT_RGN( RGNELT, (HG,BD) );									--| CONSTITUER LE RECTANGLE DU NOM
+    end		CALCRGNELT;
+
+    UNION_RGN  ( RGNICON, RGNELT, RGNELT );								--| ASSEMBLER LA REGION DE L'ICONE ET CELLE DU NOM
+    DISPOSE_RGN( RGNICON );
   end;
-  return RGNELT;								--| LIBERER LA POIGNEE DE L'ICONE DEVENUE INUTILE
-end;
---|#################################################################################################
---|	PROCEDURE DO_ERASE
-procedure DO_ERASE ( THE_ELEMENT :FELT_REF ) is
-  FLE	: FLIST_ELT	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX);
-  RGNELT	: RGN_HDL	:= BOUNDARY ( THE_ELEMENT );
-  FI	: FINFO	renames FLE.INFO;
+  return RGNELT;											--| LIBERER LA POIGNEE DE L'ICONE DEVENUE INUTILE
+
+end	BOUNDARY;
+
+
+
+
+	procedure			DO_ERASE			( THE_ELEMENT :FELT_REF )
+is
+  FLE		: FLIST_ELT	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX);
+  RGNELT		: RGN_HDL		:= BOUNDARY ( THE_ELEMENT );
+  FI		: FINFO		renames FLE.INFO;
 begin
-  OFFSET_RGN  ( RGNELT, FI.ICON_LOCUS );						--| LA PLACER AU BON ENDROIT SUR LE PORT GRAPHIQUE
-  ERASE_RGN   ( RGNELT );							--| L'EFFACER
-  DISPOSE_RGN ( RGNELT );							--| ET SE DEBARRASSER DE LA REGION TRAITEE
-end;
---|#################################################################################################
---|	PROCEDURE DO_INVERT
-procedure DO_INVERT ( THE_ELEMENT :FELT_REF ) is
-  FLE	: FLIST_ELT	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX);
-  RGNELT	: RGN_HDL	:= BOUNDARY ( THE_ELEMENT );
-  FI	: FINFO	renames FLE.INFO;
+  OFFSET_RGN ( RGNELT, FI.ICON_LOCUS );									--| LA PLACER AU BON ENDROIT SUR LE PORT GRAPHIQUE
+  ERASE_RGN  ( RGNELT );										--| L'EFFACER
+  DISPOSE_RGN( RGNELT );										--| ET SE DEBARRASSER DE LA REGION TRAITEE
+
+end	DO_ERASE;
+
+
+
+
+	procedure			DO_INVERT			( THE_ELEMENT :FELT_REF )
+is
+  FLE		: FLIST_ELT	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX);
+  RGNELT		: RGN_HDL		:= BOUNDARY ( THE_ELEMENT );
+  FI		: FINFO		renames FLE.INFO;
 begin
-  OFFSET_RGN  ( RGNELT, FI.ICON_LOCUS );						--| LA PLACER AU BON ENDROIT SUR LE PORT GRAPHIQUE
-  INVERT_RGN  ( RGNELT );							--| L'INVERSER
-  DISPOSE_RGN ( RGNELT );							--| ET SE DEBARRASSER DE LA REGION TRAITEE
-end;
---|#################################################################################################
---|	PROCEDURE DO_SELECT
-procedure DO_SELECT ( THE_ELEMENT :FELT_REF ) is
-  FLE	: FLIST_ELT	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX);
-  FI	: FINFO	renames FLE.INFO;
+  OFFSET_RGN ( RGNELT, FI.ICON_LOCUS );									--| LA PLACER AU BON ENDROIT SUR LE PORT GRAPHIQUE
+  INVERT_RGN ( RGNELT );										--| L'INVERSER
+  DISPOSE_RGN( RGNELT );										--| ET SE DEBARRASSER DE LA REGION TRAITEE
+
+end	DO_INVERT;
+
+
+
+
+	procedure			DO_SELECT			( THE_ELEMENT :FELT_REF )
+is
+  FLE		: FLIST_ELT	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX);
+  FI		: FINFO		renames FLE.INFO;
 begin
-  if not FI.FLAGS(SELECTED) then
-    FI.FLAGS(SELECTED) := TRUE;
-    DO_INVERT ( THE_ELEMENT );
-    MENUS.ENABLE_ITEM ( M_FICHIER, ELT_MENU_FICHIER'POS ( INFO ) );					--| AU MOINS UN ELEMENT SELECTIONNE PERMET DE DEMANDER DES INFORMATIONS
+  if not FI.FLAGS( SELECTED ) then
+    FI.FLAGS( SELECTED ) := TRUE;
+    DO_INVERT( THE_ELEMENT );
+    MENUS.ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( INFO ) );						--| AU MOINS UN ELEMENT SELECTIONNE PERMET DE DEMANDER DES INFORMATIONS
   end if;
-end;
---|#################################################################################################
---|	PROCEDURE DO_DRAW
-procedure DO_DRAW ( THE_ELEMENT :FELT_REF ) is
+
+end	DO_SELECT;
+
+
+
+
+	procedure			DO_DRAW			( THE_ELEMENT :FELT_REF )
+is
   FLE		: FLIST_ELT	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX);			--| INFO BUREAU POUR LE LIEU ET LE NOM
   ICN		: ICON_HDL;
   ICNID		: SHORT;
   use FONTS;
 begin
-  TEXT_FONT ( FONTS.STANDARD_FONT'POS ( FONTS.GENEVA ) );						--| PASSER A LA POLICE GENEVA
-  TEXT_SIZE ( 9 );								--| TAILLE 9 PTS
+  TEXT_FONT( FONTS.STANDARD_FONT'POS( FONTS.GENEVA ) );							--| PASSER A LA POLICE GENEVA
+  TEXT_SIZE( 9 );											--| TAILLE 9 PTS
 
-  ICONS.SET_ICON ( FLE.INFO, ICN, ICNID );						--| CHERCHER L'ICONE MENTIONNEE DANS L'FINFO
-  if ICNID /= FLE.INFO.ICON_ID then							--| SI L'ID DE L'ICONE TROUVEE DIFFERE C'EST QU'IL N'Y EN AVAIT PAS ET QU'ON L'A DETERMINEE PAR DEFAUT OU TYPE DE FICHIER
-    FLE.INFO.ICON_ID:= ICNID;							--| MENTIONNER CET ID CORRECT DANS L'FINFO
-    FLE.INFO.FLAGS(MODIFIED) := TRUE;							--| INDIQUER LA MODIFICATION DE L'ELEMENT
+  ICONS.SET_ICON( FLE.INFO, ICN, ICNID );								--| CHERCHER L'ICONE MENTIONNEE DANS L'FINFO
+  if ICNID /= FLE.INFO.ICON_ID then									--| SI L'ID DE L'ICONE TROUVEE DIFFERE C'EST QU'IL N'Y EN AVAIT PAS ET QU'ON L'A DETERMINEE PAR DEFAUT OU TYPE DE FICHIER
+    FLE.INFO.ICON_ID:= ICNID;										--| MENTIONNER CET ID CORRECT DANS L'FINFO
+    FLE.INFO.FLAGS( MODIFIED ) := TRUE;									--| INDIQUER LA MODIFICATION DE L'ELEMENT
   end if;
-      
-      
+
   declare
-    NAMESTART		: POINT;
+    NAMESTART	: POINT;
     RNOM		: RECT;
-    L		: NATURAL	:= NATURAL( FLE.NAME.LEN );
+    L		: NATURAL		:= NATURAL( FLE.NAME.LEN );
   begin
-    NAME_RECT   ( THE_ELEMENT, NAMESTART, RNOM );						--| DETERMINER LE RECTANGLE DU NOM
-    INSET_RECT  ( RNOM, (V=> 0, H=> -3) );						--| ELARGIR LEGEREMENT A GAUCHE ET A DROITE
-    FILL_RECT   ( RNOM, PAT_WHITE );							--| REMPLIR EN BLANC LE RECTANGLE NOM LEGEREMENT ELARGI
-    MOVE_TO     ( NAMESTART );
-    DRAW_STRING ( FLE.NAME.S(1..L) );							--| SE PLACER ET TRACER LE NOM
+    NAME_RECT  ( THE_ELEMENT, NAMESTART, RNOM );								--| DETERMINER LE RECTANGLE DU NOM
+    INSET_RECT ( RNOM, (V => 0, H => -3) );								--| ELARGIR LEGEREMENT A GAUCHE ET A DROITE
+    FILL_RECT  ( RNOM, PAT_WHITE );									--| REMPLIR EN BLANC LE RECTANGLE NOM LEGEREMENT ELARGI
+    MOVE_TO    ( NAMESTART );
+    DRAW_STRING( FLE.NAME.S( 1 .. L ) );								--| SE PLACER ET TRACER LE NOM
   end;
 
   if FLE.INFO.FLAGS(OPENED) then
     declare
       RGNICON	: RGN_HDL;
     begin
-      ICONS.BOUNDARY ( ICN, RGNICON );
-      OFFSET_RGN  ( RGNICON, FLE.INFO.ICON_LOCUS );					--| LA PLACER AU BON ENDROIT SUR LE PORT GRAPHIQUE
-      FILL_RGN    ( RGNICON, PAT_LTGRAY );						--| LA GRISER
-      DISPOSE_RGN ( RGNICON );							--| ET SE DEBARRASSER DE LA REGION TRAITEE
+      ICONS.BOUNDARY( ICN, RGNICON );
+      OFFSET_RGN    ( RGNICON, FLE.INFO.ICON_LOCUS );							--| LA PLACER AU BON ENDROIT SUR LE PORT GRAPHIQUE
+      FILL_RGN      ( RGNICON, PAT_LTGRAY );								--| LA GRISER
+      DISPOSE_RGN   ( RGNICON );									--| ET SE DEBARRASSER DE LA REGION TRAITEE
     end;
   else
     declare
-      RICN	: RECT	:= (FLE.INFO.ICON_LOCUS ,
-           	    	    FLE.INFO.ICON_LOCUS + (COTE_ICONE, COTE_ICONE));
+      RICN	: RECT		:= (FLE.INFO.ICON_LOCUS ,
+           	  	  	    FLE.INFO.ICON_LOCUS + (COTE_ICONE, COTE_ICONE) );
     begin
-      TOOL_UTILS.PLOT_ICON ( RICN, ICN );						--| TRACER L'ICONE (EVENTUELLEMENT INVERSEE PREALABLEMENT)
+      TOOL_UTILS.PLOT_ICON( RICN, ICN );								--| TRACER L'ICONE (EVENTUELLEMENT INVERSEE PREALABLEMENT)
     end;
 
-    if FLE.INFO.FLAGS(IS_OFF_LINE) then
+    if FLE.INFO.FLAGS( IS_OFF_LINE ) then
     declare
       RGNICON	: RGN_HDL;
-      PS	: PEN_STATE	:= GET_PEN_STATE;
+      PS		: PEN_STATE	:= GET_PEN_STATE;
     begin
-      ICONS.BOUNDARY ( ICN, RGNICON );
-      OFFSET_RGN  ( RGNICON, FLE.INFO.ICON_LOCUS );					--| LA PLACER AU BON ENDROIT SUR LE PORT GRAPHIQUE
-      PEN_MODE    ( SRC_OR );
-      PEN_PAT     ( PAT_LTGRAY );
-      PAINT_RGN   ( RGNICON );						--| LA GRISER
-      DISPOSE_RGN ( RGNICON );							--| ET SE DEBARRASSER DE LA REGION TRAITEE
+      ICONS.BOUNDARY( ICN, RGNICON );
+      OFFSET_RGN    ( RGNICON, FLE.INFO.ICON_LOCUS );							--| LA PLACER AU BON ENDROIT SUR LE PORT GRAPHIQUE
+      PEN_MODE      ( SRC_OR );
+      PEN_PAT       ( PAT_LTGRAY );
+      PAINT_RGN     ( RGNICON );									--| LA GRISER
+      DISPOSE_RGN   ( RGNICON );									--| ET SE DEBARRASSER DE LA REGION TRAITEE
       SET_PEN_STATE ( PS );
     end;
     end if;
 
      --|	INVERSER S'IL LE FAUT
-    if FLE.INFO.FLAGS(SELECTED) then							--| SI L'ELEMENT EST SELECTIONNE, INVERSER TOUT L'ELEMENT (LE DESSIN D'ICONE ET LE RECT NOM)
-      DO_INVERT ( THE_ELEMENT );
+    if FLE.INFO.FLAGS( SELECTED ) then									--| SI L'ELEMENT EST SELECTIONNE, INVERSER TOUT L'ELEMENT (LE DESSIN D'ICONE ET LE RECT NOM)
+      DO_INVERT( THE_ELEMENT );
     end if;
   end if;
-end;
---|#################################################################################################
---|	PROCEDURE DESELECT
-procedure DESELECT ( THE_ELEMENT :FELT_REF ) is
-  FLE	: FLIST_ELT	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX);
-  FI	: FINFO	renames FLE.INFO;
+
+end	DO_DRAW;
+
+
+
+
+	procedure			DESELECT			( THE_ELEMENT :FELT_REF )
+is
+  FLE	: FLIST_ELT	renames THE_ELEMENT.LST.all.all.T( THE_ELEMENT.IDX );
+  FI	: FINFO		renames FLE.INFO;
 begin
-  if FI.FLAGS(SELECTED) then
-    FI.FLAGS(SELECTED) := FALSE;
+  if FI.FLAGS( SELECTED ) then
+    FI.FLAGS( SELECTED ) := FALSE;
     DO_DRAW ( THE_ELEMENT );
   end if;
-end;
---|#################################################################################################
---|	PROCEDURE SHOW_OPENED
-procedure SHOW_OPENED ( THE_ELEMENT :FELT_REF ) is
-  FI	: FINFO	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX).INFO;
+
+end	DESELECT;
+
+
+
+
+	procedure			SHOW_OPENED		( THE_ELEMENT :FELT_REF )
+is
+  FI	: FINFO		renames THE_ELEMENT.LST.all.all.T( THE_ELEMENT.IDX ).INFO;
 begin
-  if not FI.FLAGS(OPENED) then
-    FI.FLAGS(OPENED) := TRUE;
+  if not FI.FLAGS( OPENED ) then
+    FI.FLAGS( OPENED ) := TRUE;
     DO_DRAW ( THE_ELEMENT );
   end if;
-end;
---|#################################################################################################
---|	PROCEDURE SHOW_CLOSED
-procedure SHOW_CLOSED ( THE_ELEMENT :FELT_REF ) is
-  FI	: FINFO	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX).INFO;
+
+end	SHOW_OPENED;
+
+
+
+
+	procedure			SHOW_CLOSED		( THE_ELEMENT :FELT_REF )
+is
+  FI	: FINFO		renames THE_ELEMENT.LST.all.all.T( THE_ELEMENT.IDX ).INFO;
 begin
-  if FI.FLAGS(OPENED) then
-    FI.FLAGS(OPENED) := FALSE;
+  if FI.FLAGS( OPENED ) then
+    FI.FLAGS( OPENED ) := FALSE;
     DO_DRAW ( THE_ELEMENT );
   end if;
-end;
---|#################################################################################################
---|	PROCEDURE SET_MODIFIED
-procedure SET_MODIFIED ( THE_ELEMENT: FELT_REF ) is
-  FI	:FINFO	renames THE_ELEMENT.LST.all.all.T(THE_ELEMENT.IDX).INFO;
+
+end	SHOW_CLOSED;
+
+
+
+
+	procedure			SET_MODIFIED		( THE_ELEMENT: FELT_REF )
+is
+  FI	: FINFO		renames THE_ELEMENT.LST.all.all.T( THE_ELEMENT.IDX ).INFO;
 begin
-  FI.FLAGS(MODIFIED) := TRUE;
-end;
---|#################################################################################################
---|	PROCEDURE NEW_WIN_INFO
-procedure NEW_WIN_INFO ( WTYPE :WIN_TYPE; FOR_WINDOW :WINDOW ) is
+  FI.FLAGS( MODIFIED ) := TRUE;
+
+end	SET_MODIFIED;
+
+
+
+
+	procedure			NEW_WIN_INFO		( WTYPE	   :WIN_TYPE;
+							  FOR_WINDOW :WINDOW )
+is
   INFO	: WIN_INFO	:= WIN_INFO( WINFOS.NEW_HANDLE );
 begin
   if WTYPE = CLIP_WIN then
-    INFO.all.all.O := (WTYPE=> CLIP_WIN, CLIP_TE_HDL=> null);
-    SET_W_REF_CON ( FOR_WINDOW, TO_HDL( INFO ) );
+    INFO.all.all.O := (WTYPE => CLIP_WIN, CLIP_TE_HDL => null);
+    SET_W_REF_CON( FOR_WINDOW, TO_HDL( INFO ) );
   end if;
-end;
+
+end	NEW_WIN_INFO;
+
+
+
+function TO_WIN_INFO is new UNCHECKED_CONVERSION( MEMORY.HDL, WIN_INFO );
    
-function TO_WIN_INFO is new UNCHECKED_CONVERSION ( MEMORY.HDL, WIN_INFO );
-   
---|#################################################################################################
---|	FUNCTION INFO
-function INFO ( OF_WINDOW :WINDOW ) return WIN_INFO is
+
+
+	function			INFO			( OF_WINDOW :WINDOW )
+							  return WIN_INFO
+is
 begin
-  return TO_WIN_INFO ( GET_W_REF_CON ( OF_WINDOW ) );
-end;
---|#################################################################################################
---|	PROCEDURE DISPOSE
-procedure DISPOSE ( THE_WIN_INFO :in out WIN_INFO ) is
+  return TO_WIN_INFO( GET_W_REF_CON ( OF_WINDOW ) );
+
+end	INFO;
+
+
+
+
+	procedure			DISPOSE			( THE_WIN_INFO :in out WIN_INFO )
+is
 begin
   WINFOS.DISPOS_HANDLE ( WINFOS.HDL( THE_WIN_INFO ) );
-end;
---|#################################################################################################
---|	FUNCTION TYPE_OF
-function TYPE_OF ( THE_WINDOW :WINDOW ) return WIN_TYPE is
+
+end	DISPOSE;
+
+
+
+
+	function			TYPE_OF			( THE_WINDOW :WINDOW )
+							return WIN_TYPE
+is
 begin
-  return TO_WIN_INFO ( GET_W_REF_CON ( THE_WINDOW ) ).all.all.O.WTYPE;
-end;
---|#################################################################################################
---|	FUNCTION LIST_OF
-function LIST_OF ( THE_WINDOW :WINDOW ) return FLIST is
+  return TO_WIN_INFO( GET_W_REF_CON( THE_WINDOW ) ).all.all.O.WTYPE;
+
+end	TYPE_OF;
+
+
+
+
+	function			LIST_OF			( THE_WINDOW :WINDOW )
+							return FLIST
+is
 begin
-  return TO_WIN_INFO ( GET_W_REF_CON ( THE_WINDOW ) ).all.all.O.LIST_OF_WINDOW;
-end;
---|#################################################################################################
---|	PROCEDURE SET_EDIT_OF
-procedure SET_EDIT_OF ( THE_WINDOW :WINDOW; EDITEUR :TE_HDL ) is
-  INFO	: WIN_INFO_REC	renames  TO_WIN_INFO ( GET_W_REF_CON ( THE_WINDOW ) ).all.all.O;
+  return TO_WIN_INFO( GET_W_REF_CON( THE_WINDOW ) ).all.all.O.LIST_OF_WINDOW;
+
+end	LIST_OF;
+
+
+
+
+	procedure			SET_EDIT_OF		( THE_WINDOW :WINDOW;
+							  EDITEUR	   :TE_HDL )
+is
+  INFO	: WIN_INFO_REC	renames  TO_WIN_INFO( GET_W_REF_CON( THE_WINDOW ) ).all.all.O;
 begin
   if INFO.WTYPE = CLIP_WIN then
     INFO.CLIP_TE_HDL := EDITEUR;
   elsif INFO.WTYPE = INFO_WIN then
     INFO.HEAP_SIZE_TEXT := EDITEUR;
   end if;
-end;
---|#################################################################################################
---|	FUNCTION EDIT_OF
-function EDIT_OF ( THE_WINDOW :WINDOW ) return TE_HDL is
-  INFO	: WIN_INFO_REC	renames  TO_WIN_INFO ( GET_W_REF_CON ( THE_WINDOW ) ).all.all.O;
+end	SET_EDIT_OF;
+
+
+
+
+	function			EDIT_OF			( THE_WINDOW :WINDOW )
+							return TE_HDL
+is
+  INFO	: WIN_INFO_REC	renames  TO_WIN_INFO( GET_W_REF_CON( THE_WINDOW ) ).all.all.O;
 begin
   if INFO.WTYPE = CLIP_WIN then
     return INFO.CLIP_TE_HDL;
@@ -457,25 +555,28 @@ begin
   else
     return null;
   end if;
-end;
---|#################################################################################################
---|	PROCEDURE ACTIVATE_SCROLLERS
-procedure ACTIVATE_SCROLLERS ( FOR_WINDOW :WINDOW ) is
+end	EDIT_OF;
+
+
+
+
+	procedure			ACTIVATE_SCROLLERS		( FOR_WINDOW :WINDOW )
+is
   use CONTROLS;
-  HBARREHORIZ	: CONTROL	:= CONTROL_LIST_OF ( FOR_WINDOW );
-  HBARREVERTIC	: CONTROL	:= NEXT_OF ( HBARREHORIZ );
-  HCTLVAL, HCTLMAX	: SHORT;
-  VCTLVAL, VCTLMAX	: SHORT;
+  HBARREHORIZ		: CONTROL		:= CONTROL_LIST_OF( FOR_WINDOW );
+  HBARREVERTIC		: CONTROL		:= NEXT_OF( HBARREHORIZ );
+  HCTLVAL, HCTLMAX		: SHORT;
+  VCTLVAL, VCTLMAX		: SHORT;
 begin
   CALCCTLVALS:
   declare
-    PORT	: GRAF_PORT	:= PORT_OF ( FOR_WINDOW );
-    PR	: RECT	:= PORT.all.all.O.PORT_RECT;					--| PORT DE LA FENETRE
-    BX	: RECT	:= LIST_OF ( FOR_WINDOW ).all.all.E.BOX;				--| ENGLOBANT DES ELEMENTS FENETRE
-    DEROULHAUT	: SHORT	:= PR.TOP_LEFT.V - BX.TOP_LEFT.V;
-    DEROULGAUCHE	: SHORT	:= PR.TOP_LEFT.H - BX.TOP_LEFT.H;
-    DEROULBAS	: SHORT	:= BX.BOT_RIGHT.V - PR.BOT_RIGHT.V + SCROLLER_WIDTH -1;
-    DEROULDROITE	: SHORT	:= BX.BOT_RIGHT.H - PR.BOT_RIGHT.H + SCROLLER_WIDTH -1;
+    PORT			: GRAF_PORT	:= PORT_OF ( FOR_WINDOW );
+    PR			: RECT		:= PORT.all.all.O.PORT_RECT;					--| PORT DE LA FENETRE
+    BX			: RECT		:= LIST_OF ( FOR_WINDOW ).all.all.E.BOX;			--| ENGLOBANT DES ELEMENTS FENETRE
+    DEROULHAUT		: SHORT		:= PR.TOP_LEFT.V - BX.TOP_LEFT.V;
+    DEROULGAUCHE		: SHORT		:= PR.TOP_LEFT.H - BX.TOP_LEFT.H;
+    DEROULBAS		: SHORT		:= BX.BOT_RIGHT.V - PR.BOT_RIGHT.V + SCROLLER_WIDTH -1;
+    DEROULDROITE		: SHORT		:= BX.BOT_RIGHT.H - PR.BOT_RIGHT.H + SCROLLER_WIDTH -1;
   begin
     if DEROULHAUT < 0 then DEROULHAUT:= 0; end if;
     if DEROULGAUCHE < 0 then DEROULGAUCHE:= 0; end if;
@@ -486,24 +587,29 @@ begin
   end CALCCTLVALS;
       
   if HCTLMAX <= 0 then
-    HILITE_CONTROL ( HBARREHORIZ, INACTIVE );			--| PAS BESOIN DE CURSEUR SI PAS DE DEROULEMENT
+    HILITE_CONTROL( HBARREHORIZ, INACTIVE );								--| PAS BESOIN DE CURSEUR SI PAS DE DEROULEMENT
   else
-    SET_CTL_MAX ( HBARREHORIZ, HCTLMAX ); SET_CTL_VALUE ( HBARREHORIZ, HCTLVAL );
-    HILITE_CONTROL ( HBARREHORIZ, NOTHING );			--| PAS D'EXERGUE MAIS ACTIVE
+    SET_CTL_MAX   ( HBARREHORIZ, HCTLMAX ); SET_CTL_VALUE( HBARREHORIZ, HCTLVAL );
+    HILITE_CONTROL( HBARREHORIZ, NOTHING );								--| PAS D'EXERGUE MAIS ACTIVE
   end if;
-  SHOW_CONTROL ( HBARREHORIZ );
+  SHOW_CONTROL( HBARREHORIZ );
       
   if VCTLMAX <= 0 then
-    HILITE_CONTROL ( HBARREVERTIC, INACTIVE );			--| PAS BESOIN DE CURSEUR SI PAS DE DEROULEMENT
+    HILITE_CONTROL( HBARREVERTIC, INACTIVE );								--| PAS BESOIN DE CURSEUR SI PAS DE DEROULEMENT
   else
-    SET_CTL_MAX ( HBARREVERTIC, VCTLMAX ); SET_CTL_VALUE ( HBARREVERTIC, VCTLVAL );
-    HILITE_CONTROL ( HBARREVERTIC, NOTHING );			--| PAS D'EXERGUE MAIS ACTIVE
+    SET_CTL_MAX( HBARREVERTIC, VCTLMAX ); SET_CTL_VALUE( HBARREVERTIC, VCTLVAL );
+    HILITE_CONTROL( HBARREVERTIC, NOTHING );								--| PAS D'EXERGUE MAIS ACTIVE
   end if;
-  SHOW_CONTROL ( HBARREVERTIC );
+  SHOW_CONTROL( HBARREVERTIC );
+
 end ACTIVATE_SCROLLERS;
---|#################################################################################################
---|	FUNCTION FILE_OSTYPE
-function FILE_OSTYPE ( INFO :WIN_INFO ) return OS_TYPE is
+
+
+
+
+	function			FILE_OSTYPE			( INFO :WIN_INFO )
+								return OS_TYPE
+is
   WIR	: WIN_INFO_REC	renames INFO.all.all.O;
 begin
   if WIR.FI.ELTYP = FILE_ELT then
@@ -511,9 +617,12 @@ begin
   else
     return ('?','?','?','?');
   end if;
-end FILE_OSTYPE;
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE CHERCHER_PARTIE_POUR_HOOK_BUREAU
+
+end	FILE_OSTYPE;
+
+
+
+
 --PROCEDURE CHERCHER_PARTIE_POUR_HOOK_BUREAU (VOL: VOLUME; REP: FOLDER; LB:OUT FLIST; SL: SECTION);
 --  F	: FENETRE	:= FENETREFRONTALE;			--| PREMIERE FENETRE DE LA LISTE DES FENETRES APPARTENANT A LA TƒCHE EN COURS (BUREAU)
 --BEGIN
@@ -616,9 +725,11 @@ end FILE_OSTYPE;
 --|	CREATION ET DESTRUCTION DE LISTES
 --|#################################################################################################
    
---|#################################################################################################
---|	FUNCTION NEW_DESK_LIST
-function NEW_DESK_LIST ( OF_FOLDER :FOLDER ) return FLIST is
+
+
+	function			NEW_DESK_LIST			( OF_FOLDER :FOLDER )
+								return FLIST
+is
   DL	: FLIST	:= FLISTS.NEW_HANDLE ( 0 );
 begin
   DL.all.all.E := (
@@ -629,34 +740,39 @@ begin
 	DRAW_PORT	=> null,
 	BOX	=> ((0,0),(0,0))
 	);
-  DL.all.all.NEXT := null;							--| A INTERPRETER COMME LISTE PARENTE
+  DL.all.all.NEXT := null;										--| A INTERPRETER COMME LISTE PARENTE
   return DL;
-end;
---|#################################################################################################
---|	PROCEDURE DISPOSE
-procedure DISPOSE ( THE_LIST :in out FLIST ) is
+
+end	NEW_DESK_LIST;
+
+
+
+
+	procedure			DISPOSE				( THE_LIST :in out FLIST )
+is
 begin
-  if THE_LIST /= DESKTOP_LIST then							--| POUR LES LISTES AUTRES QUE LA LISTE DU FOND DE BUREAU
-UPDATEFORORIGIN:								--| REPERER UNE EVENTUELLE LISTE QUI FAIT REFERENCE A CELLE DETRUITE POUR MODIFIER SES ORIGINES
+  if THE_LIST /= DESKTOP_LIST then									--| POUR LES LISTES AUTRES QUE LA LISTE DU FOND DE BUREAU
+
+		UPDATEFORORIGIN:									--| REPERER UNE EVENTUELLE LISTE QUI FAIT REFERENCE A CELLE DETRUITE POUR MODIFIER SES ORIGINES
     declare
-      F_PARCOURS	: WINDOW	:= FRONT_WINDOW;						--| PREMIERE FENETRE DU BUREAU
+      F_PARCOURS		: WINDOW		:= FRONT_WINDOW;						--| PREMIERE FENETRE DU BUREAU
     begin
-      while F_PARCOURS /= NO_WINDOW loop						--| PARCOURIR TOUTES LES FENETRES
-        if TYPE_OF ( F_PARCOURS ) = FOLDER_WIN then						--| SI C'EST UNE FENETRE FOLDER
+      while F_PARCOURS /= NO_WINDOW loop								--| PARCOURIR TOUTES LES FENETRES
+        if TYPE_OF( F_PARCOURS ) = FOLDER_WIN then							--| SI C'EST UNE FENETRE FOLDER
           declare
-            LOF		: FLIST	:= LIST_OF ( F_PARCOURS );
-            ORIGLIST	: FLIST	:= LOF.all.all.NEXT;				--| LE CHAMP NEXT CONTIENT LA LISTE ORIGINE
+            LOF		: FLIST		:= LIST_OF( F_PARCOURS );
+            ORIGLIST	: FLIST		:= LOF.all.all.NEXT;					--| LE CHAMP NEXT CONTIENT LA LISTE ORIGINE
           begin
-            if ORIGLIST = THE_LIST then							--| SI LA LISTE ORIGINE EST CELLE QUE L'ON DETRUIT
+            if ORIGLIST = THE_LIST then									--| SI LA LISTE ORIGINE EST CELLE QUE L'ON DETRUIT
               LOF.all.all.E.ORIG_ELT_IDX:= ORIGLIST.all.all.E.ORIG_ELT_IDX;					--| REMONTER AU GRAND PARENT (UTILE POUR LES ALLUMAGES D'ICONES)
-              LOF.all.all.NEXT:= ORIGLIST.all.all.NEXT;						--| REMONTER AU GRAND PARENT (UTILE POUR LES ALLUMAGES D'ICONES)
-              exit;								--| TERMINER LA BOUCLE IL N'Y A QU'UNE LISTE FILLE
+              LOF.all.all.NEXT:= ORIGLIST.all.all.NEXT;							--| REMONTER AU GRAND PARENT (UTILE POUR LES ALLUMAGES D'ICONES)
+              exit;											--| TERMINER LA BOUCLE IL N'Y A QU'UNE LISTE FILLE
             end if;
           end;
         end if;
-        F_PARCOURS := NEXT_OF ( F_PARCOURS );						--| PASSER A LA FENETRE SUIVANTE
+        F_PARCOURS := NEXT_OF( F_PARCOURS );								--| PASSER A LA FENETRE SUIVANTE
       end loop;
-    end UPDATEFORORIGIN;
+    end		UPDATEFORORIGIN;
   end if;
       
 -- DETRUIRELESSECTIONS:							--| DETRUIRE LA SECTION (OU LES SECTIONS POUR LA CORBEILLE)
@@ -671,91 +787,106 @@ UPDATEFORORIGIN:								--| REPERER UNE EVENTUELLE LISTE QUI FAIT REFERENCE A CE
 -- END LOOP;
 -- FREE( THELIST );				--| LIBERER LA LISTE
 -- END DETRUIRELESSECTIONS;
-end;
---|#################################################################################################
+end	DISPOSE;
+
+
    
    
---|#################################################################################################
 --|	OPERATIONS SUR LES LISTES
---|#################################################################################################
-   
---|#################################################################################################
---|	PROCEDURE DO_DRAW
-procedure DO_DRAW ( THE_LIST :FLIST ) is
+
+
+
+	procedure			DO_DRAW				( THE_LIST :FLIST )
+is
   SAVE_PORT	: GRAF_PORT		:= GET_PORT;
-  TDL	: FLISTS.TABLE_ELEMENTS	renames THE_LIST.all.all.T;				--| TABLE DE LISTE
+  TDL		: FLISTS.TABLE_ELEMENTS	renames THE_LIST.all.all.T;					--| TABLE DE LISTE
 begin
-  for NELT in TDL'range loop							--| POUR TOUS LES ELEMENTS DE LA TABLE DE LISTE
+  for NELT in TDL'range loop										--| POUR TOUS LES ELEMENTS DE LA TABLE DE LISTE
     declare
-      FLE	: FLIST_ELT	renames TDL( NELT );
+      FLE		: FLIST_ELT		renames TDL( NELT );
     begin
-      if not FLE.INFO.FLAGS(INVISIBLE) then						--| SI L'ELEMENT EST VISIBLE
-        DO_DRAW ( (THE_LIST, NELT) );							--| TRACER
+      if not FLE.INFO.FLAGS( INVISIBLE)  then								--| SI L'ELEMENT EST VISIBLE
+        DO_DRAW ( (THE_LIST, NELT) );									--| TRACER
       end if;
       if FLE.INFO.FLAGS(MODIFIED) then
         THE_LIST.all.all.E.MODIFIED := TRUE;
       end if;
     end;
   end loop;
-  SET_PORT ( SAVE_PORT );
-end;
---|#################################################################################################
---|	PROCEDURE INVAL
-procedure INVAL ( THE_LIST :FLIST ) is
-  SAVE_PORT	: GRAF_PORT		:= GET_PORT;					--| SAUVER LE PORT COURANT
-  TDL	: FLISTS.TABLE_ELEMENTS	renames THE_LIST.all.all.T;				--| TABLE DE LISTE
+  SET_PORT( SAVE_PORT );
+
+end	DO_DRAW;
+
+
+
+
+	procedure			INVAL				( THE_LIST :FLIST )
+is
+  SAVE_PORT	: GRAF_PORT		:= GET_PORT;						--| SAUVER LE PORT COURANT
+  TDL		: FLISTS.TABLE_ELEMENTS	renames THE_LIST.all.all.T;					--| TABLE DE LISTE
 begin
-  SET_PORT ( THE_LIST.all.all.E.DRAW_PORT );						--| PASSER AU PORT FENETRE DE LA LISTE
-  if THE_LIST = DESKTOP_LIST then		    					--| SI LISTE BUREAU (SOUS LES FENETRES)
-    CLIP_RECT ( GET_W_MGR_PORT.all.all.O.PORT_RECT );						--| INIT LE CLIP AU PORTRECT FOND DE BUREAU
-    CLIP_ABOVE ( NO_WINDOW );							--| RECONSTITUER LA DECOUPE AUTOUR DES FENETRES EVENTUELLES (FREQUEMMENT MODIFIE)
+  SET_PORT( THE_LIST.all.all.E.DRAW_PORT );								--| PASSER AU PORT FENETRE DE LA LISTE
+  if THE_LIST = DESKTOP_LIST then		    							--| SI LISTE BUREAU (SOUS LES FENETRES)
+    CLIP_RECT ( GET_W_MGR_PORT.all.all.O.PORT_RECT );							--| INIT LE CLIP AU PORTRECT FOND DE BUREAU
+    CLIP_ABOVE( NO_WINDOW );										--| RECONSTITUER LA DECOUPE AUTOUR DES FENETRES EVENTUELLES (FREQUEMMENT MODIFIE)
   end if;
-  for NELT in TDL'range loop							--| POUR TOUT ELEMENT
+  for NELT in TDL'range loop										--| POUR TOUT ELEMENT
     declare
-      ELTRGN	: RGN_HDL	:= BOUNDARY ( (THE_LIST,NELT) );					--| DEMANDER SA FRONTIERE
-      FI	: FINFO	renames TDL(NELT).INFO;					--| RENOMMAGE COMMODE
+      ELTRGN	: RGN_HDL		:= BOUNDARY( (THE_LIST,NELT) );					--| DEMANDER SA FRONTIERE
+      FI		: FINFO		renames TDL( NELT ).INFO;						--| RENOMMAGE COMMODE
     begin
-      OFFSET_RGN ( ELTRGN, FI.ICON_LOCUS );						--| PLACER LA REGION DE L'ELEMENT SUR SON LIEU
-      INVAL_RGN ( ELTRGN );							--| METTRE EN REGION A REPEINDRE
-      DISPOSE_RGN ( ELTRGN );							--| LIBERER LA REGION FRONTIERE TEMPORAIRE
+      OFFSET_RGN ( ELTRGN, FI.ICON_LOCUS );								--| PLACER LA REGION DE L'ELEMENT SUR SON LIEU
+      INVAL_RGN  ( ELTRGN );										--| METTRE EN REGION A REPEINDRE
+      DISPOSE_RGN( ELTRGN );										--| LIBERER LA REGION FRONTIERE TEMPORAIRE
     end;
   end loop;
-  SET_PORT ( SAVE_PORT );							--| REMETTRE LE PORT
-end;
---|#################################################################################################
---|	PROCEDURE OFF_LINE
-procedure OFF_LINE ( THE_LIST :FLIST ) is
-  TDL	: FLISTS.TABLE_ELEMENTS	renames THE_LIST.all.all.T;				--| TABLE DE LISTE
-begin
-  for NELT in TDL'range loop
-    TDL(NELT).INFO.FLAGS( IS_OFF_LINE ) := TRUE;						--| MARQUER OFFLINE TOUS LES ELEMENTS DE LA LISTE
-  end loop;
-end;
---|#################################################################################################
---|	PROCEDURE ON_LINE
-procedure ON_LINE ( THE_LIST :FLIST ) is
-  TDL	: FLISTS.TABLE_ELEMENTS	renames THE_LIST.all.all.T;				--| TABLE DE LISTE
-begin
-  for NELT in TDL'range loop
-    TDL(NELT).INFO.FLAGS( IS_OFF_LINE ) := FALSE;						--| MARQUER ONLINE TOUS LES ELEMENTS DE LA LISTE
-  end loop;
-end;
+  SET_PORT( SAVE_PORT );										--| REMETTRE LE PORT
 
-				--------
-procedure				CALC_BOX			( OF_LIST :FLIST )
+end	INVAL;
+
+
+
+
+	procedure			OFF_LINE				( THE_LIST :FLIST )
+is
+  TDL		: FLISTS.TABLE_ELEMENTS	renames THE_LIST.all.all.T;					--| TABLE DE LISTE
+begin
+  for NELT in TDL'range loop
+    TDL( NELT ).INFO.FLAGS( IS_OFF_LINE ) := TRUE;							--| MARQUER OFFLINE TOUS LES ELEMENTS DE LA LISTE
+  end loop;
+
+end	OFF_LINE;
+
+
+
+
+	procedure			ON_LINE				( THE_LIST :FLIST )
+is
+  TDL		: FLISTS.TABLE_ELEMENTS	renames THE_LIST.all.all.T;					--| TABLE DE LISTE
+begin
+  for NELT in TDL'range loop
+    TDL( NELT ).INFO.FLAGS( IS_OFF_LINE ) := FALSE;							--| MARQUER ONLINE TOUS LES ELEMENTS DE LA LISTE
+  end loop;
+
+end	ON_LINE;
+
+
+
+
+procedure				CALC_BOX				( OF_LIST :FLIST )
 is
   ENGLOBANT	: RECT			:= ( (0,0), (0,0) );					--| L ENGLOBANT A CALCULER INIT VIDE
   TDL		: FLISTS.TABLE_ELEMENTS	renames OF_LIST.all.all.T;
 begin
   for NELT in TDL'range loop										--| POUR TOUS LES ELEMENTS
     declare
-      FI	: FINFO	renames TDL(NELT).INFO;								--| RENOMMAGE COMMODE
+      FI		: FINFO		renames TDL(NELT).INFO;						--| RENOMMAGE COMMODE
     begin
       if not FI.FLAGS( INVISIBLE ) then									--| SI L'ELEMENT EST VISIBLE
         declare
-          RECTELT	: RECT	:= BOX ( (OF_LIST, NELT) );							--| CALCULER SON ENGLOBANT NON SITUE
+          RECTELT	: RECT	:= BOX( (OF_LIST, NELT) );							--| CALCULER SON ENGLOBANT NON SITUE
         begin
-          DRAW.OFFSET_RECT ( RECTELT, FI.ICON_LOCUS );							--| LE PLACER EN POSITION AU LIEU DE L ICONE
+          DRAW.OFFSET_RECT( RECTELT, FI.ICON_LOCUS );							--| LE PLACER EN POSITION AU LIEU DE L ICONE
           ENGLOBANT:= DRAW.UNION_RECT( ENGLOBANT, RECTELT );						--| ENGLOBANT DE L'EXISTANT ET DU NOUVEAU
         end;
       end if;
@@ -764,12 +895,12 @@ begin
   OF_LIST.all.all.E.BOX := ENGLOBANT;									--| ACTUALISER L ENGLOBANT
 
 end	CALC_BOX;
-	--------
 
 
---|#################################################################################################
---|	PROCEDURE OPEN_ELEMENTS
-procedure OPEN_ELEMENTS ( IN_LIST :FLIST ) is
+
+
+	procedure			OPEN_ELEMENTS			( IN_LIST :FLIST )
+is
   SAVE_PORT	: GRAF_PORT	:= GET_PORT;
          -- SL	: SECTION	:= INLIST.SEC;
       --|-------------------------------------------------------------------------------------------
@@ -929,37 +1060,37 @@ TRAITE_FICHIER:
 --
 --	CAS DE SELECTION D UN DOSSIER, D UN VOLUME OU DE LA CORBEILLE
 --
-          else					--| FOLDER, VOLUME OU CORBEILLE
-            if not DII.FLAGS(OPENED) then			--| SI L'ELEMENT N'EST PAS OUVERT
+          else											--| FOLDER, VOLUME OU CORBEILLE
+            if not DII.FLAGS( OPENED ) then								--| SI L'ELEMENT N'EST PAS OUVERT
               declare
                 WRECT	: RECT;
                 WPORTRECT	: RECT;
               begin
-                if DII.ICON_ID = TOOL_UTILS.TRASH_ICON_ID then		--| LE CAS DE LA CORBEILLE EST SPECIAL CAR ELLE CONTIENT AUTANT DE MORCEAUX QUE DE VOLUMES MONTES
+                if DII.ICON_ID = TOOL_UTILS.TRASH_ICON_ID then						--| LE CAS DE LA CORBEILLE EST SPECIAL CAR ELLE CONTIENT AUTANT DE MORCEAUX QUE DE VOLUMES MONTES
                   null;
-  -- --              FOLDERCONTENT( FOLDERHAVING( NAME=> "TRASHSTR", FOLDERBASE=> NOFOLDER );	--| SI LA LISTE CORBEILLE N'EXISTE PAS, LA CREER
+  -- --              FOLDERCONTENT( FOLDERHAVING( NAME => "TRASHSTR", FOLDERBASE => NOFOLDER );			--| SI LA LISTE CORBEILLE N'EXISTE PAS, LA CREER
 
                   WRECT.TOP_LEFT := (400, 50); WRECT.BOT_RIGHT := (460, 600);
                   WPORTRECT := WRECT;
-                  OFFSET_RECT ( WPORTRECT, DII.SCROLL_POS-WRECT.TOP_LEFT );		--| PLACER LE RECTANGLE SUR LE PLAN DE COORDONNEES DE LA LISTE				--| RECTANGLE DE LA FENETRE DU FOLDER
+                  OFFSET_RECT( WPORTRECT, DII.SCROLL_POS-WRECT.TOP_LEFT );					--| PLACER LE RECTANGLE SUR LE PLAN DE COORDONNEES DE LA LISTE				--| RECTANGLE DE LA FENETRE DU FOLDER
                            -- --              PLACELESNONPLACES( TRASHLIST, TRASHLIST.SEC, WPORTRECT);
                            -- --              LB:= LISTOFTRASH;
                 else
                   null;
-                           -- --              LEDIRID:= EL^.REFID; LEVOLID:= SL^^.VOLREF;			--| ID DU FOLDER ET ID DU VOLUME
-                           -- --              LB:= NIL; _BUILDDIRLIST( LEVOLID, LEDIRID, LB, DII.WIN_PORT_RECT );		--| CONSTRUIRE LA LISTE TOUTE NEUVE DU FOLDER OUVERT
+                           -- --              LEDIRID:= EL^.REFID; LEVOLID:= SL^^.VOLREF;				--| ID DU FOLDER ET ID DU VOLUME
+                           -- --              LB:= NIL; _BUILDDIRLIST( LEVOLID, LEDIRID, LB, DII.WIN_PORT_RECT );	--| CONSTRUIRE LA LISTE TOUTE NEUVE DU FOLDER OUVERT
                   WRECT := DII.WIN_PORT_RECT;
                 end if;
                 SHOW_OPENED ( (DL,NELT) );			--| INDIQUER L'OUVERTURE (AVANT DE CREER LA FENETRE CE QUI CHANGE DE PORT)
     --          CREE_FENETRE ( DL, WRECT, EL, LEDIRID, LB, SL, NUMEROELT );		--| CREER UNE FENETRE POUR L'AFFICHAGE DU FOLDER
-                MENUS.DISABLE_ITEM ( M_FICHIER, ELT_MENU_FICHIER'POS( OUVRIR ) );	--| UNE FENETRE EST OUVERTE, PLUS RIEN A OUVRIR
-                MENUS.ENABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( RANGE_WINDOW ) );	--| UNE FENETRE FOLDER PEUT ETRE RANGEE
+                MENUS.DISABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( OUVRIR ) );				--| UNE FENETRE EST OUVERTE, PLUS RIEN A OUVRIR
+                MENUS.ENABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( RANGE_WINDOW ) );			--| UNE FENETRE FOLDER PEUT ETRE RANGEE
                 if DL.all.all.T'LENGTH /= 0 then			--| SI LISTE NON VIDE
-                  MENUS.ENABLE_ITEM ( M_EDITION, ELT_MENU_EDITION'POS( TOUT_SELECTIONNER ) );	--| SELECTALL POSSIBLE
-                else MENUS.DISABLE_ITEM ( M_EDITION, ELT_MENU_EDITION'POS( TOUT_SELECTIONNER ) );	--| S'IL N'Y A RIEN, PAS DE SELECTALL
+                  MENUS.ENABLE_ITEM( M_EDITION, ELT_MENU_EDITION'POS( TOUT_SELECTIONNER ) );			--| SELECTALL POSSIBLE
+                else MENUS.DISABLE_ITEM( M_EDITION, ELT_MENU_EDITION'POS( TOUT_SELECTIONNER ) );			--| S'IL N'Y A RIEN, PAS DE SELECTALL
                 end if;
               end;
-            else BRING_TO_FRONT ( DII.WIN );			--| L'ELEMENT EST DEJA OUVERT AMENER LA FENETRE EN PREMIER PLAN
+            else BRING_TO_FRONT( DII.WIN );								--| L'ELEMENT EST DEJA OUVERT AMENER LA FENETRE EN PREMIER PLAN
             end if;
           end if;
         end if;
@@ -969,14 +1100,15 @@ TRAITE_FICHIER:
   end TRAITE_UN_MORCEAU;
       
 begin
-  SET_PORT ( IN_LIST.all.all.E.DRAW_PORT );			--| CHANGER DE PORT DE TRACE EN CONSERVANT L'ANCIEN EST CONSERVE DANS SAVE_PORT
+  SET_PORT( IN_LIST.all.all.E.DRAW_PORT );								--| CHANGER DE PORT DE TRACE EN CONSERVANT L'ANCIEN EST CONSERVE DANS SAVE_PORT
   TRAITE_UN_MORCEAU ( IN_LIST );
-  SET_PORT ( SAVE_PORT );				--| RESTITUER L ANCIEN PORT
+  SET_PORT( SAVE_PORT );										--| RESTITUER L ANCIEN PORT
+
 end OPEN_ELEMENTS;
---|#################################################################################################
-   
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE SET_LIST_DRAW_CLIP
+
+
+
+
 procedure SET_LIST_DRAW_CLIP is
   CUR_PORT	: GRAF_PORT	:= GET_PORT;
   CUR_PORTRECT	: RECT	:= CUR_PORT.all.all.O.PORT_RECT;
@@ -1032,68 +1164,82 @@ begin
     ELT.IDX := 1;
   end if;
 end;
---|#################################################################################################
---|	PROCEDURE DRAG
-procedure DRAG ( THELIST :FLIST; START :POINT; LIMIT, EXTINCT :RECT;
-  AXIS :WINDOWS.CONSTRAINT; LISTRGN :in out RGN_HDL; OFFSETVECT :out POINT; DRAGOK :out BOOLEAN ) is
+
+
+
+
+	procedure			DRAG			( THELIST :FLIST;
+							  START :POINT;
+							  LIMIT, EXTINCT :RECT;
+							  AXIS :WINDOWS.CONSTRAINT;
+							  LISTRGN :in out RGN_HDL;
+							  OFFSETVECT :out POINT;
+							  DRAGOK :out BOOLEAN )
+is
 begin
-  DRAGOK := FALSE;								--| VALEUR RENDUE SI LE DEPLACEMENT N'EST PAS A PRENDRE EN COMPTE
+  DRAGOK := FALSE;											--| VALEUR RENDUE SI LE DEPLACEMENT N'EST PAS A PRENDRE EN COMPTE
   if THELIST = null then
     return;
   end if;
 
-TOLERANCE:
+		TOLERANCE:
   loop
-    if not EVENTS.STILL_DOWN then							--| SI LE BOUTON N'EST PLUS ENFONCE
-      return;								--| TERMINER
+    if not EVENTS.STILL_DOWN then									--| SI LE BOUTON N'EST PLUS ENFONCE
+      return;											--| TERMINER
     end if;
+
     declare
-      D	: POINT	:= GLOBAL_TO_LOCAL ( EVENTS.GET_MOUSE ) - START;				--| ECART DE DEPLACEMENT
+      D		: POINT		:= GLOBAL_TO_LOCAL( EVENTS.GET_MOUSE ) - START;				--| ECART DE DEPLACEMENT
     begin
       if (D.H < 0) then D.H:= -D.H; end if;
-      if (D.V < 0) then D.V:= -D.V; end if;						--| ECARTS AU POINT DE DEPART MIS EN VALUR ABSOLUE
-      exit TOLERANCE when (D.H > 4) or (D.V > 4);						--| SORTIR SI L'ECART EST SUFFISANT
+      if (D.V < 0) then D.V:= -D.V; end if;								--| ECARTS AU POINT DE DEPART MIS EN VALUR ABSOLUE
+      exit TOLERANCE when (D.H > 4) or (D.V > 4);								--| SORTIR SI L'ECART EST SUFFISANT
     end;
-  end loop TOLERANCE;
+
+  end loop	TOLERANCE;
       
-  LISTRGN := NEW_RGN;							--| PRENDRE UNE NOUVELLE REGION POUR L'ENTOURAGE DE LA LISTE DES ELEMENTS TIRES
-FAIRE_RGN_SELEC:
-  for NELT in 1..FLISTS.GET_HANDLE_SIZE ( THELIST ) loop						--| PARCOURS SUR LES INDEX D'ELEMENTS DE LA LISTE
+  LISTRGN := NEW_RGN;										--| PRENDRE UNE NOUVELLE REGION POUR L'ENTOURAGE DE LA LISTE DES ELEMENTS TIRES
+
+		FAIRE_RGN_SELEC:
+
+ for NELT in 1 .. FLISTS.GET_HANDLE_SIZE( THELIST ) loop							--| PARCOURS SUR LES INDEX D'ELEMENTS DE LA LISTE
     declare
-      NE	: FELT_IDX	:= FELT_IDX(NELT);
-      EL	: FLIST_ELT renames THELIST.all.all.T( NE );
+      NE		: FELT_IDX	:= FELT_IDX(NELT);
+      EL		: FLIST_ELT 	renames THELIST.all.all.T( NE );
     begin
-      if EL.INFO.FLAGS(SELECTED) then							--| SI L'ELEMENT EST SELECTIONNE
-        declare ELTRGN : RGN_HDL := BOUNDARY ( (THELIST, NE) );					--| CALCULER LA REGION NON SITUEE DE L'ELEMENT
+      if EL.INFO.FLAGS( SELECTED ) then									--| SI L'ELEMENT EST SELECTIONNE
+        declare ELTRGN 	: RGN_HDL 	:= BOUNDARY( (THELIST, NE) );					--| CALCULER LA REGION NON SITUEE DE L'ELEMENT
         begin
-          OFFSET_RGN( ELTRGN, EL.INFO.ICON_LOCUS );						--| PLACER LA REGION DE L'ELEMENT AU LIEU ICONE
-          UNION_RGN ( LISTRGN, ELTRGN, LISTRGN );						--| COMPLETER LA REGION DES SELECTIONS
-          DISPOSE_RGN ( ELTRGN );							--| LIBERER LA REGION DE L'ELEMENT AJOUTE
+          OFFSET_RGN ( ELTRGN, EL.INFO.ICON_LOCUS );							--| PLACER LA REGION DE L'ELEMENT AU LIEU ICONE
+          UNION_RGN  ( LISTRGN, ELTRGN, LISTRGN );							--| COMPLETER LA REGION DES SELECTIONS
+          DISPOSE_RGN( ELTRGN );									--| LIBERER LA REGION DE L'ELEMENT AJOUTE
         end;
       end if;
     end;
-  end loop FAIRE_RGN_SELEC;
+  end loop	FAIRE_RGN_SELEC;
       
-  INVAL_RGN ( LISTRGN );							--| METTRE LA REGION DES SELECTIONS EN REGION DE MISE A JOUR SUR LE PORT COURANT
+  INVAL_RGN( LISTRGN );										--| METTRE LA REGION DES SELECTIONS EN REGION DE MISE A JOUR SUR LE PORT COURANT
       
   declare
-    START_PT	: POINT	:= GLOBAL_TO_LOCAL (  START );					--| POINT CLIC DEPART
-    WP	: GRAF_PORT	:= GET_W_MGR_PORT;						--| PORT DU GESTIONNAIRE FENETRE (LE GLOBAL)
-    WP_PR	: RECT	:= WP.all.all.O.PORT_RECT;
-    CP	: GRAF_PORT	:= GET_PORT;						--| PORT COURANT
-    LIMITRECT	: RECT	:= WP_PR;
+    START_PT	: POINT		:= GLOBAL_TO_LOCAL(  START );						--| POINT CLIC DEPART
+    WP		: GRAF_PORT	:= GET_W_MGR_PORT;							--| PORT DU GESTIONNAIRE FENETRE (LE GLOBAL)
+    WP_PR		: RECT		:= WP.all.all.O.PORT_RECT;
+    CP		: GRAF_PORT	:= GET_PORT;							--| PORT COURANT
+    LIMITRECT	: RECT		:= WP_PR;
   begin
-    if CP /= WP then							--| POUR LES PORTS FENETRES
-      OFFSET_RGN ( LISTRGN, -CP.all.all.O.PORT_BITS.BOUNDS.TOP_LEFT );					--| METTRE MAINTENANT LA LISTRGN EN COORDONNEES GLOBALES (CELLES DU WINDOWMANAGER), ELLE Y RESTERA
+    if CP /= WP then										--| POUR LES PORTS FENETRES
+      OFFSET_RGN( LISTRGN, -CP.all.all.O.PORT_BITS.BOUNDS.TOP_LEFT );						--| METTRE MAINTENANT LA LISTRGN EN COORDONNEES GLOBALES (CELLES DU WINDOWMANAGER), ELLE Y RESTERA
     end if;
-    SET_PORT ( WP ); CLIP_RECT ( WP_PR );						--| PASSER AU PORT DU GESTIONNAIRE FENETRES
-    LIMITRECT.TOP_LEFT := LIMITRECT.TOP_LEFT + (START_PT - LISTRGN.all.all.E.TOP_LEFT);
-    LIMITRECT.BOT_RIGHT := LIMITRECT.BOT_RIGHT + (START_PT - LISTRGN.all.all.E.BOT_RIGHT);
-    OFFSETVECT := DRAG_GRAY_RGN ( LISTRGN, START_PT, LIMITRECT, WP_PR, NO_CONSTRAINT, TRACK_LIST_OVER_ELT'ADDRESS );
+    SET_PORT( WP ); CLIP_RECT( WP_PR );									--| PASSER AU PORT DU GESTIONNAIRE FENETRES
+    LIMITRECT.TOP_LEFT := LIMITRECT.TOP_LEFT + ( START_PT - LISTRGN.all.all.E.TOP_LEFT );
+    LIMITRECT.BOT_RIGHT := LIMITRECT.BOT_RIGHT + ( START_PT - LISTRGN.all.all.E.BOT_RIGHT );
+    OFFSETVECT := DRAG_GRAY_RGN( LISTRGN, START_PT, LIMITRECT, WP_PR, NO_CONSTRAINT, TRACK_LIST_OVER_ELT'ADDRESS );
     SET_PORT ( CP );
   end;
-end;
---|#################################################################################################
+
+end	DRAG;
+
+
    
    
 --|#################################################################################################
@@ -1176,71 +1322,76 @@ begin null;
   SET_PORT ( SAVE_PORT );
       --FIN:
 end TRACK_LIST_OVER_ELT;
-   --
-   --
-   --|-------------------------------------------------------------------------------------------------
-   --|	FENETRES INFORMATIONS
-   --|-------------------------------------------------------------------------------------------------
-   --
---|#################################################################################################
---|	PROCEDURE DRAW_INFO_CONTENT
-procedure DRAW_INFO_CONTENT ( FOR_WINDOW :WINDOW ) is
-  WI	: WIN_INFO	:= INFO ( FOR_WINDOW );
-  FI	: FONT_INFO;
+
+
+   --|		FENETRES INFORMATIONS
+
+
+
+	procedure			DRAW_INFO_CONTENT			( FOR_WINDOW :WINDOW )
+is
+  WI		: WIN_INFO	:= INFO ( FOR_WINDOW );
+  FI		: FONT_INFO;
   HAUTEURLIGNE, V	: SHORT;
-  INUTILE	: SHORT;
-  IC	: ICON_HDL;
+  INUTILE		: SHORT;
+  IC		: ICON_HDL;
 begin
-  TEXT_FONT ( STANDARD_FONT'POS ( SYSTEM_FONT ) );
-  FI := GET_FONT_INFO; HAUTEURLIGNE := FI.LEADING + FI.ASCENT + FI.DESCENT;		--| INFORMATION SUR LA HAUTEUR DE TEXTE SYSTEME
+  TEXT_FONT( STANDARD_FONT'POS ( SYSTEM_FONT ) );
+  FI := GET_FONT_INFO; HAUTEURLIGNE := FI.LEADING + FI.ASCENT + FI.DESCENT;					--| INFORMATION SUR LA HAUTEUR DE TEXTE SYSTEME
       
-  ICONS.SET_ICON ( WI.all.all.O.FI, IC, INUTILE );
-  PLOT_ICON ( ((10,10), (10+COTE_ICONE, 10+COTE_ICONE )), IC );				--| PLACER ET TRACER L'ICONE
+  ICONS.SET_ICON( WI.all.all.O.FI, IC, INUTILE );
+  PLOT_ICON( ((10,10), (10+COTE_ICONE, 10+COTE_ICONE )), IC );						--| PLACER ET TRACER L'ICONE
       
-  MOVE_TO ( (26,52) ); TEXT_FONT ( STANDARD_FONT'POS ( GENEVA ) );
-  DRAW_STRING ( WI.all.all.O.CHN_NOM );				--| ECRIRE LA CHAINE DU NOM DE L'ELEMENT
+  MOVE_TO( (26,52) ); TEXT_FONT( STANDARD_FONT'POS( GENEVA ) );
+  DRAW_STRING( WI.all.all.O.CHN_NOM );									--| ECRIRE LA CHAINE DU NOM DE L'ELEMENT
       
   V := HAUTEURLIGNE+40;
-  TEXT_FONT ( STANDARD_FONT'POS ( SYSTEM_FONT ) ); MOVE_TO ( (V,10) ); DRAW_STRING ( TYPE_STR );
-  TEXT_FONT ( STANDARD_FONT'POS ( GENEVA ) ); DRAW_STRING ( WI.all.all.O.CHN_TYPE );
+  TEXT_FONT( STANDARD_FONT'POS( SYSTEM_FONT ) ); MOVE_TO( (V,10) ); DRAW_STRING( TYPE_STR );
+  TEXT_FONT( STANDARD_FONT'POS( GENEVA ) ); DRAW_STRING( WI.all.all.O.CHN_TYPE );
   V := V + HAUTEURLIGNE;
       
-  TEXT_FONT ( STANDARD_FONT'POS ( SYSTEM_FONT ) ); MOVE_TO ( (V,10) ); DRAW_STRING ( TAILLE_STR );
-  TEXT_FONT ( STANDARD_FONT'POS ( GENEVA ) ); DRAW_STRING ( WI.all.all.O.CHN_TAILLES );
+  TEXT_FONT( STANDARD_FONT'POS( SYSTEM_FONT ) ); MOVE_TO( (V,10) ); DRAW_STRING( TAILLE_STR );
+  TEXT_FONT( STANDARD_FONT'POS( GENEVA ) ); DRAW_STRING( WI.all.all.O.CHN_TAILLES );
   V := V + 2 * HAUTEURLIGNE;
       
-  TEXT_FONT ( STANDARD_FONT'POS ( SYSTEM_FONT ) ); MOVE_TO ( (V,10) ); DRAW_STRING ( ACCES_STR );
+  TEXT_FONT ( STANDARD_FONT'POS( SYSTEM_FONT ) ); MOVE_TO( (V,10) ); DRAW_STRING( ACCES_STR );
   V := V + 3 * HAUTEURLIGNE;
      
-  TEXT_FONT ( STANDARD_FONT'POS ( SYSTEM_FONT ) ); MOVE_TO ( (V,10) ); DRAW_STRING ( CREE_LE_STR );
+  TEXT_FONT ( STANDARD_FONT'POS( SYSTEM_FONT ) ); MOVE_TO( (V,10) ); DRAW_STRING( CREE_LE_STR );
   V := V + HAUTEURLIGNE;
      
-  TEXT_FONT ( STANDARD_FONT'POS ( SYSTEM_FONT ) ); MOVE_TO ( (V,10) ); DRAW_STRING ( MODIFIE_LE_STR );
+  TEXT_FONT ( STANDARD_FONT'POS( SYSTEM_FONT ) ); MOVE_TO( (V,10) ); DRAW_STRING( MODIFIE_LE_STR );
   V := V + 2 * HAUTEURLIGNE;
      
-  if WI.all.all.O.FI.FILETYPE = "APPL" then				--| SI L'ON A UN EXECUTABLE
-    TEXT_FONT ( STANDARD_FONT'POS ( SYSTEM_FONT ) ); MOVE_TO ( (V,10) ); DRAW_STRING ( MEMOIRE_STR );
+  if WI.all.all.O.FI.FILETYPE = "APPL" then								--| SI L'ON A UN EXECUTABLE
+    TEXT_FONT( STANDARD_FONT'POS( SYSTEM_FONT ) ); MOVE_TO( (V,10) ); DRAW_STRING( MEMOIRE_STR );
     V := V + HAUTEURLIGNE;
     declare RTAILLEMEM	: RECT	:= WI.all.all.O.HEAP_SIZE_TEXT.all.all.E.DEST_RECT;
-    begin INSET_RECT ( RTAILLEMEM, (-3, -3) ); FRAME_RECT ( RTAILLEMEM ); end;
+    begin INSET_RECT( RTAILLEMEM, (-3, -3) ); FRAME_RECT( RTAILLEMEM ); end;
   end if;
-end DRAW_INFO_CONTENT;
---||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
---|	PROCEDURE TREEINFO
-procedure TREEINFO (FORFOLDER :FOLDER; NBFOL, NBFIL, TOTALPHYSIZE, TOTALLOGSIZE :out LONG) is
+
+end	DRAW_INFO_CONTENT;
+
+
+
+
+	procedure			TREEINFO			( FORFOLDER :FOLDER;
+							  NBFOL, NBFIL, TOTALPHYSIZE,
+							  TOTALLOGSIZE :out LONG )
+is
   NBELEMENTS	:NATURAL;
-  ICI	:constant STRING(1..1)	:= ":";		--| CHAINE ":" POUR LES GET_CAT_INFO
-  CI	:CATINFO;
-  NFOL, NFIL	:LONG	:= 0;
-  TLOG, TPHY	:LONG	:= 0;
+  ICI		:constant STRING( 1 .. 1 )	:= ":";							--| CHAINE ":" POUR LES GET_CAT_INFO
+  CI		:CATINFO;
+  NFOL, NFIL	:LONG			:= 0;
+  TLOG, TPHY	:LONG			:= 0;
 begin
---  CI := GET_CAT_INFO ( ICI, FORFOLDER );			--| LIRE L'INFORMATION DU FOLDER A EXPLORER
-  NBELEMENTS := NATURAL(CI.VALENCE);				--| NOMBRE D'ELEMENTS DANS LE FOLDER CORBEILLE
-  for INDEX in 1..NBELEMENTS loop				--| BOUCLE D'EXPLORATION
---    CI := GET_CAT_INFO( ICI, FORFOLDER, INDEX);			--| LIRE PAR INDEX 1 L'INFORMATION DE L'ELEMENT
+--  CI := GET_CAT_INFO ( ICI, FORFOLDER );								--| LIRE L'INFORMATION DU FOLDER A EXPLORER
+  NBELEMENTS := NATURAL( CI.VALENCE );									--| NOMBRE D'ELEMENTS DANS LE FOLDER CORBEILLE
+  for INDEX in 1 .. NBELEMENTS loop									--| BOUCLE D'EXPLORATION
+--    CI := GET_CAT_INFO( ICI, FORFOLDER, INDEX);								--| LIRE PAR INDEX 1 L'INFORMATION DE L'ELEMENT
     if CI.ELTTYPE = FOLDER_ELT then
-      NFOL:= NFOL + 1;				--| UN FOLDER EN PLUS
---    INFOSARBORESCENCE(APB, DRID, NBDIRS, NBFICHS, CUMULTAILLEPHY, CUMULTAILLELOG);	--| PARCOURIR L'ARBORESCENCE
+      NFOL:= NFOL + 1;										--| UN FOLDER EN PLUS
+--    INFOSARBORESCENCE( APB, DRID, NBDIRS, NBFICHS, CUMULTAILLEPHY, CUMULTAILLELOG );				--| PARCOURIR L'ARBORESCENCE
     else
       NFIL := NFIL + 1;				--| UN FICHIER EN PLUS
       TPHY := TPHY + CI.DAT_PHYLEN + CI.RES_PHYLEN;
@@ -1249,9 +1400,12 @@ begin
   end loop;
   NBFOL := NFOL; NBFIL := NFIL; TOTALPHYSIZE := TPHY; TOTALLOGSIZE := TLOG;
 end;
---||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
---|	PROCEDURE DO_LIRE_INFOS
-procedure DO_LIRE_INFOS is
+
+
+
+
+	procedure			DO_LIRE_INFOS
+is
       --  VAR NW: HWINDOW; WRECT, RTAILLEMEM: RECT; TROUVEQUELQUECHOSE: BOOLEAN;
       --    HWLI: HWINDOWLISTINFO; EL: ELTLISTE; NELT: Z32; SL: SECTION;
       --    CHNDEUXPOINTS: STRING[1];
@@ -1499,12 +1653,12 @@ end;
    
    
    
-begin								--| INITIALISATION DU GESTIONNAIRE DE LISTES BUREAU
+begin												--| INITIALISATION DU GESTIONNAIRE DE LISTES BUREAU
    
    --  ADESKREDRAWHOOK:= DESSINERLALISTOFDESKTOP'ACCESS;
    --  FREELOCONDESK.H:= SCREENWIDTH_ - ICON_DISTANCE;
    --  FREELOCONDESK.V:= ICON_DISTANCE;
-   --  AHOOKBUREAU:= HOOKBUREAU'ACCESS;							--| METTRE L'ADRESSE DE LA ROUTINE D'ACCES AU BUREAU PAR LE SYSTEME DE FICHIERS
+   --  AHOOKBUREAU:= HOOKBUREAU'ACCESS;									--| METTRE L'ADRESSE DE LA ROUTINE D'ACCES AU BUREAU PAR LE SYSTEME DE FICHIERS
    
   declare
     WPORT		: GRAF_PORT	:= WINDOWS.GET_W_MGR_PORT;						--| PRENDRE LE PORT DU GESTIONNAIRE DES FENETRES
@@ -1555,5 +1709,5 @@ begin								--| INITIALISATION DU GESTIONNAIRE DE LISTES BUREAU
   end;
   CUR_LIST := DESKTOP_LIST;										--| LA LISTE COURANTE EST CELLE DU BUREAU JUSTE CREE
 
---======================================================================================================================
-end	LISTS;
+
+end				LISTS;

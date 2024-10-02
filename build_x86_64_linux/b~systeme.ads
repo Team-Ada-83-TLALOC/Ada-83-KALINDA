@@ -364,7 +364,7 @@ package ada_main is
    pragma Export (C, u00161, "system__memoryB");
    u00162 : constant Version_32 := 16#f95ea4cd#;
    pragma Export (C, u00162, "system__memoryS");
-   u00163 : constant Version_32 := 16#29102d08#;
+   u00163 : constant Version_32 := 16#c26111ce#;
    pragma Export (C, u00163, "finder_codeB");
    u00164 : constant Version_32 := 16#dd256072#;
    pragma Export (C, u00164, "finder_codeS");
@@ -430,11 +430,11 @@ package ada_main is
    pragma Export (C, u00194, "system__stack_usageB");
    u00195 : constant Version_32 := 16#3569261b#;
    pragma Export (C, u00195, "system__stack_usageS");
-   u00196 : constant Version_32 := 16#3681b6ed#;
+   u00196 : constant Version_32 := 16#737707fe#;
    pragma Export (C, u00196, "kalindaB");
    u00197 : constant Version_32 := 16#b3b4a209#;
    pragma Export (C, u00197, "kalindaS");
-   u00198 : constant Version_32 := 16#d8c222d2#;
+   u00198 : constant Version_32 := 16#c6008a66#;
    pragma Export (C, u00198, "globalesS");
    u00199 : constant Version_32 := 16#2b603183#;
    pragma Export (C, u00199, "video_drvrB");
@@ -502,7 +502,7 @@ package ada_main is
    pragma Export (C, u00230, "keyboard_drvrB");
    u00231 : constant Version_32 := 16#787c9dab#;
    pragma Export (C, u00231, "keyboard_drvrS");
-   u00232 : constant Version_32 := 16#7a387636#;
+   u00232 : constant Version_32 := 16#64fade82#;
    pragma Export (C, u00232, "mouse_drvrB");
    u00233 : constant Version_32 := 16#7d1a7c2b#;
    pragma Export (C, u00233, "mouse_drvrS");
