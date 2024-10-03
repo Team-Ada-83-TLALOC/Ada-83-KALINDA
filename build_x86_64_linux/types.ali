@@ -15,7 +15,7 @@ RV NO_DYNAMIC_SIZED_OBJECTS
 RV NO_IMPLICIT_LOOPS
 RV NO_ELABORATION_CODE
 
-U types%b		types.adb		670dc002 OO PK IU
+U types%b		types.adb		a990e0ad OO PK IU
 Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
 Z ada.tags%s		a-tags.adb		a-tags.ali
 Z system%s		system.ads		system.ali
@@ -25,7 +25,7 @@ Z system.img_llli%s	s-imgllli.ads		s-imgllli.ali
 Z system.storage_elements%s  s-stoele.adb	s-stoele.ali
 W text_io%s		text_io.ads		text_io.ali
 
-U types%s		types.ads		94f1865b BN EE NE OO PK IU
+U types%s		types.ads		5a6ca6f4 BN EE NE OO PK IU
 Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
 W system%s		system.ads		system.ali
 Z system.unsigned_types%s  s-unstyp.ads		s-unstyp.ali
@@ -63,7 +63,7 @@ D s-traent.ads		20230508121439 c81cbf8c system.traceback_entries%s
 D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
 D s-wchcon.ads		20230508121439 d9032363 system.wch_con%s
 D text_io.ads		20230508121439 21b2c898 text_io%s
-D types.ads		20240930135629 fc048e5e types%s
+D types.ads		20241003085259 3299aef1 types%s
 D types.adb		20240930140341 babb86c4 types%b
 D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
 G a e
@@ -124,7 +124,7 @@ X 33 types.ads
 . 34|14r55 22r55 35r19 37r19
 38I8*USHORT<integer> 38r77 44r70 59r73
 39I8*ULONG<long_integer> 39r77
-40I8*ULONG_LONG<long_integer> 40r85
+40I8*ULONG_LONG<long_long_long_integer> 40r85
 42V12*UBYTE_OF[35|20]{37I8}
 43V12*BYTE_OF[35|20]{17A8} 34|17s22 25s21
 44V12*WORD_OF[35|20]{19A8}

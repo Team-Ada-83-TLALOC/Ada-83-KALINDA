@@ -40,7 +40,7 @@ package ada_main is
    pragma Export (C, main, "main");
 
    type Version_32 is mod 2 ** 32;
-   u00001 : constant Version_32 := 16#9f360f27#;
+   u00001 : constant Version_32 := 16#51ab2f88#;
    pragma Export (C, u00001, "systemeB");
    u00002 : constant Version_32 := 16#555fdcd8#;
    pragma Export (C, u00002, "systemeS");
@@ -50,7 +50,7 @@ package ada_main is
    pragma Export (C, u00004, "system__standard_libraryS");
    u00005 : constant Version_32 := 16#e1cfaefb#;
    pragma Export (C, u00005, "asm_codeB");
-   u00006 : constant Version_32 := 16#6cd205db#;
+   u00006 : constant Version_32 := 16#a24f2574#;
    pragma Export (C, u00006, "asm_codeS");
    u00007 : constant Version_32 := 16#0ae5e181#;
    pragma Export (C, u00007, "machine_codeS");
@@ -60,7 +60,7 @@ package ada_main is
    pragma Export (C, u00009, "system__machine_codeS");
    u00010 : constant Version_32 := 16#e8a00819#;
    pragma Export (C, u00010, "memoryB");
-   u00011 : constant Version_32 := 16#d14a9581#;
+   u00011 : constant Version_32 := 16#1fd7b52e#;
    pragma Export (C, u00011, "memoryS");
    u00012 : constant Version_32 := 16#7b8a0989#;
    pragma Export (C, u00012, "ada__exceptionsB");
@@ -276,11 +276,11 @@ package ada_main is
    pragma Export (C, u00117, "system__wch_jisB");
    u00118 : constant Version_32 := 16#c8ae1d24#;
    pragma Export (C, u00118, "system__wch_jisS");
-   u00119 : constant Version_32 := 16#b8ebcd7d#;
+   u00119 : constant Version_32 := 16#7676edd2#;
    pragma Export (C, u00119, "dependances_machineS");
-   u00120 : constant Version_32 := 16#670dc002#;
+   u00120 : constant Version_32 := 16#a990e0ad#;
    pragma Export (C, u00120, "typesB");
-   u00121 : constant Version_32 := 16#94f1865b#;
+   u00121 : constant Version_32 := 16#5a6ca6f4#;
    pragma Export (C, u00121, "typesS");
    u00122 : constant Version_32 := 16#a94883d4#;
    pragma Export (C, u00122, "ada__strings__text_buffersB");
@@ -364,7 +364,7 @@ package ada_main is
    pragma Export (C, u00161, "system__memoryB");
    u00162 : constant Version_32 := 16#f95ea4cd#;
    pragma Export (C, u00162, "system__memoryS");
-   u00163 : constant Version_32 := 16#c26111ce#;
+   u00163 : constant Version_32 := 16#0cfc3161#;
    pragma Export (C, u00163, "finder_codeB");
    u00164 : constant Version_32 := 16#dd256072#;
    pragma Export (C, u00164, "finder_codeS");
@@ -378,9 +378,9 @@ package ada_main is
    pragma Export (C, u00168, "system__os_primitivesB");
    u00169 : constant Version_32 := 16#a527f3eb#;
    pragma Export (C, u00169, "system__os_primitivesS");
-   u00170 : constant Version_32 := 16#1512396b#;
+   u00170 : constant Version_32 := 16#db8f19c4#;
    pragma Export (C, u00170, "floppy_drvrB");
-   u00171 : constant Version_32 := 16#7e55d395#;
+   u00171 : constant Version_32 := 16#b0c8f33a#;
    pragma Export (C, u00171, "floppy_drvrS");
    u00172 : constant Version_32 := 16#87ec1338#;
    pragma Export (C, u00172, "ada__calendar__delaysB");
@@ -432,13 +432,13 @@ package ada_main is
    pragma Export (C, u00195, "system__stack_usageS");
    u00196 : constant Version_32 := 16#737707fe#;
    pragma Export (C, u00196, "kalindaB");
-   u00197 : constant Version_32 := 16#b3b4a209#;
+   u00197 : constant Version_32 := 16#7d2982a6#;
    pragma Export (C, u00197, "kalindaS");
-   u00198 : constant Version_32 := 16#c6008a66#;
+   u00198 : constant Version_32 := 16#089daac9#;
    pragma Export (C, u00198, "globalesS");
    u00199 : constant Version_32 := 16#2b603183#;
    pragma Export (C, u00199, "video_drvrB");
-   u00200 : constant Version_32 := 16#eacd5753#;
+   u00200 : constant Version_32 := 16#245077fc#;
    pragma Export (C, u00200, "video_drvrS");
    u00201 : constant Version_32 := 16#4857f38e#;
    pragma Export (C, u00201, "system__tasking__rendezvousB");
@@ -502,7 +502,7 @@ package ada_main is
    pragma Export (C, u00230, "keyboard_drvrB");
    u00231 : constant Version_32 := 16#787c9dab#;
    pragma Export (C, u00231, "keyboard_drvrS");
-   u00232 : constant Version_32 := 16#64fade82#;
+   u00232 : constant Version_32 := 16#aa67fe2d#;
    pragma Export (C, u00232, "mouse_drvrB");
    u00233 : constant Version_32 := 16#7d1a7c2b#;
    pragma Export (C, u00233, "mouse_drvrS");
