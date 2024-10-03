@@ -20,11 +20,12 @@ KALINDA package contains specifications of OS API sub-packages:
 
 | sub-package | body | implementation |
 | ------ | ------ | ---
-| NOYAU | [kalinda-noyau.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/kalinda-noyau.adb) | [kalinda-noyau-impl.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/impl_sys/kalinda-noyau.adb)|
+| NOYAU | [kalinda-noyau.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/kalinda-noyau.adb) | [kalinda-noyau-impl.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/impl_sys/kalinda-noyau-impl.adb)|
+| DEVICES | [kalinda-devices.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/kalinda-devices.adb) | [kalinda-devices-impl.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/impl_sys/kalinda-devices-impl.adb)|
 
 
- kalinda-noyau.adb | kalinda-noyau-impl.adb |
 
+ 
 
 | DEVICES | | | kalinda-devices.adb | kalinda-devices-impl.adb |
 | DRAW | | | kalinda-draw.adb | kalinda-draw-impl.adb |
