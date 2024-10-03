@@ -1,20 +1,31 @@
-* Structure du système
+ # Kalinda OS (Ada 83)
 
-| package | spécif | corps | 
-| TYPES | [types.ads] (/src/api/types.ads) | [types.adb] (https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/types.adb) |
-| MEMORY | [memory.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/api/memory.ads) | [memory.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/memory.adb) |
-| KALINDA | [kalinda.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/api/kalinda.ads) | [kalinda.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/kalinda.adb) |
+This is a Mac plus like operating system written in Ada 83 language.
+* Entry point SYSTEM 
+[system.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/system.ads)
+[system.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/system.adb)
 
-Le package KALINDA contient les spécifications de sous-packages : 
-
-NOYAU ; DEVICES ; DRAW ; FONTS ; EVENTS ; TOOL_UTILS ; WINDOWS ; CONTROLS ; MENUS ; TEXT_EDIT ; DIALOGS ; FILES ; RESOURCES ; DISK_INIT
-
- * Implémentations
-
-Dont les corps contenant les appels via tables et les implémentations sont :
+* Interfaces
 
 
-| NOYAU | | | kalinda-noyau.adb | kalinda-noyau-impl.adb |
+| package | spécification | corps |
+| ------ | ------ | ------
+| TYPES  | [types.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/api/types.ads)       | [types.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/types.adb) 
+| MEMORY  | [memory.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/api/memory.ads)       | [memory.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/memory.adb) 
+| KALINDA  | [kalinda.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/api/kalinda.ads)       | [kalinda.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/kalinda.adb) 
+
+
+KALINDA package contains specifications of sub-packages:
+
+
+| sub-package | body | implementation |
+| ------ | ------ | ---
+| NOYAU | [kalinda-noyau.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/noyau.adb) | [kalinda-noyau-impl.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/impl_sys/noyau.adb)|
+
+
+ kalinda-noyau.adb | kalinda-noyau-impl.adb |
+
+
 | DEVICES | | | kalinda-devices.adb | kalinda-devices-impl.adb |
 | DRAW | | | kalinda-draw.adb | kalinda-draw-impl.adb |
 | FONTS | | | kalinda-fonts.adb | kalinda-fonts-impl.adb |
