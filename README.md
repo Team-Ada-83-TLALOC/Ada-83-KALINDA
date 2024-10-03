@@ -1,9 +1,7 @@
 * Structure du système
- #+BEGIN_EXAMPLE
- * Interfaces
- #+END_EXAMPLE
+
 | package | spécif | corps | 
-| TYPES | [types.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/api/types.ads) | [types.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/types.adb) |
+| TYPES | [types.ads] (/src/api/types.ads) | [types.adb] (https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/types.adb) |
 | MEMORY | [memory.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/api/memory.ads) | [memory.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/memory.adb) |
 | KALINDA | [kalinda.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/api/kalinda.ads) | [kalinda.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/kalinda.adb) |
 
