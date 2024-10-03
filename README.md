@@ -2,8 +2,8 @@
 
 This is a Mac plus like operating system written in Ada 83 language.
 * Entry point SYSTEM 
-[system.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/system.ads)
-[system.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/system.adb)
+[system.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/systeme.ads)
+[system.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/systeme.adb)
 
 * Interfaces
 
@@ -15,7 +15,7 @@ This is a Mac plus like operating system written in Ada 83 language.
 | KALINDA  | [kalinda.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/api/kalinda.ads)       | [kalinda.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/kalinda.adb) 
 
 
-KALINDA package contains specifications of sub-packages:
+KALINDA package contains specifications of OS API sub-packages:
 
 
 | sub-package | body | implementation |
