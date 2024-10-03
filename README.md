@@ -43,3 +43,14 @@ Desk management program is the first user visible part of the system. Its code i
 | package | spécification | corps |
 | ------ | ------ | ------
 | FINDER_CODE  | [finder_code.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/finder/finder_code.ads)       | [finder_code.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/finder/finder_code.adb)
+
+| sub package | separate body |
+| ------ | ------ |
+| DESK_MENUS  | [finder_code-deskmenus.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/finder/finder_code-deskmenus.adb)
+| ICONS  | [finder_code-icons.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/finder/finder_code-icons.adb)
+| LISTS  | [finder_code-lists.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/finder/finder_code-lists.adb)
+| EDIT_CMDS  | [finder_code-edit_cmds.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/finder/finder_code-edit_cmds.adb)
+| MOVES  |  [finder_code-moves.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/finder/finder_code-moves.adb)
+| CLEANUP_CMDS  |  [finder_code-cleanup_cmds.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/finder/finder_code-cleanup_cmds.adb)
+| COPY  | [finder_code-copy.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/finder/finder_code-copy.adb)
+| SCROLLERS  | [finder_code-scrollers.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/finder/finder_code-scrollers.adb)
