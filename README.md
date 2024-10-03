@@ -2,8 +2,8 @@
 
 This is a Mac plus like operating system written in Ada 83 language.
 * Entry point SYSTEM 
-[system.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/systeme.ads)
-[system.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/systeme.adb)
+[systeme.ads](https://framagit.org/VMo/kalinda/-/blob/main/src/systeme.ads)
+[systeme.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/systeme.adb)
 
 * Interfaces
 
@@ -20,7 +20,7 @@ KALINDA package contains specifications of OS API sub-packages:
 
 | sub-package | body | implementation |
 | ------ | ------ | ---
-| NOYAU | [kalinda-noyau.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/noyau.adb) | [kalinda-noyau-impl.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/impl_sys/noyau.adb)|
+| NOYAU | [kalinda-noyau.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/api_bdy/kalinda-noyau.adb) | [kalinda-noyau-impl.adb](https://framagit.org/VMo/kalinda/-/blob/main/src/impl_sys/kalinda-noyau.adb)|
 
 
  kalinda-noyau.adb | kalinda-noyau-impl.adb |
