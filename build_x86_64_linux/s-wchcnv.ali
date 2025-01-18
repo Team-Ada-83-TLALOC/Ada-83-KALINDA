@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -gnatg
 A -g
 A -gnat83
@@ -8,32 +8,32 @@ RN
 RV NO_EXCEPTIONS
 RV NO_OBSOLESCENT_FEATURES
 
-U system.wch_cnv%b	s-wchcnv.adb		002bec7b NE OL PK
+U system.wch_cnv%b	s-wchcnv.adb		f8305de6 NE OL PK
 W interfaces%s		interfac.ads		interfac.ali
 W system%s		system.ads		system.ali
 W system.wch_con%s	s-wchcon.adb		s-wchcon.ali
 W system.wch_jis%s	s-wchjis.adb		s-wchjis.ali
 
-U system.wch_cnv%s	s-wchcnv.ads		7d197f0e BN NE OL PU PK
+U system.wch_cnv%s	s-wchcnv.ads		9dae46ab BN NE OL PU PK
 W system%s		system.ads		system.ali
 W system.wch_con%s	s-wchcon.adb		s-wchcon.ali
 
-D interfac.ads		20230508121439 edec285f interfaces%s
-D system.ads		20230508121439 a2da961d system%s
-D s-wchcnv.ads		20230508121439 06c0ca70 system.wch_cnv%s
-D s-wchcnv.adb		20230508121439 5870a60e system.wch_cnv%b
-D s-wchcon.ads		20230508121439 d9032363 system.wch_con%s
-D s-wchjis.ads		20230508121439 6a748b39 system.wch_jis%s
+D interfac.ads		20240521074738 15f799c2 interfaces%s
+D system.ads		20240521074738 426dafb8 system%s
+D s-wchcnv.ads		20240521074738 06c0ca70 system.wch_cnv%s
+D s-wchcnv.adb		20240521074738 5870a60e system.wch_cnv%b
+D s-wchcon.ads		20240521074738 d9032363 system.wch_con%s
+D s-wchjis.ads		20240521074738 6a748b39 system.wch_jis%s
 G a e
 G c Z s s [utf_32_stringIP system__wch_cnv 55 9 none]
 X 1 interfac.ads
-38K9*Interfaces 231e15 4|32w6 32r26
-79M9*Unsigned_32 4|46r12 48r12 49r12 66r24 85r15 137r18 229r30 280r16 341r18
-139V13*Shift_Left{79M9} 4|91s15
-144V13*Shift_Right{79M9} 4|351s56 357s56 358s57 365s56 366s57 368s57 376s56
+38K9*Interfaces 232e15 4|32w6 32r26
+80M9*Unsigned_32 4|46r12 48r12 49r12 66r24 85r15 137r18 229r30 280r16 341r18
+140V13*Shift_Left{80M9} 4|91s15
+145V13*Shift_Right{80M9} 4|351s56 357s56 358s57 365s56 366s57 368s57 376s56
 . 377s57 379s57 381s57 389s56 390s57 392s57 394s57 396s57
 X 2 system.ads
-37K9*System 154e11 3|46r6 48r9 61r12 83r12 93r12 108r13 114r5 4|33r6 33r26
+37K9*System 153e11 3|46r6 48r9 61r12 83r12 93r12 108r13 114r5 4|33r6 33r26
 . 34r6 34r26 36r14 44r12 254r12 274r13 456r12 463r5
 X 3 s-wchcnv.ads
 48K16*WCh_Cnv 2|37k9 3|114l12 114e19 4|36b21 463l12 463t19
@@ -69,20 +69,20 @@ X 3 s-wchcnv.ads
 . 435r36 436r36 439r33 440r33 441r33 442r32
 108i7 EM{5|92I9} 4|274b7 291r12
 X 4 s-wchcnv.adb
-46m7 B1{1|79M9} 69m13 69r19 71m13 71r19 73m13 73r19 103m16 109r36 207m13
+46m7 B1{1|80M9} 69m13 69r19 71m13 71r19 73m13 73r19 103m16 109r36 207m13
 . 229r25 244r33
 47e7 C1{character} 211m13 213r16 214r25 217m16 219r19 220r28 223m19 225r22
 . 226r31
-48m7 U{1|79M9} 85m10 87r14 91r37 137m13 141r17 146r20 147r21 153r20 154r21
+48m7 U{1|80M9} 85m10 87r14 91r37 137m13 141r17 146r20 147r21 153r20 154r21
 . 161r20 162r21 173r20 174r21 185r20 186r21
-49m7 W{1|79M9} 91m10 91r27 147m16 149r36 154m16 157r36 162m16 168r36 174m16
+49m7 W{1|80M9} 91m10 91r27 147m16 149r36 154m16 157r36 162m16 168r36 174m16
 . 180r36 186m16 192r36
 51U17 Get_Hex 51>26 65b17 77l11 77t18 104s16 105s16 106s16 107s16 208s13
 . 209s13 214s16 215s16 220s19 221s19 226s22 227s22
 51e26 N{character} 65b26 66r54
 55U17 Get_UTF_Byte 56r22 83b17 92l11 92t23 148s16 155s16 156s16 165s19 177s19
 . 189s19
-66m10 B2{1|79M9} 68r13 69r29 70r16 71r29 72r16 73r29
+66m10 B2{1|80M9} 68r13 69r29 70r16 71r29 72r16 73r29
 164i20 K{integer}
 176i20 K{integer}
 188i20 K{integer}
@@ -92,7 +92,7 @@ X 4 s-wchcnv.adb
 . 439r26 440r26 441r26 442r26
 279e7 C1{character} 319m60 320r26 330m54 331r26
 279e11 C2{character} 319m64 321r26 330m58 332r26
-280m7 U{1|79M9} 341m13 345r16 346r41 350r19 351r69 352r57 356r19 357r69 358r70
+280m7 U{1|80M9} 341m13 345r16 346r41 350r19 351r69 352r57 356r19 357r69 358r70
 . 360r57 364r19 365r69 366r70 368r70 370r57 375r19 376r69 377r70 379r70 381r70
 . 383r57 388r19 389r69 390r70 392r70 394r70 396r70 398r57
 458U17 UTF_To_Char_Sequence[3|106] 460s7

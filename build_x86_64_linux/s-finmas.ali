@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -gnatg
 A -g
 A -gnat83
@@ -26,7 +26,7 @@ RV NO_IMPLEMENTATION_PRAGMAS
 RV NO_IMPLICIT_LOOPS
 RV NO_ELABORATION_CODE
 
-U system.finalization_masters%b  s-finmas.adb	ee52fa88 OL PK
+U system.finalization_masters%b  s-finmas.adb	28888d98 OL PK
 W ada%s			ada.ads			ada.ali
 W ada.exceptions%s	a-except.adb		a-except.ali
 W system%s		system.ads		system.ali
@@ -37,7 +37,7 @@ Z system.secondary_stack%s  s-secsta.adb	s-secsta.ali
 W system.soft_links%s	s-soflin.adb		s-soflin.ali
 W system.storage_elements%s  s-stoele.adb	s-stoele.ali
 
-U system.finalization_masters%s  s-finmas.ads	2489a36e EE OL PF PR PK
+U system.finalization_masters%s  s-finmas.ads	02e4eddb EE OL PF PR PK
 W ada%s			ada.ads			ada.ali
 W ada.finalization%s	a-finali.adb		a-finali.ali
 Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
@@ -48,39 +48,38 @@ Z system.soft_links%s	s-soflin.adb		s-soflin.ali
 W system.storage_elements%s  s-stoele.adb	s-stoele.ali
 W system.storage_pools%s  s-stopoo.adb		s-stopoo.ali
 
-D ada.ads		20230508121439 76789da1 ada%s
-D a-except.ads		20230508121439 2a7d8d70 ada.exceptions%s
-D a-finali.ads		20230508121439 bf4f806b ada.finalization%s
-D a-stream.ads		20230508121439 119b8fb3 ada.streams%s
-D a-string.ads		20230508121439 90ac6797 ada.strings%s
-D a-sttebu.ads		20230508121439 18209c64 ada.strings.text_buffers%s
-D a-stuten.ads		20230508121439 33c54060 ada.strings.utf_encoding%s
-D a-tags.ads		20230508121439 9eaa38c6 ada.tags%s
-D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
-D a-uncdea.ads		20230508121439 c3a8ac65 ada.unchecked_deallocation%s
-D interfac.ads		20230508121439 edec285f interfaces%s
-D system.ads		20230508121439 a2da961d system%s
-D s-addima.ads		20230508121439 a1ec9d3a system.address_image%s
-D s-exctab.ads		20230508121439 91bef6ef system.exception_table%s
-D s-finmas.ads		20230508121439 bd688734 system.finalization_masters%s
-D s-finmas.adb		20230508121439 75c9da98 system.finalization_masters%b
-D s-finroo.ads		20230508121439 4ff27390 system.finalization_root%s
-D s-htable.ads		20230508121439 81d958eb system.htable%s
-D s-htable.adb		20230508121439 51a5f568 system.htable%b
-D s-io.ads		20230508121439 9e42f74f system.io%s
-D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
-D s-putima.ads		20230508121439 4e095881 system.put_images%s
-D s-secsta.ads		20230508121439 62cd9202 system.secondary_stack%s
-D s-soflin.ads		20230508121439 df77073e system.soft_links%s
-D s-stache.ads		20230508121439 0b81c1fe system.stack_checking%s
-D s-stalib.ads		20230508121439 1c9580f6 system.standard_library%s
-D s-stoele.ads		20230508121439 6d8e1ff4 system.storage_elements%s
-D s-stoele.adb		20230508121439 8f5a9db6 system.storage_elements%b
-D s-stopoo.ads		20230508121439 e9fa2dd8 system.storage_pools%s
-D s-strhas.ads		20230508121439 269cd894 system.string_hash%s
-D s-traent.ads		20230508121439 c81cbf8c system.traceback_entries%s
-D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
-D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
+D ada.ads		20240521074738 76789da1 ada%s
+D a-except.ads		20240521074738 2a7d8d70 ada.exceptions%s
+D a-finali.ads		20240521074738 bf4f806b ada.finalization%s
+D a-stream.ads		20240521074738 119b8fb3 ada.streams%s
+D a-string.ads		20240521074738 90ac6797 ada.strings%s
+D a-sttebu.ads		20240521074738 f1ad67a2 ada.strings.text_buffers%s
+D a-stuten.ads		20240521074738 c6ced0ae ada.strings.utf_encoding%s
+D a-tags.ads		20240521074738 9eaa38c6 ada.tags%s
+D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
+D a-uncdea.ads		20240521074738 c3a8ac65 ada.unchecked_deallocation%s
+D interfac.ads		20240521074738 15f799c2 interfaces%s
+D system.ads		20240521074738 426dafb8 system%s
+D s-addima.ads		20240521074738 a1ec9d3a system.address_image%s
+D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
+D s-finmas.ads		20240521074738 bd688734 system.finalization_masters%s
+D s-finmas.adb		20240521074738 75c9da98 system.finalization_masters%b
+D s-finroo.ads		20240521074738 4ff27390 system.finalization_root%s
+D s-htable.ads		20240521074738 81d958eb system.htable%s
+D s-htable.adb		20240521074738 51a5f568 system.htable%b
+D s-io.ads		20240521074738 9e42f74f system.io%s
+D s-parame.ads		20240904144414 1f39ba92 system.parameters%s
+D s-putima.ads		20240521074738 17291fe4 system.put_images%s
+D s-secsta.ads		20240521074738 578279f5 system.secondary_stack%s
+D s-soflin.ads		20240521074738 df77073e system.soft_links%s
+D s-stache.ads		20240521074738 0b81c1fe system.stack_checking%s
+D s-stalib.ads		20240521074738 1c9580f6 system.standard_library%s
+D s-stoele.ads		20240521074738 ab5468e4 system.storage_elements%s
+D s-stoele.adb		20240521074738 8f5a9db6 system.storage_elements%b
+D s-stopoo.ads		20240521074738 e9fa2dd8 system.storage_pools%s
+D s-strhas.ads		20240521074738 269cd894 system.string_hash%s
+D s-traent.ads		20240521074738 c81cbf8c system.traceback_entries%s
+D s-unstyp.ads		20240521074738 fa2a7f59 system.unsigned_types%s
 G a e
 G c Z s b [attach system__finalization_masters 74 14 none]
 G c Z s b [attach_unprotected system__finalization_masters 78 14 none]
@@ -140,7 +139,7 @@ X 3 a-finali.ads
 40K13*Finalization 68e21 15|32w10 66r14 156r14
 50H9*Limited_Controlled<17|40R9> 66e55 15|66r27 156r27
 X 12 system.ads
-37K9*System 154e11 15|33r6 34r6 36r9 45r57 57r13 83r57 101r13 108r32 132r22
+37K9*System 153e11 15|33r6 34r6 36r9 45r57 57r13 83r57 101r13 108r32 132r22
 . 184r16 185r16 185r63 200r5 16|34r6 35r6 35r35 36r6 36r35 37r6 37r35 38r6
 . 38r35 40r14 49r25 57r21 66r16 67r16 67r63 70r14 117r57 279r13 300r25 311r32
 . 518r22 540r5
@@ -187,7 +186,7 @@ X 15 s-finmas.ads
 101m7 Obj{12|67M9} 16|279b7 282r42
 105V13*Finalization_Started{boolean} 105>35 16|289b13 294l8 294t28
 105r35 Master{65R9} 16|290b7 293r14
-108V13*Header_Size{27|59I12} 16|201s45 311b13 314l8 314t19
+108V13*Header_Size{27|61I12} 16|201s45 311b13 314l8 314t19
 111V13*Is_Homogeneous{boolean} 111>29 16|332b13 335l8 335t22
 111r29 Master{65R9} 16|332b29 334r14
 114V13*Objects{50P9} 114>22 16|341b13 344l8 344t15
@@ -219,7 +218,7 @@ X 15 s-finmas.ads
 174b7 Finalization_Started{boolean} 16|168r17 188m14 293r21 385r24
 183V13 Add_Offset_To_Address{12|67M9} 184>7 185>7 16|65b13 71l8 71t29
 184m7 Addr{12|67M9} 16|66b7 70r43
-185i7 Offset{27|52I9} 16|67b7 70r49
+185i7 Offset{27|54I9} 16|67b7 70r49
 187V13 Base_Pool{56P9} 188>7 16|106b13 111l8 111t17
 188r7 Master{65R9} 16|107b7 110r14
 192U25 Initialize<3|53p14> 192=37 16|320b25 326l8 326t18
@@ -270,13 +269,13 @@ X 24 s-soflin.ads
 197p4*Unlock_Task{62P9} 16|81r7 169r10 253r7 496r7 537r7
 X 27 s-stoele.ads
 40K16*Storage_Elements 15|33w13 108r39 185r23 16|38w13 38r42 67r23 70r21
-. 311r39 27|114e28
-52I9*Storage_Offset<long_integer> 15|185r40 16|67r40
-59I12*Storage_Count{52I9} 15|108r56 16|311r56
-73V14*"+"{12|67M9} 16|70s39 201s43
-78V14*"+"{12|67M9} 16|70r39
-102M9*Integer_Address 16|304r33
-109V13*To_Integer{102M9} 16|304s12
+. 311r39 27|116e28
+54I9*Storage_Offset<long_integer> 15|185r40 16|67r40
+61I12*Storage_Count{54I9} 15|108r56 16|311r56
+75V14*"+"{12|67M9} 16|70s39 201s43
+80V14*"+"{12|67M9} 16|70r39
+104M9*Integer_Address 16|304r33
+111V13*To_Integer{104M9} 16|304s12
 X 29 s-stopoo.ads
 39K16*Storage_Pools 15|34w13 57r20 29|100e25
 42H9*Root_Storage_Pool<3|50R9> 15|57r34 29|67e62

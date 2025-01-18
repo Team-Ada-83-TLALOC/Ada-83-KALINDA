@@ -5,9 +5,9 @@ use  SYSTEM, TYPES;
 
 
 
-		package			MEMORY			is
+		package				MEMORY
 
-
+is
 
   type ZONE			is private;							--| ESPACE CONTENANT LES BLOCS FIXES OU RELOGEABLES
   NO_ZONE				: constant ZONE;							--| INDICATEUR ZONE INEXISTANTE
@@ -246,6 +246,7 @@ private
   TAILLE_TAS_APPLICATION		: LONG;
 
 
-end				MEMORY;
+end	MEMORY;
+	------
 
 --	1	2	3	4	5	6	7	8	9	10	11	12

@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -gnatg
 A -g
 A -gnat83
@@ -15,15 +15,15 @@ U system.case_util%b	s-casuti.adb		b98923bf NE OL PK
 W system%s		system.ads		system.ali
 Z system.secondary_stack%s  s-secsta.adb	s-secsta.ali
 
-U system.case_util%s	s-casuti.ads		6dc94148 NE OL PU PK
+U system.case_util%s	s-casuti.ads		8d7e78ed NE OL PU PK
 W system%s		system.ads		system.ali
 
-D system.ads		20230508121439 a2da961d system%s
-D s-casuti.ads		20230508121439 cf13d755 system.case_util%s
-D s-casuti.adb		20230508121439 769af4ea system.case_util%b
-D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
-D s-secsta.ads		20230508121439 62cd9202 system.secondary_stack%s
-D s-stoele.ads		20230508121439 6d8e1ff4 system.storage_elements%s
+D system.ads		20240521074738 426dafb8 system%s
+D s-casuti.ads		20240521074738 cf13d755 system.case_util%s
+D s-casuti.adb		20240521074738 769af4ea system.case_util%b
+D s-parame.ads		20240904144414 1f39ba92 system.parameters%s
+D s-secsta.ads		20240521074738 578279f5 system.secondary_stack%s
+D s-stoele.ads		20240521074738 ab5468e4 system.storage_elements%s
 G a e
 G c Z s b [to_upper system__case_util 53 13 none]
 G c Z s b [to_upper system__case_util 68 14 none]
@@ -34,7 +34,7 @@ G c Z s b [to_lower system__case_util 99 13 none]
 G c Z s b [to_mixed system__case_util 107 14 none]
 G c Z s b [to_mixed system__case_util 118 13 none]
 X 1 system.ads
-37K9*System 154e11 2|48r9 133r5 3|40r14 148r5
+37K9*System 153e11 2|48r9 133r5 3|40r14 148r5
 X 2 s-casuti.ads
 48K16*Case_Util 1|37k9 2|133l12 133e21 3|40b21 148l12 148t21
 53V13*To_Upper{character} 53>23 70s47 77s42 114s22 126s45 3|88s22 98s26 117b13

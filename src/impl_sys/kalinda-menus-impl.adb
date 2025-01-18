@@ -1,3 +1,5 @@
+--	Vincent MORIN		Universite de Bretagne Occidentale		2018-2025	Licence CC BY-SA 4.0
+--	1	2	3	4	5	6	7	8	9	10	11	12
 
 with text_io; use text_io;
 
@@ -7,23 +9,25 @@ with KALINDA, GLOBALES;
 separate( KALINDA.MENUS )
 --======================================================================================================================
 
-		package body			IMPL			is
+		package body			IMPL
 
 --======================================================================================================================
+is
+
   use SYSTEM, TYPES, NOYAU, DRAW;
 
-					--  INITIALIZATION AND ALLOCATION
+			--  I N I T I A L I Z A T I O N    A N D    A L L O C A T I O N
 
   function  NEW_MENU		( NUMBER :MENU_ID; ENTITLED :STRING )			return MENU;	--| (0)
   function  GET_MENU		( RESOURCE_ID :SHORT )				return MENU;	--| (1)
   procedure DISPOSE_MENU		( THE_MENU :in out MENU );						--| (2)
 
-					--  FORMING THE MENUS
+			--  F O R M I N G    T H E    M E N U S
 
   procedure APPEND_MENU		( TO_MENU :in out MENU; DATA :STRING );					--| (3)
   procedure ADD_RES_NAMES		( THE_MENU :in out MENU; THE_TYPE :RES_TYPE; AFTER_ITEM :LINE_ID );		--| (4)
 
-					--  FORMING THE MENU BAR
+			--  F O R M I N G    T H E    M E N U    B A R
 
   procedure INSERT_MENU		( THE_MENU :MENU; BEFORE :MENU_ID );					--| (5)
   procedure DRAW_MENU_BAR;										--| (6)
@@ -33,13 +37,13 @@ separate( KALINDA.MENUS )
   function  GET_MENU_BAR								return MBAR;	--| (10)
   procedure SET_MENU_BAR		( MB :MBAR );							--| (11)
 
-					--  CHOOSING FROM A MENU
+			--  C H O O S I N G    F R O M    A    M E N U
 
   function  MENU_SELECT		( START_PT :POINT )					return COORD;	--| (12)
   function  MENU_KEY		( CH :CHAR )					return COORD;	--| (13)
   procedure HILITE_MENU		( OF_ID :MENU_ID );							--| (14)
 
-					--  CONTROLLING THE APPEARANCE OF ITEMS
+			--  C O N T R O L L I N G    T H E    A P P E A R A N C E    O F    I T E M S
 
   procedure SET_ITEM		( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :STRING );			--| (15)
   procedure GET_ITEM		( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :in out STR255 );		--| (16)
@@ -53,7 +57,7 @@ separate( KALINDA.MENUS )
   procedure SET_ITEM_STYLE		( IN_MENU :MENU; ITEM :LINE_ID; CH_STYLE :STYLE );			--| (24)
   function  GET_ITEM_STYLE		( IN_MENU :MENU; ITEM :LINE_ID )			return STYLE;	--| (25)
 
--- MISCELLANEOUS ROUTINES
+			--  M I S C E L L A N E O U S    R O U T I N E S
 
   procedure CALC_MENU_SIZE		( THE_MENU :MENU );							--| (26)
   function  COUNT_M_ITEM		( THE_MENU :MENU )					return SHORT;	--| (27)
@@ -93,7 +97,7 @@ separate( KALINDA.MENUS )
    
   MENU_BAR_HEIGHT		: SHORT	renames WINDOWS.MBAR_HEIGHT;
    
-					--|	ROUTINES INTERNES
+			--  R O U T I N E S    I N T E R N E S
 
   procedure AJOUTE_AU_MENU_PROGS		( TID :NOYAU.TSK );
   procedure COMMUTE_PAR_NUMERO_AU_MENU_PROG	( ANCIENNE :NOYAU.TSK; NUMERO_NEW_TASK :LINE_ID );
@@ -346,14 +350,17 @@ end	DISPOSE_MENU;
    
 --______________________________________________________________________________________________________________________
 
-	procedure		APPEND_MENU		( TO_MENU :in out MENU; DATA :STRING ) is
+			-----------
+	procedure		APPEND_MENU		( TO_MENU :in out MENU; DATA :STRING )
+is			-----------
 
   ME		: MENU		renames TO_MENU;
   TH		: NATURAL		:= ME.all.all.T'LENGTH;						--| TAILLE ACTUELLE DE LA TABLE DESCRIPTIVE DU MENU
   NITEM		: LINE_ID		:= LINE_ID( COUNT_M_ITEM( ME ) );					--| NB DE LIGNES EXISTANTES
   I_INSERTION	: NATURAL;
-      
-  procedure PARSE_DATA_AND_APPEND is
+		---------------------
+  procedure	PARSE_DATA_AND_APPEND
+  is		---------------------
     SAVE_PORT	: GRAF_PORT		:= GET_PORT;
     IC		: POSITIVE		:= DATA'FIRST;
     EM		: MENU_INFO		renames ME.all.all.E;
@@ -389,7 +396,7 @@ PROCESSCAR:
             loop
               IC := IC + 1;										--| INDICE DU CARACTERE SUIVANT SUR LE LIBELLE DE MENU
               if IC >= DATA'LAST then
-                ME.all.all.T(IITEMLEN):= CHAR'VAL( ITEMLENGTH );
+                ME.all.all.T( IITEMLEN ):= CHAR'VAL( ITEMLENGTH );
                 IITEMLEN := I_INSERTION;
                 ITEMLENGTH := 0; 
                 exit PROCESSCAR;
@@ -434,9 +441,10 @@ PROCESSCAR:
           elsif (C = ';') or (C = ASCII.CR) then								--| FIN D'ITEM	
             IC := IC + 1; 
             exit PROCESSCAR;
+
           else
             T( I_INSERTION ):= C;									--| CARACTERE CONSTITUTIF DE LA LIGNE DE MENU
-            WID:= WID + CHAR_WIDTH( C );
+            WID := WID + CHAR_WIDTH( C );
             I_INSERTION := I_INSERTION + 1;								--| AVANCER LES INDICES ET LA LONGUEUR
             IC := IC + 1;
             ITEMLENGTH := ITEMLENGTH + 1;
@@ -463,14 +471,16 @@ PROCESSCAR:
     SET_PORT( SAVE_PORT );
 
   end	PARSE_DATA_AND_APPEND;
-      
+	---------------------
 begin
-  MENS.SET_HANDLE_SIZE ( MENS.HDL(ME), TH + 5*(DATA'LENGTH + 1) );						--| METTRE A UNE TAILLE MAXIMALE POSSIBLE	
+  MENS.SET_HANDLE_SIZE( MENS.HDL( ME ), TH + 5*(DATA'LENGTH + 1) );						--| METTRE A UNE TAILLE MAXIMALE POSSIBLE
   I_INSERTION := TH - 1;										--| ADRESSE DE L'INSERTION (EN FIN DE BLOC ACTUEL AVANT LE CARACTERE NUL DE FIN)	
   PARSE_DATA_AND_APPEND;										--| METTRE LE LIBELLE DANS LE MENU
-  MENS.SET_HANDLE_SIZE ( MENS.HDL(ME), I_INSERTION );							--| REMETTRE A LA TAILLE JUSTE NECESSAIRE
+  MENS.SET_HANDLE_SIZE( MENS.HDL( ME ), I_INSERTION );							--| REMETTRE A LA TAILLE JUSTE NECESSAIRE
 
 end	APPEND_MENU;
+	-----------
+
 
 --______________________________________________________________________________________________________________________
 
@@ -489,7 +499,7 @@ end	ADD_RES_NAMES;
    
 --|---------------------------------------------------------------------------------------------------------------------
 
---|					FORMING THEMENU BAR
+--|					F O R M I N G    T H E    M E N U    B A R
 
 --|---------------------------------------------------------------------------------------------------------------------
 
@@ -761,7 +771,9 @@ end	COMMUTE_PAR_NUMERO_AU_MENU_PROG;
 
 --______________________________________________________________________________________________________________________
 
-	function			MENU_SELECT			( START_PT :POINT ) return COORD is
+				-----------
+	function			MENU_SELECT			( START_PT :POINT ) return COORD
+is				-----------
 
   SAVE_PORT		: GRAF_PORT	:= GET_PORT;						--| GARER LE PORT COURANT (ON VA PASSER AU PORT DES MENUS)
   EBM			: MBAR_HEAD	renames MENU_LIST.all.all.E;					--| CONTENU DE LA BARRE DES MENUS
@@ -771,8 +783,10 @@ end	COMMUTE_PAR_NUMERO_AU_MENU_PROG;
   RIGHT_SIDE		: SHORT;	
   IMT			: MENU_ID;
   IANCIENMT		: MENU_ID;
-         
-  function NUMERO_MENU ( POINTTOUCHE :POINT ) return MENU_ID is						--| DETERMINE LE NUMERO DE MENU TOUCHE DANS LA BARRE
+
+		-----------
+  function	NUMERO_MENU ( POINTTOUCHE :POINT ) return MENU_ID
+  is		-----------
   begin
     if POINTTOUCHE.H <= EBM.RIGHT_LAST_MENU then								--| ON DOIT ETRE DANS LES TITRES DE MENUS
       RIGHT_SIDE := EBM.RIGHT_LAST_MENU;
@@ -781,7 +795,7 @@ end	COMMUTE_PAR_NUMERO_AU_MENU_PROG;
 	G 	 : SHORT		:= MENU_LIST.all.all.T( IM ).MENU_LEFT;					--| COORDONNEE DE LA GAUCHE DU MENU CONSIDERE
         begin
           if POINTTOUCHE.H > G then									--| SI LE POINT EST A DROITE DU COTE GAUCHE, PRENDRE L'INDICE ET SORTIR
-            return MENU_ID(IM);
+            return MENU_ID( IM );
           end if;
           RIGHT_SIDE := G;										--| DECALER LE COTE DROIT SUR LA GAUCHE
         end;	
@@ -789,7 +803,7 @@ end	COMMUTE_PAR_NUMERO_AU_MENU_PROG;
     end if;
     return 0;											--| AUCUN MENU TOUCHE (TROP A DROITE OU TROP A GAUCHE)
   end	NUMERO_MENU;
-      
+	-----------
 begin
   IMT := NUMERO_MENU( HOT_POINT );
   IANCIENMT := IMT;
@@ -898,7 +912,7 @@ SUIVIAPRESDEROULE:
       
   if NOLI = 0 or else not MENU_LIST.all.all.T(IMT).MNU.all.all.E.ENABLED(NOLI) then				--| PAS TROUVE D'ITEM OU PAS AUTORISE
     MENU_ID_HILITED := IMT;										--| METRE A JOUR L'ID DU MENU EN EXERGUE
-    HILITE_MENU ( 0 );
+    HILITE_MENU( 0 );
     IMT := 0; NOLI := 0;
   end if;	
   MENU_ID_HILITED := IMT;										--| METRE A JOUR L'ID DU MENU EN EXERGUE
@@ -916,7 +930,7 @@ SUIVIAPRESDEROULE:
   return (IMT, NOLI);										--| RENDRE LE NO DE MENU ET CELUI DE LIGNE
 
 end	MENU_SELECT;
-
+	-----------
 
 --______________________________________________________________________________________________________________________
 
@@ -1365,3 +1379,4 @@ begin
 
 --======================================================================================================================
 end	IMPL;
+	----

@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -gnatg
 A -g
 A -gnat83
@@ -8,7 +8,6 @@ RN
 RV NO_STANDARD_STORAGE_POOLS
 RV NO_UNCHECKED_CONVERSION
 RV NO_DYNAMIC_SIZED_OBJECTS
-RV NO_IMPLICIT_LOOPS
 
 U interfaces.c_streams%b  i-cstrea.adb		73d2d764 NE OL PK
 W ada%s			ada.ads			ada.ali
@@ -16,19 +15,19 @@ W ada.unchecked_conversion%s
 W interfaces%s		interfac.ads		interfac.ali
 Z system%s		system.ads		system.ali
 
-U interfaces.c_streams%s  i-cstrea.ads		82d73129 BN NE OL PR PK
+U interfaces.c_streams%s  i-cstrea.ads		7acc80b4 BN NE OL PR PK
 W interfaces%s		interfac.ads		interfac.ali
 W system%s		system.ads		system.ali
 W system.crtl%s		s-crtl.ads		s-crtl.ali
 
-D ada.ads		20230508121439 76789da1 ada%s
-D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
-D interfac.ads		20230508121439 edec285f interfaces%s
-D i-cstrea.ads		20230508121439 e53d8b8e interfaces.c_streams%s
-D i-cstrea.adb		20230508121439 98747b85 interfaces.c_streams%b
-D system.ads		20230508121439 a2da961d system%s
-D s-crtl.ads		20230508121439 8a0692f8 system.crtl%s
-D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
+D ada.ads		20240521074738 76789da1 ada%s
+D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
+D interfac.ads		20240521074738 15f799c2 interfaces%s
+D i-cstrea.ads		20240521074738 e53d8b8e interfaces.c_streams%s
+D i-cstrea.adb		20240521074738 98747b85 interfaces.c_streams%b
+D system.ads		20240521074738 426dafb8 system%s
+D s-crtl.ads		20240521074738 8a0692f8 system.crtl%s
+D s-parame.ads		20240904144414 1f39ba92 system.parameters%s
 G a e
 G c Z s s [stdin interfaces__c_streams 72 13 none]
 G c Z s s [stdout interfaces__c_streams 73 13 none]
@@ -56,8 +55,8 @@ X 1 ada.ads
 X 2 a-unccon.ads
 20v14*Unchecked_Conversion 5|32w10 91r37
 X 3 interfac.ads
-38K9*Interfaces 231e15 4|37r9 315r5 5|34r14 133r5
-68M9*Unsigned_8 5|84r60
+38K9*Interfaces 232e15 4|37r9 315r5 5|34r14 133r5
+69M9*Unsigned_8 5|84r60
 X 4 i-cstrea.ads
 37K20*C_Streams 3|38k9 4|283E35 315l16 315e25 5|34b25 133l16 133t25
 40M12*chars{7|39M12} 92r42 103r28 103r67 109r18 110r18 125r28 147r18 148r18
@@ -216,14 +215,14 @@ X 5 i-cstrea.adb
 58m7 buffer{4|40M12}
 59i7 mode{4|42I12}
 60m7 size{4|44M12}
-84A9 Byte_Buffer(3|68M9)<7|58M9> 89r33
+84A9 Byte_Buffer(3|69M9)<7|58M9> 89r33
 89P9 Acc_Bytes(84A9) 91r66
 91V13 To_Acc_Bytes[2|20]{89P9} 102s10
 X 6 system.ads
 37K9*System 4|35r6 40r21 41r21 42r19 43r20 44r22 45r23 46r21 47r21 88r48
 . 90r56 93r14 99r56 101r55 104r14 111r18 111r51 112r27 120r14 123r14 126r14
 . 150r18 150r51 151r27 157r14 163r14 166r14 169r14 177r54 179r48 182r46 190r43
-. 195r42 198r14 201r14 313r36 5|36r13 6|154e11
+. 195r42 198r14 201r14 313r36 5|36r13 6|153e11
 67M9*Address 4|47r28
 69m4*Null_Address{67M9} 4|313r43
 X 7 s-crtl.ads

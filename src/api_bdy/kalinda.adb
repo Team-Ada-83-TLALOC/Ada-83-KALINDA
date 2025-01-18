@@ -20,6 +20,7 @@ package body MENUS		is separate;
 package body TEXT_EDIT	is separate;
 package body DIALOGS	is separate;
 package body DISK_INIT	is separate;
+package body STANDARD_FILE	is separate;
 
 --======================================================================================================================
 end KALINDA;

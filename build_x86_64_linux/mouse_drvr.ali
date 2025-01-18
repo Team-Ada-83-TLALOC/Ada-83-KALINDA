@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -g
 A -gnat83
 P ZX
@@ -8,6 +8,7 @@ RV NO_DIRECT_BOOLEAN_OPERATORS
 RV NO_EXCEPTION_HANDLERS
 RV NO_EXCEPTIONS
 RV NO_IO
+RV NO_IMPLICIT_CONDITIONALS
 RV NO_STANDARD_STORAGE_POOLS
 RV NO_TASKING
 RV NO_UNCHECKED_ACCESS
@@ -19,7 +20,7 @@ RV NO_ELABORATION_CODE
 RV NO_OBSOLESCENT_FEATURES
 RV MAX_TASKS=1
 
-U mouse_drvr%b		mouse_drvr.adb		aa67fe2d OO PK IU
+U mouse_drvr%b		mouse_drvr.adb		adda884a OO PK IU
 W ada%s			ada.ads			ada.ali
 Z ada.io_exceptions%s	a-ioexce.ads		a-ioexce.ali
 Z ada.real_time%s	a-reatim.adb		a-reatim.ali
@@ -47,74 +48,75 @@ W text_io%s		text_io.ads		text_io.ali
 W types%s		types.adb		types.ali
 W video_drvr%s		video_drvr.adb		video_drvr.ali
 
-U mouse_drvr%s		mouse_drvr.ads		7d1a7c2b EE NE OO PK IU
+U mouse_drvr%s		mouse_drvr.ads		0cf6e15e EE NE OO PK IU
 Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
 W kalinda%s		kalinda.adb		kalinda.ali
 W system%s		system.ads		system.ali
 
-D ada.ads		20230508121439 76789da1 ada%s
-D a-calend.ads		20230508121439 f55c50a3 ada.calendar%s
-D a-except.ads		20230508121439 2a7d8d70 ada.exceptions%s
-D a-finali.ads		20230508121439 bf4f806b ada.finalization%s
-D a-ioexce.ads		20230508121439 40018c65 ada.io_exceptions%s
-D a-reatim.ads		20230508121439 0240fc73 ada.real_time%s
-D a-sequio.ads		20230508121439 3573d8ce ada.sequential_io%s
-D a-sequio.adb		20230508121439 3a82bda9 ada.sequential_io%b
-D a-stream.ads		20230508121439 119b8fb3 ada.streams%s
-D a-string.ads		20230508121439 90ac6797 ada.strings%s
-D a-sttebu.ads		20230508121439 18209c64 ada.strings.text_buffers%s
-D a-stuten.ads		20230508121439 33c54060 ada.strings.utf_encoding%s
-D a-tags.ads		20230508121439 9eaa38c6 ada.tags%s
-D a-textio.ads		20230508121439 deada98a ada.text_io%s
-D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
-D asm_code.ads		20240414203600 bd98905a asm_code%s
-D calendar.ads		20230508121439 2cb525cd calendar%s
-D globales.ads		20241001091651 cbac58f2 globales%s
-D interfac.ads		20230508121439 edec285f interfaces%s
-D i-c.ads		20230508121439 2284bf7c interfaces.c%s
-D i-cstrea.ads		20230508121439 e53d8b8e interfaces.c_streams%s
-D kalinda.ads		20240930085646 4e4b1245 kalinda%s
-D memory.ads		20240929190117 8f948dc2 memory%s
-D mouse_drvr.ads	20231202195952 918bf873 mouse_drvr%s
-D mouse_drvr.adb	20240920220222 0ecaea4e mouse_drvr%b
-D sequenio.ads		20230508121439 46f09bdc sequential_io%s
-D system.ads		20230508121439 a2da961d system%s
-D s-atacco.ads		20230508121439 4c36d12f system.address_to_access_conversions%s
-D s-bytswa.ads		20230508121439 1d5476e8 system.byte_swapping%s
-D s-crtl.ads		20230508121439 8a0692f8 system.crtl%s
-D s-exctab.ads		20230508121439 91bef6ef system.exception_table%s
-D s-ficobl.ads		20230508121439 dc5161d4 system.file_control_block%s
-D s-fileio.ads		20230508121439 45ce2f0f system.file_io%s
-D s-finmas.ads		20230508121439 bd688734 system.finalization_masters%s
-D s-finroo.ads		20230508121439 4ff27390 system.finalization_root%s
-D s-linux.ads		20230508121439 34850a8c system.linux%s
-D s-multip.ads		20230508121439 38ac9f73 system.multiprocessors%s
-D s-oscons.ads		20230513073325 89271e13 system.os_constants%s
-D s-osinte.ads		20230508121439 e4f53740 system.os_interface%s
-D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
-D s-pooglo.ads		20230508121439 91708d21 system.pool_global%s
-D s-putima.ads		20230508121439 4e095881 system.put_images%s
-D s-secsta.ads		20230508121439 62cd9202 system.secondary_stack%s
-D s-sequio.ads		20230508121439 fc7560a7 system.sequential_io%s
-D s-soflin.ads		20230508121439 df77073e system.soft_links%s
-D s-stache.ads		20230508121439 0b81c1fe system.stack_checking%s
-D s-stausa.ads		20230508121439 5be75682 system.stack_usage%s
-D s-stalib.ads		20230508121439 1c9580f6 system.standard_library%s
-D s-stoele.ads		20230508121439 6d8e1ff4 system.storage_elements%s
-D s-stoele.adb		20230508121439 8f5a9db6 system.storage_elements%b
-D s-stopoo.ads		20230508121439 e9fa2dd8 system.storage_pools%s
-D s-tasinf.ads		20230508121439 528dde74 system.task_info%s
-D s-taspri.ads		20230508121439 4ec891e7 system.task_primitives%s
-D s-taprop.ads		20230508121439 6eefbe12 system.task_primitives.operations%s
-D s-taskin.ads		20230508121439 0ec7ab0b system.tasking%s
-D s-tassta.ads		20230508121439 cca55c94 system.tasking.stages%s
-D s-traent.ads		20230508121439 c81cbf8c system.traceback_entries%s
-D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
-D s-wchcon.ads		20230508121439 d9032363 system.wch_con%s
-D text_io.ads		20230508121439 21b2c898 text_io%s
-D types.ads		20241003085259 3299aef1 types%s
-D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
-D video_drvr.ads	20240718142215 5882cb48 video_drvr%s
+D ada.ads		20240521074738 76789da1 ada%s
+D a-calend.ads		20240904144414 e6961b4c ada.calendar%s
+D a-except.ads		20240521074738 2a7d8d70 ada.exceptions%s
+D a-finali.ads		20240521074738 bf4f806b ada.finalization%s
+D a-ioexce.ads		20240521074738 40018c65 ada.io_exceptions%s
+D a-reatim.ads		20240521074737 b89a10c3 ada.real_time%s
+D a-sequio.ads		20240521074738 3573d8ce ada.sequential_io%s
+D a-sequio.adb		20240521074738 3a82bda9 ada.sequential_io%b
+D a-stream.ads		20240521074738 119b8fb3 ada.streams%s
+D a-string.ads		20240521074738 90ac6797 ada.strings%s
+D a-sttebu.ads		20240521074738 f1ad67a2 ada.strings.text_buffers%s
+D a-stuten.ads		20240521074738 c6ced0ae ada.strings.utf_encoding%s
+D a-tags.ads		20240521074738 9eaa38c6 ada.tags%s
+D a-textio.ads		20240521074738 5c2c6153 ada.text_io%s
+D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
+D asm_code.ads		20241012140059 bd98905a asm_code%s
+D calendar.ads		20240521074738 2cb525cd calendar%s
+D globales.ads		20241012140059 cbac58f2 globales%s
+D interfac.ads		20240521074738 15f799c2 interfaces%s
+D i-c.ads		20240521074738 5c5a6c17 interfaces.c%s
+D i-cstrea.ads		20240521074738 e53d8b8e interfaces.c_streams%s
+D kalinda.ads		20250118200230 df10b695 kalinda%s
+D memory.ads		20250118105435 8f948dc2 memory%s
+D mouse_drvr.ads	20241012140059 918bf873 mouse_drvr%s
+D mouse_drvr.adb	20241012140059 0ecaea4e mouse_drvr%b
+D sequenio.ads		20240521074738 46f09bdc sequential_io%s
+D system.ads		20240521074738 426dafb8 system%s
+D s-atacco.ads		20240521074738 903317eb system.address_to_access_conversions%s
+D s-bytswa.ads		20240521074738 1d5476e8 system.byte_swapping%s
+D s-c_time.ads		20240904144414 535885c5 system.c_time%s
+D s-crtl.ads		20240521074738 8a0692f8 system.crtl%s
+D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
+D s-ficobl.ads		20240521074738 dc5161d4 system.file_control_block%s
+D s-fileio.ads		20240521074738 45ce2f0f system.file_io%s
+D s-finmas.ads		20240521074738 bd688734 system.finalization_masters%s
+D s-finroo.ads		20240521074738 4ff27390 system.finalization_root%s
+D s-linux.ads		20240904144414 96312dab system.linux%s
+D s-multip.ads		20240521074738 38ac9f73 system.multiprocessors%s
+D s-oscons.ads		20240904144414 ece202eb system.os_constants%s
+D s-osinte.ads		20240904144414 a8f58951 system.os_interface%s
+D s-parame.ads		20240904144414 1f39ba92 system.parameters%s
+D s-pooglo.ads		20240521074738 91708d21 system.pool_global%s
+D s-putima.ads		20240521074738 17291fe4 system.put_images%s
+D s-secsta.ads		20240521074738 578279f5 system.secondary_stack%s
+D s-sequio.ads		20240521074738 fc7560a7 system.sequential_io%s
+D s-soflin.ads		20240521074738 df77073e system.soft_links%s
+D s-stache.ads		20240521074738 0b81c1fe system.stack_checking%s
+D s-stausa.ads		20240521074738 5be75682 system.stack_usage%s
+D s-stalib.ads		20240521074738 1c9580f6 system.standard_library%s
+D s-stoele.ads		20240521074738 ab5468e4 system.storage_elements%s
+D s-stoele.adb		20240521074738 8f5a9db6 system.storage_elements%b
+D s-stopoo.ads		20240521074738 e9fa2dd8 system.storage_pools%s
+D s-tasinf.ads		20240521074737 528dde74 system.task_info%s
+D s-taspri.ads		20240521074737 4ec891e7 system.task_primitives%s
+D s-taprop.ads		20240521074737 6eefbe12 system.task_primitives.operations%s
+D s-taskin.ads		20240521074737 0ec7ab0b system.tasking%s
+D s-tassta.ads		20240521074737 cca55c94 system.tasking.stages%s
+D s-traent.ads		20240521074738 c81cbf8c system.traceback_entries%s
+D s-unstyp.ads		20240521074738 fa2a7f59 system.unsigned_types%s
+D s-wchcon.ads		20240521074738 d9032363 system.wch_con%s
+D text_io.ads		20240521074738 21b2c898 text_io%s
+D types.ads		20241012140100 3299aef1 types%s
+D unchconv.ads		20240521074738 ca2f9e18 unchecked_conversion%s
+D video_drvr.ads	20250115165327 ce6419ff video_drvr%s
 G a e
 G c b b b [b mouse_drvr 9 17 none]
 G c Z s b [mouse_open mouse_drvr 12 13 none]
@@ -140,29 +142,29 @@ G c Z b b [to_sio mouse_drvr__mouse_msg_io 61 13 23_3]
 G c Z b b [byte_swap mouse_drvr__mouse_msg_io 66 14 23_3]
 G c Z b b [mouse_listenTK mouse_drvr 32 17 none]
 G c Z b b [mouse_listenTKVIP mouse_drvr 32 3 none]
-G r c none [b mouse_drvr 9 17 none] [hide_cursor kalinda__draw 380 13 none]
-G r c none [b mouse_drvr 9 17 none] [Oadd kalinda__draw 515 13 none]
-G r c none [b mouse_drvr 9 17 none] [show_cursor kalinda__draw 381 13 none]
-G r c none [b mouse_drvr 9 17 none] [post_event kalinda__events 682 13 none]
+G r c none [b mouse_drvr 9 17 none] [hide_cursor kalinda__draw 383 13 none]
+G r c none [b mouse_drvr 9 17 none] [Oadd kalinda__draw 518 13 none]
+G r c none [b mouse_drvr 9 17 none] [show_cursor kalinda__draw 384 13 none]
+G r c none [b mouse_drvr 9 17 none] [post_event kalinda__events 685 13 none]
 G r c none [mouse_open mouse_drvr 12 13 none] [get_flags kalinda__devices 153 13 none]
 G r c none [mouse_open mouse_drvr 12 13 none] [set_flags kalinda__devices 154 13 none]
 G r c none [mouse_open mouse_drvr 12 13 none] [new_peripheral kalinda__devices 158 13 none]
-G r c none [mouse_open mouse_drvr 12 13 none] [init_cursor kalinda__draw 378 13 none]
+G r c none [mouse_open mouse_drvr 12 13 none] [init_cursor kalinda__draw 381 13 none]
 G r c none [mouse_close mouse_drvr 13 13 none] [get_flags kalinda__devices 153 13 none]
 G r c none [mouse_close mouse_drvr 13 13 none] [set_flags kalinda__devices 154 13 none]
-G r c none [mouse_listenTK mouse_drvr 32 17 none] [hide_cursor kalinda__draw 380 13 none]
-G r c none [mouse_listenTK mouse_drvr 32 17 none] [Oadd kalinda__draw 515 13 none]
-G r c none [mouse_listenTK mouse_drvr 32 17 none] [show_cursor kalinda__draw 381 13 none]
-G r c none [mouse_listenTK mouse_drvr 32 17 none] [post_event kalinda__events 682 13 none]
+G r c none [mouse_listenTK mouse_drvr 32 17 none] [hide_cursor kalinda__draw 383 13 none]
+G r c none [mouse_listenTK mouse_drvr 32 17 none] [Oadd kalinda__draw 518 13 none]
+G r c none [mouse_listenTK mouse_drvr 32 17 none] [show_cursor kalinda__draw 384 13 none]
+G r c none [mouse_listenTK mouse_drvr 32 17 none] [post_event kalinda__events 685 13 none]
 X 7 a-sequio.ads
-53P9*File_Type<44|63P9> 25|26r48[23]
+53P9*File_Type<45|63P9> 25|26r48[23]
 55E9*File_Mode
 55n23*In_File{55E9[25|23]} 25|37r34[23]
 76U14*Open 25|37s18[23]
 82U14*Close 25|85s18[23]
 99U14*Read 25|40s20[23]
 X 14 a-textio.ads
-507U14*Put_Line 25|87s30 88s19
+566U14*Put_Line 25|87s30 88s19
 X 16 asm_code.ads
 6K33*ASM_CODE 70e17 25|4w44 82r21 82r51
 16b3*INTERRUPTIONS_ON{boolean} 25|82r30
@@ -170,10 +172,10 @@ X 16 asm_code.ads
 X 18 globales.ads
 7K49*GLOBALES 68e17 25|4w22
 X 22 kalinda.ads
-11K41*KALINDA 1858e56 24|1w14 2r6 25|4w13 5r6 35r15 56r9
+11K41*KALINDA 1906e56 24|1w14 2r6 25|4w13 5r6 35r15 56r9
 123K41*DEVICES 240e40 24|8r7 25|98r36 117r36
-129I8*PERIPHERAL<61|37I8> 24|10r35 14r38 25|131r90
-132I8*DRIVER<61|37I8> 24|12r32 13r32 25|95r88 114r88
+129I8*PERIPHERAL<62|37I8> 24|10r35 14r38 25|131r90
+132I8*DRIVER<62|37I8> 24|12r32 13r32 25|95r88 114r88
 135n54*OPEN{135E8} 25|102r11 121r11
 136A8*DRVR_FLAGS(boolean)<135E8> 25|98r19 117r19
 153V13*GET_FLAGS{136A8} 25|98s44 117s44
@@ -181,21 +183,21 @@ X 22 kalinda.ads
 154i35 OF_DRIVER{132I8} 25|103r16 122r16
 154a54 FLAGS{136A8} 25|103r34 122r34
 158V13*NEW_PERIPHERAL{129I8} 25|104s25
-243K41*DRAW 533e37 25|15r35 35r9 105r5 135r11
-249R8*POINT 249e66 25|15r40 135r16
-249i43*H{61|25I11} 25|47r22 47m43 48r22 49m21
-249i46*V{61|25I11} 25|51r22 51m43 52r22 53m21
-378U13*INIT_CURSOR 25|105s10
-380U13*HIDE_CURSOR 25|45s9
-381U13*SHOW_CURSOR 25|55s9
-515V14*"+"{249R8} 25|46s32
-616K41*EVENTS 706e39 25|35r23 56r17 68r13 74r13
-622n46*MOUSE_DOWN{622E8} 25|68r32
-622n58*MOUSE_UP{622E8} 25|74r32
-622n68*MOUSE_MOVE{622E8} 25|56r36
-682U13*POST_EVENT 25|56s24 68s20 74s20
-682i50 VAL{61|28I11} 25|56r48 68r44 74r42
-682p61 MESSAGE{23|16P8} 25|56r57 68r54 74r52
+243K41*DRAW 536e37 25|15r35 35r9 105r5 135r11
+252R8*POINT 252e66 25|15r40 135r16
+252i43*H{62|25I11} 25|47r22 47m43 48r22 49m21
+252i46*V{62|25I11} 25|51r22 51m43 52r22 53m21
+381U13*INIT_CURSOR 25|105s10
+383U13*HIDE_CURSOR 25|45s9
+384U13*SHOW_CURSOR 25|55s9
+518V14*"+"{252R8} 25|46s32
+619K41*EVENTS 709e39 25|35r23 56r17 68r13 74r13
+625n46*MOUSE_DOWN{625E8} 25|68r32
+625n58*MOUSE_UP{625E8} 25|74r32
+625n68*MOUSE_MOVE{625E8} 25|56r36
+685U13*POST_EVENT 25|56s24 68s20 74s20
+685i50 VAL{62|28I11} 25|56r48 68r44 74r42
+685p61 MESSAGE{23|16P8} 25|56r57 68r54 74r52
 X 23 memory.ads
 15M11*PTR{27|67M9}
 16P8*HDL(15M11)
@@ -211,13 +213,13 @@ X 24 mouse_drvr.ads
 14m50 PARAM{27|67M9} 25|132b75 136r23
 X 25 mouse_drvr.adb
 14b3 BOUTON_ETAIT_ENFONCE{boolean} 66r18 69m13 72r14 75m13
-15r3 MOUSE_LOC{22|249R8} 46m9 46r22 47r12 47m33 48r12 49m11 51r12 51m33 52r12
+15r3 MOUSE_LOC{22|252R8} 46m9 46r22 47r12 47m33 48r12 49m11 51r12 51m33 52r12
 . 53m11 138r11
 17b3 MOUSE_ACTIVE{boolean} 42r10 100m5 119m5
 18R8 MOUSE_MSG 22e43 22r70 23r55 27r35
-19a35*BTNS{61|17A8} 63r54 63r67 63r80
-20i35*X{61|24I11} 44r16 46r45
-21i35*Y{61|24I11} 44r27 46r60
+19a35*BTNS{62|17A8} 63r54 63r67 63r80
+20i35*X{62|24I11} 44r16 46r45
+21i35*Y{62|24I11} 44r27 46r60
 23K11 MOUSE_MSG_IO[7|43] 24r7 26r35 37r5 40r7 85r5
 26p3 MICE_DEV{7|53P9[23]} 37m24 37r24 40r26 85m25 85r25
 27r3 M{18R8} 40m36 44r14 44r25 46r43 46r58 63r52 63r65 63r78
@@ -226,29 +228,29 @@ X 25 mouse_drvr.adb
 63b9 BUTTON_STATE{boolean} 65r12
 98a5 FLGS{22|136A8} 102m5 103r43
 117a5 FLGS{22|136A8} 121m5 122r43
-135r5 PT{22|249R8} 136m13 136r13 138m5
+135r5 PT{22|252R8} 136m13 136r13 138m5
 X 26 sequenio.ads
 24k17*Sequential_IO 25|3w6 23r40
 X 27 system.ads
-37K9*System 24|1w6 14r57 25|12r7 132r82 27|154e11
+37K9*System 24|1w6 14r57 25|12r7 132r82 27|153e11
 67M9*Address 24|14r64 25|132r89
 71N4*Storage_Unit 25|22r91
-X 44 s-sequio.ads
+X 45 s-sequio.ads
 63P9*File_Type(43R9)
-X 47 s-stausa.ads
+X 48 s-stausa.ads
 207U14*Initialize 208i<c,__gnat_stack_usage_initialize>22
 272U14*Output_Results 276i<c,__gnat_stack_usage_output_results>22
-X 60 text_io.ads
+X 61 text_io.ads
 24K9*Text_IO=24:29 25|1w6 1r19
-X 61 types.ads
-6K41*TYPES 25|4w6 12r15 61|104e38
+X 62 types.ads
+6K41*TYPES 25|4w6 12r15 62|104e38
 17A8*BYTE(boolean)<integer> 25|19r43
 24I11*SBYTE<short_short_integer> 25|20r43 21r43
 25I11*SHORT<short_integer> 25|46r36 46r51
 28I11*LONG<integer>
 37I8*UBYTE<short_integer>
-X 63 video_drvr.ads
-8K41*VIDEO_DRVR 25|4w32 48r27 49r26 52r27 53r26 63|38e15
-13i3*SCREEN_HEIGHT{61|25I11} 25|52r38 53r37
-14i3*SCREEN_WIDTH{61|25I11} 25|48r38 49r37
+X 64 video_drvr.ads
+8K41*VIDEO_DRVR 25|4w32 48r27 49r26 52r27 53r26 64|40e19
+15i3*SCREEN_HEIGHT=15:62{62|25I11} 25|52r38 53r37
+16i3*SCREEN_WIDTH=16:62{62|25I11} 25|48r38 49r37
 

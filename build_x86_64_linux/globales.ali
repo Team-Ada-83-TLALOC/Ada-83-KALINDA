@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -g
 A -gnat83
 P ZX
@@ -8,7 +8,7 @@ RV NO_STANDARD_STORAGE_POOLS
 RV NO_UNCHECKED_CONVERSION
 RV NO_ELABORATION_CODE
 
-U globales%s		globales.ads		089daac9 EE OO PK IU
+U globales%s		globales.ads		ef97e50b EE OO PK IU
 W kalinda%s		kalinda.adb		kalinda.ali
 W memory%s		memory.adb		memory.ali
 W system%s		system.ads		system.ali
@@ -16,109 +16,109 @@ W types%s		types.adb		types.ali
 W unchecked_conversion%s
 W video_drvr%s		video_drvr.adb		video_drvr.ali
 
-D ada.ads		20230508121439 76789da1 ada%s
-D a-calend.ads		20230508121439 f55c50a3 ada.calendar%s
-D a-except.ads		20230508121439 2a7d8d70 ada.exceptions%s
-D a-finali.ads		20230508121439 bf4f806b ada.finalization%s
-D a-stream.ads		20230508121439 119b8fb3 ada.streams%s
-D a-string.ads		20230508121439 90ac6797 ada.strings%s
-D a-sttebu.ads		20230508121439 18209c64 ada.strings.text_buffers%s
-D a-stuten.ads		20230508121439 33c54060 ada.strings.utf_encoding%s
-D a-tags.ads		20230508121439 9eaa38c6 ada.tags%s
-D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
-D calendar.ads		20230508121439 2cb525cd calendar%s
-D globales.ads		20241001091651 cbac58f2 globales%s
-D interfac.ads		20230508121439 edec285f interfaces%s
-D kalinda.ads		20240930085646 4e4b1245 kalinda%s
-D memory.ads		20240929190117 8f948dc2 memory%s
-D system.ads		20230508121439 a2da961d system%s
-D s-exctab.ads		20230508121439 91bef6ef system.exception_table%s
-D s-finmas.ads		20230508121439 bd688734 system.finalization_masters%s
-D s-finroo.ads		20230508121439 4ff27390 system.finalization_root%s
-D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
-D s-pooglo.ads		20230508121439 91708d21 system.pool_global%s
-D s-putima.ads		20230508121439 4e095881 system.put_images%s
-D s-secsta.ads		20230508121439 62cd9202 system.secondary_stack%s
-D s-soflin.ads		20230508121439 df77073e system.soft_links%s
-D s-stache.ads		20230508121439 0b81c1fe system.stack_checking%s
-D s-stalib.ads		20230508121439 1c9580f6 system.standard_library%s
-D s-stoele.ads		20230508121439 6d8e1ff4 system.storage_elements%s
-D s-stoele.adb		20230508121439 8f5a9db6 system.storage_elements%b
-D s-stopoo.ads		20230508121439 e9fa2dd8 system.storage_pools%s
-D s-traent.ads		20230508121439 c81cbf8c system.traceback_entries%s
-D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
-D types.ads		20241003085259 3299aef1 types%s
-D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
-D video_drvr.ads	20240718142215 5882cb48 video_drvr%s
+D ada.ads		20240521074738 76789da1 ada%s
+D a-calend.ads		20240904144414 e6961b4c ada.calendar%s
+D a-except.ads		20240521074738 2a7d8d70 ada.exceptions%s
+D a-finali.ads		20240521074738 bf4f806b ada.finalization%s
+D a-stream.ads		20240521074738 119b8fb3 ada.streams%s
+D a-string.ads		20240521074738 90ac6797 ada.strings%s
+D a-sttebu.ads		20240521074738 f1ad67a2 ada.strings.text_buffers%s
+D a-stuten.ads		20240521074738 c6ced0ae ada.strings.utf_encoding%s
+D a-tags.ads		20240521074738 9eaa38c6 ada.tags%s
+D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
+D calendar.ads		20240521074738 2cb525cd calendar%s
+D globales.ads		20241012140059 cbac58f2 globales%s
+D interfac.ads		20240521074738 15f799c2 interfaces%s
+D kalinda.ads		20250118200230 df10b695 kalinda%s
+D memory.ads		20250118105435 8f948dc2 memory%s
+D system.ads		20240521074738 426dafb8 system%s
+D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
+D s-finmas.ads		20240521074738 bd688734 system.finalization_masters%s
+D s-finroo.ads		20240521074738 4ff27390 system.finalization_root%s
+D s-parame.ads		20240904144414 1f39ba92 system.parameters%s
+D s-pooglo.ads		20240521074738 91708d21 system.pool_global%s
+D s-putima.ads		20240521074738 17291fe4 system.put_images%s
+D s-secsta.ads		20240521074738 578279f5 system.secondary_stack%s
+D s-soflin.ads		20240521074738 df77073e system.soft_links%s
+D s-stache.ads		20240521074738 0b81c1fe system.stack_checking%s
+D s-stalib.ads		20240521074738 1c9580f6 system.standard_library%s
+D s-stoele.ads		20240521074738 ab5468e4 system.storage_elements%s
+D s-stoele.adb		20240521074738 8f5a9db6 system.storage_elements%b
+D s-stopoo.ads		20240521074738 e9fa2dd8 system.storage_pools%s
+D s-traent.ads		20240521074738 c81cbf8c system.traceback_entries%s
+D s-unstyp.ads		20240521074738 fa2a7f59 system.unsigned_types%s
+D types.ads		20241012140100 3299aef1 types%s
+D unchconv.ads		20240521074738 ca2f9e18 unchecked_conversion%s
+D video_drvr.ads	20250115165327 ce6419ff video_drvr%s
 G a e
 G c Z s s [globs globales 65 12 none]
 G c Z s s [prog_task_globsIP globales 33 8 none]
 X 12 globales.ads
 7K49*GLOBALES 68l9 68e17
-11r3*SCREEN_BITMAP{14|260R8}
-16a3*CUR_MODIFIERS{14|638A8}
+11r3*SCREEN_BITMAP{14|263R8}
+16a3*CUR_MODIFIERS{14|641A8}
 18i3*CUR_TSK_DEACTIVE{14|32I8}
 19i3*CUR_TSK_ACTIVATE{14|32I8}
 20i3*INTERACTIVE_TSK{14|32I8}
 21i3*FINDER_TSK{14|32I8}
 22i3*INTERACTABLES{14|32I8}
 23i3*CANDIDATE_INTERACTIVE{14|32I8}
-24p3*WIN_DEACTIVE{14|829P8}
-25p3*WIN_ACTIVATE{14|829P8}
-27a3*DRAG_PATTERN{14|269A11}
+24p3*WIN_DEACTIVE{14|832P8}
+25p3*WIN_ACTIVATE{14|832P8}
+27a3*DRAG_PATTERN{14|272A11}
 29b3*CARET_MENU_STOPPED{boolean}
 33R8*PROG_TASK_GLOBS 62e35 64r35
 37p27*CUR_ZONE{15|12P8}
 38i27*MEM_SIZE{15|17I8}
 39i27*STK_SIZE{15|17I8}
 40m27*STK_LIMIT{16|67M9}
-44p27*ACTIVE_TE_HDL{14|1250P11}
-48r27*CUR_FOLDER{14|1450R8}
-52p27*THE_PORT{14|350P11}
-56r27*RES_GLOBS{14|1763R8}
+44p27*ACTIVE_TE_HDL{14|1253P11}
+48r27*CUR_FOLDER{14|1453R8}
+52p27*THE_PORT{14|353P11}
+56r27*RES_GLOBS{14|1766R8}
 60i27*INFOAPPLITACHE{32|28I11}
 61i27*NEXT_INTERACTABLE{14|32I8}
 64P8*APROG_TASK_GLOBS(33R8) 65r79
 65V12*GLOBS[33|20]{64P8}
 X 14 kalinda.ads
-11K41*KALINDA 12|3w29 4r29 14|1858e56
+11K41*KALINDA 12|3w29 4r29 14|1906e56
 21K41*NOYAU 12|21r27 22r27 22r44 23r27 23r44 61r51 61r68 14|120e38
 32I8*TSK<integer> 12|21r33 22r33 23r33 61r57
 33i3*NO_TSK{32I8} 12|22r50 23r50 61r74
-243K41*DRAW 12|11r27 27r27 27r44 52r43 14|533e37
-249i43*H{32|25I11} 12|13m48
-249i46*V{32|25I11} 12|13m77
-258A8*BITS_PLANE(boolean)<32|25I11><32|25I11>
-260R8*BIT_MAP 12|11r32 14|264e43
-269A11*PATTERN{258A8}<32|25I11><32|25I11> 12|27r32
-273a3*PAT_GRAY{269A11} 12|27r49
-350P11*GRAF_PORT{15|104P10[349]} 12|52r48
-616K41*EVENTS 12|16r27 14|706e39
-638A8*MODIFIERS(boolean)<637E8> 12|16r34
-823K41*WINDOWS 12|24r27 24r52 25r27 25r52 14|971e40
-829P8*WINDOW<15|104P10[965]> 12|24r35 25r35
-830p3*NO_WINDOW{829P8} 12|24r60 25r60
-1217K41*TEXT_EDIT 12|44r43 14|1303e42
-1250P11*TE_HDL{15|132P10[1249]} 12|44r53
-1441K41*FILES 12|48r43 48r60 14|1678e38
-1450R8*FOLDER 12|48r49 14|1671e43
-1451r3*NO_FOLDER{1450R8} 12|48r66
-1681K41*RESOURCES 12|56r43 56r76 14|1832e42
-1763R8*RESOURCES_GLOBS 12|56r53 14|1825e43
-1764r3*DEFAULT_RES_GLOBS{1763R8} 12|56r86
+243K41*DRAW 12|11r27 27r27 27r44 52r43 14|536e37
+252i43*H{32|25I11} 12|13m48
+252i46*V{32|25I11} 12|13m77
+261A8*BITS_PLANE(boolean)<32|25I11><32|25I11>
+263R8*BIT_MAP 12|11r32 14|267e43
+272A11*PATTERN{261A8}<32|25I11><32|25I11> 12|27r32
+276a3*PAT_GRAY{272A11} 12|27r49
+353P11*GRAF_PORT{15|104P10[352]} 12|52r48
+619K41*EVENTS 12|16r27 14|709e39
+641A8*MODIFIERS(boolean)<640E8> 12|16r34
+826K41*WINDOWS 12|24r27 24r52 25r27 25r52 14|974e40
+832P8*WINDOW<15|104P10[968]> 12|24r35 25r35
+833p3*NO_WINDOW{832P8} 12|24r60 25r60
+1220K41*TEXT_EDIT 12|44r43 14|1306e42
+1253P11*TE_HDL{15|132P10[1252]} 12|44r53
+1444K41*FILES 12|48r43 48r60 14|1681e38
+1453R8*FOLDER 12|48r49 14|1674e43
+1454r3*NO_FOLDER{1453R8} 12|48r66
+1684K41*RESOURCES 12|56r43 56r76 14|1835e42
+1766R8*RESOURCES_GLOBS 12|56r53 14|1828e43
+1767r3*DEFAULT_RES_GLOBS{1766R8} 12|56r86
 X 15 memory.ads
-8K41*MEMORY 12|3w21 4r21 37r43 38r43 39r43 15|249e39
+8K49*MEMORY 12|3w21 4r21 37r43 38r43 39r43 15|249e15
 12P8*ZONE 12|37r50
 13p3*NO_ZONE{12P8} 12|37r60
 17I8*SBYTES<32|28I11> 12|38r50 39r50
 102R10*OBJET
-103P10*PTR(102R10[14|349])
-104P10*HDL(103P10[14|965])
+103P10*PTR(102R10[14|968])
+104P10*HDL(103P10[14|968])
 130R10*OBJET
-131P10*PTR(130R10[14|1249])
-132P10*HDL(131P10[14|1249])
+131P10*PTR(130R10[14|1252])
+132P10*HDL(131P10[14|1252])
 X 16 system.ads
-37K9*System 12|3w6 4r6 40r43 65r63 16|154e11
+37K9*System 12|3w6 4r6 40r43 65r63 16|153e11
 67M9*Address 12|40r50 65r70
 69m4*Null_Address{67M9} 12|12r38 40r68
 X 32 types.ads
@@ -128,7 +128,7 @@ X 32 types.ads
 X 33 unchconv.ads
 20v10*Unchecked_Conversion 12|2w6 65r40
 X 34 video_drvr.ads
-8K41*VIDEO_DRVR 12|3w38 13r52 13r81 34|38e15
-13i3*SCREEN_HEIGHT{32|25I11} 12|13r92
-14i3*SCREEN_WIDTH{32|25I11} 12|13r63
+8K41*VIDEO_DRVR 12|3w38 13r52 13r81 34|40e19
+15i3*SCREEN_HEIGHT=15:62{32|25I11} 12|13r92
+16i3*SCREEN_WIDTH=16:62{32|25I11} 12|13r63
 

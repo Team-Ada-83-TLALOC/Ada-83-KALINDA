@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -gnatg
 A -g
 A -gnat83
@@ -7,95 +7,79 @@ P ZX
 RN
 RV NO_IMPLEMENTATION_ATTRIBUTES
 
-U system.linux%s	s-linux.ads		604f874b NE OL PR PK
+U system.linux%s	s-linux.ads		8806ee04 NE OL PR PK
 W interfaces%s		interfac.ads		interfac.ali
 W interfaces.c%s	i-c.adb			i-c.ali
 W system%s		system.ads		system.ali
-W system.parameters%s	s-parame.adb		s-parame.ali
 
-D ada.ads		20230508121439 76789da1 ada%s
-D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
-D interfac.ads		20230508121439 edec285f interfaces%s
-D i-c.ads		20230508121439 2284bf7c interfaces.c%s
-D system.ads		20230508121439 a2da961d system%s
-D s-exctab.ads		20230508121439 91bef6ef system.exception_table%s
-D s-linux.ads		20230508121439 34850a8c system.linux%s
-D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
-D s-stalib.ads		20230508121439 1c9580f6 system.standard_library%s
+D ada.ads		20240521074738 76789da1 ada%s
+D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
+D interfac.ads		20240521074738 15f799c2 interfaces%s
+D i-c.ads		20240521074738 5c5a6c17 interfaces.c%s
+D system.ads		20240521074738 426dafb8 system%s
+D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
+D s-linux.ads		20240904144414 96312dab system.linux%s
+D s-parame.ads		20240904144414 1f39ba92 system.parameters%s
+D s-stalib.ads		20240521074738 1c9580f6 system.standard_library%s
 G a e
-G c Z s s [timespecIP system__linux 54 9 none]
-G c Z s s [timevalIP system__linux 60 9 none]
 X 3 interfac.ads
-38K9*Interfaces 231e15 7|38r6 48r27 49r27 52r27
+38K9*Interfaces 232e15 7|38r6 47r27
 X 4 i-c.ads
-29K20*C 595e17 7|38w17 48r38 49r38 52r38
-55I9*int<integer> 7|52r40
-57I9*long<long_integer> 7|48r40 49r40
+29K20*C 597e17 7|38w17 47r38
+57I9*int<integer> 7|47r40
 X 5 system.ads
-37K9*System 154e11 7|39r6 41r9 50r32 51r18 130r5
+37K9*System 153e11 7|40r9 113r5
 X 7 s-linux.ads
-41K16*Linux 5|37k9 7|130l12 130e17
-48I12*long{4|57I9} 56r17
-49I12*suseconds_t{4|57I9} 62r17
-50I9*time_t<long_integer> 55r17 61r17
-52I12*clockid_t{4|55I9}
-54R9*timespec 57e14 58r26
-55i7*tv_sec{50I9}
-56i7*tv_nsec{48I12}
-60R9*timeval 63e14 64r26
-61i7*tv_sec{50I9}
-62i7*tv_usec{49I12}
-70N4*EAGAIN
-71N4*EINTR
-72N4*EINVAL
-73N4*ENOMEM
-74N4*EPERM
-75N4*ETIMEDOUT
-81N4*SIGHUP
-82N4*SIGINT
-83N4*SIGQUIT
-84N4*SIGILL
-85N4*SIGTRAP
-86N4*SIGIOT
-87N4*SIGABRT
-88N4*SIGFPE
-89N4*SIGKILL
-90N4*SIGBUS
-91N4*SIGUSR1
-92N4*SIGSEGV
-93N4*SIGUSR2
-94N4*SIGPIPE
-95N4*SIGALRM
-96N4*SIGTERM
-97N4*SIGSTKFLT
-98N4*SIGCLD
-99N4*SIGCHLD
-100N4*SIGSTOP
-101N4*SIGTSTP
-102N4*SIGCONT
-103N4*SIGTTIN
-104N4*SIGTTOU
-105N4*SIGURG
-106N4*SIGXCPU
-107N4*SIGXFSZ
-108N4*SIGVTALRM
-109N4*SIGPROF
-110N4*SIGWINCH
-111N4*SIGPOLL
-112N4*SIGIO
-113N4*SIGLOST
-114N4*SIGPWR
-115N4*SIGSYS
-116N4*SIGUNUSED
-117N4*SIG32
-118N4*SIG33
-119N4*SIG34
-123N4*sa_handler_pos
-124N4*sa_mask_pos 125r39
-125N4*sa_flags_pos
-127N4*SA_SIGINFO
-128N4*SA_ONSTACK
-X 8 s-parame.ads
-49K16*Parameters 7|39w13 50r39 51r25 8|190e22
-105N4*time_t_bits 7|50r50 51r36
+40K16*Linux 5|37k9 7|113l12 113e17
+47I12*clockid_t{4|57I9}
+53N4*EAGAIN
+54N4*EINTR
+55N4*EINVAL
+56N4*ENOMEM
+57N4*EPERM
+58N4*ETIMEDOUT
+64N4*SIGHUP
+65N4*SIGINT
+66N4*SIGQUIT
+67N4*SIGILL
+68N4*SIGTRAP
+69N4*SIGIOT
+70N4*SIGABRT
+71N4*SIGFPE
+72N4*SIGKILL
+73N4*SIGBUS
+74N4*SIGUSR1
+75N4*SIGSEGV
+76N4*SIGUSR2
+77N4*SIGPIPE
+78N4*SIGALRM
+79N4*SIGTERM
+80N4*SIGSTKFLT
+81N4*SIGCLD
+82N4*SIGCHLD
+83N4*SIGSTOP
+84N4*SIGTSTP
+85N4*SIGCONT
+86N4*SIGTTIN
+87N4*SIGTTOU
+88N4*SIGURG
+89N4*SIGXCPU
+90N4*SIGXFSZ
+91N4*SIGVTALRM
+92N4*SIGPROF
+93N4*SIGWINCH
+94N4*SIGPOLL
+95N4*SIGIO
+96N4*SIGLOST
+97N4*SIGPWR
+98N4*SIGSYS
+99N4*SIGUNUSED
+100N4*SIG32
+101N4*SIG33
+102N4*SIG34
+106N4*sa_handler_pos
+107N4*sa_mask_pos 108r39
+108N4*sa_flags_pos
+110N4*SA_SIGINFO
+111N4*SA_ONSTACK
 

@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -gnatg
 A -g
 A -gnat83
@@ -11,12 +11,12 @@ RV NO_OBSOLESCENT_FEATURES
 U system.io%b		s-io.adb		20ec7aa3 NE OL PK
 W system%s		system.ads		system.ali
 
-U system.io%s		s-io.ads		3c986152 BN NE OL PR PK
+U system.io%s		s-io.ads		dc2f58f7 BN NE OL PR PK
 W system%s		system.ads		system.ali
 
-D system.ads		20230508121439 a2da961d system%s
-D s-io.ads		20230508121439 9e42f74f system.io%s
-D s-io.adb		20230508121439 beae8dec system.io%b
+D system.ads		20240521074738 426dafb8 system%s
+D s-io.ads		20240521074738 9e42f74f system.io%s
+D s-io.adb		20240521074738 beae8dec system.io%b
 G a e
 G c Z s b [put system__io 40 14 none]
 G c Z s b [put system__io 42 14 none]
@@ -27,7 +27,7 @@ G c Z s b [standard_error system__io 51 13 none]
 G c Z s b [standard_output system__io 52 13 none]
 G c Z s b [set_output system__io 54 14 none]
 X 1 system.ads
-37K9*System 154e11 2|37r9 64r5 3|32r14 125r5
+37K9*System 153e11 2|37r9 64r5 3|32r14 125r5
 X 2 s-io.ads
 37K16*IO 1|37k9 2|58E9 64l12 64e14 3|32b21 125l12 125t14
 40U14*Put 40>19 3|53b14 65l8 65t11

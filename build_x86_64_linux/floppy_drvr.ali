@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -g
 A -gnat83
 P ZX
@@ -50,73 +50,74 @@ Z system.tasking.stages%s  s-tassta.adb		s-tassta.ali
 W text_io%s		text_io.ads		text_io.ali
 W types%s		types.adb		types.ali
 
-U floppy_drvr%s		floppy_drvr.ads		b0c8f33a EE NE OO PK IU
+U floppy_drvr%s		floppy_drvr.ads		c1246e4f EE NE OO PK IU
 Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
 W kalinda%s		kalinda.adb		kalinda.ali
 W system%s		system.ads		system.ali
 W types%s		types.adb		types.ali
 
-D ada.ads		20230508121439 76789da1 ada%s
-D a-calend.ads		20230508121439 f55c50a3 ada.calendar%s
-D a-caldel.ads		20230508121439 9f20b83d ada.calendar.delays%s
-D a-direio.ads		20230508121439 a93c9b31 ada.direct_io%s
-D a-direio.adb		20230508121439 48224b26 ada.direct_io%b
-D a-except.ads		20230508121439 2a7d8d70 ada.exceptions%s
-D a-finali.ads		20230508121439 bf4f806b ada.finalization%s
-D a-ioexce.ads		20230508121439 40018c65 ada.io_exceptions%s
-D a-reatim.ads		20230508121439 0240fc73 ada.real_time%s
-D a-stream.ads		20230508121439 119b8fb3 ada.streams%s
-D a-string.ads		20230508121439 90ac6797 ada.strings%s
-D a-sttebu.ads		20230508121439 18209c64 ada.strings.text_buffers%s
-D a-stuten.ads		20230508121439 33c54060 ada.strings.utf_encoding%s
-D a-tags.ads		20230508121439 9eaa38c6 ada.tags%s
-D a-textio.ads		20230508121439 deada98a ada.text_io%s
-D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
-D asm_code.ads		20240414203600 bd98905a asm_code%s
-D calendar.ads		20230508121439 2cb525cd calendar%s
-D directio.ads		20230508121439 d9b35108 direct_io%s
-D floppy_drvr.ads	20231202200758 6ec0d993 floppy_drvr%s
-D floppy_drvr.adb	20231216130844 c24f676c floppy_drvr%b
-D interfac.ads		20230508121439 edec285f interfaces%s
-D i-c.ads		20230508121439 2284bf7c interfaces.c%s
-D i-cstrea.ads		20230508121439 e53d8b8e interfaces.c_streams%s
-D kalinda.ads		20240930085646 4e4b1245 kalinda%s
-D memory.ads		20240929190117 8f948dc2 memory%s
-D system.ads		20230508121439 a2da961d system%s
-D s-atacco.ads		20230508121439 4c36d12f system.address_to_access_conversions%s
-D s-crtl.ads		20230508121439 8a0692f8 system.crtl%s
-D s-direio.ads		20230508121439 7c86ede3 system.direct_io%s
-D s-exctab.ads		20230508121439 91bef6ef system.exception_table%s
-D s-ficobl.ads		20230508121439 dc5161d4 system.file_control_block%s
-D s-fileio.ads		20230508121439 45ce2f0f system.file_io%s
-D s-finmas.ads		20230508121439 bd688734 system.finalization_masters%s
-D s-finroo.ads		20230508121439 4ff27390 system.finalization_root%s
-D s-linux.ads		20230508121439 34850a8c system.linux%s
-D s-multip.ads		20230508121439 38ac9f73 system.multiprocessors%s
-D s-oscons.ads		20230513073325 89271e13 system.os_constants%s
-D s-osinte.ads		20230508121439 e4f53740 system.os_interface%s
-D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
-D s-pooglo.ads		20230508121439 91708d21 system.pool_global%s
-D s-putima.ads		20230508121439 4e095881 system.put_images%s
-D s-secsta.ads		20230508121439 62cd9202 system.secondary_stack%s
-D s-soflin.ads		20230508121439 df77073e system.soft_links%s
-D s-stache.ads		20230508121439 0b81c1fe system.stack_checking%s
-D s-stausa.ads		20230508121439 5be75682 system.stack_usage%s
-D s-stalib.ads		20230508121439 1c9580f6 system.standard_library%s
-D s-stoele.ads		20230508121439 6d8e1ff4 system.storage_elements%s
-D s-stoele.adb		20230508121439 8f5a9db6 system.storage_elements%b
-D s-stopoo.ads		20230508121439 e9fa2dd8 system.storage_pools%s
-D s-tasinf.ads		20230508121439 528dde74 system.task_info%s
-D s-taspri.ads		20230508121439 4ec891e7 system.task_primitives%s
-D s-taprop.ads		20230508121439 6eefbe12 system.task_primitives.operations%s
-D s-taskin.ads		20230508121439 0ec7ab0b system.tasking%s
-D s-tassta.ads		20230508121439 cca55c94 system.tasking.stages%s
-D s-traent.ads		20230508121439 c81cbf8c system.traceback_entries%s
-D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
-D s-wchcon.ads		20230508121439 d9032363 system.wch_con%s
-D text_io.ads		20230508121439 21b2c898 text_io%s
-D types.ads		20241003085259 3299aef1 types%s
-D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
+D ada.ads		20240521074738 76789da1 ada%s
+D a-calend.ads		20240904144414 e6961b4c ada.calendar%s
+D a-caldel.ads		20240521074737 9f20b83d ada.calendar.delays%s
+D a-direio.ads		20240521074738 a93c9b31 ada.direct_io%s
+D a-direio.adb		20240521074738 48224b26 ada.direct_io%b
+D a-except.ads		20240521074738 2a7d8d70 ada.exceptions%s
+D a-finali.ads		20240521074738 bf4f806b ada.finalization%s
+D a-ioexce.ads		20240521074738 40018c65 ada.io_exceptions%s
+D a-reatim.ads		20240521074737 b89a10c3 ada.real_time%s
+D a-stream.ads		20240521074738 119b8fb3 ada.streams%s
+D a-string.ads		20240521074738 90ac6797 ada.strings%s
+D a-sttebu.ads		20240521074738 f1ad67a2 ada.strings.text_buffers%s
+D a-stuten.ads		20240521074738 c6ced0ae ada.strings.utf_encoding%s
+D a-tags.ads		20240521074738 9eaa38c6 ada.tags%s
+D a-textio.ads		20240521074738 5c2c6153 ada.text_io%s
+D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
+D asm_code.ads		20241012140059 bd98905a asm_code%s
+D calendar.ads		20240521074738 2cb525cd calendar%s
+D directio.ads		20240521074738 d9b35108 direct_io%s
+D floppy_drvr.ads	20241012140059 6ec0d993 floppy_drvr%s
+D floppy_drvr.adb	20241012140059 c24f676c floppy_drvr%b
+D interfac.ads		20240521074738 15f799c2 interfaces%s
+D i-c.ads		20240521074738 5c5a6c17 interfaces.c%s
+D i-cstrea.ads		20240521074738 e53d8b8e interfaces.c_streams%s
+D kalinda.ads		20250118200230 df10b695 kalinda%s
+D memory.ads		20250118105435 8f948dc2 memory%s
+D system.ads		20240521074738 426dafb8 system%s
+D s-atacco.ads		20240521074738 903317eb system.address_to_access_conversions%s
+D s-c_time.ads		20240904144414 535885c5 system.c_time%s
+D s-crtl.ads		20240521074738 8a0692f8 system.crtl%s
+D s-direio.ads		20240521074738 7c86ede3 system.direct_io%s
+D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
+D s-ficobl.ads		20240521074738 dc5161d4 system.file_control_block%s
+D s-fileio.ads		20240521074738 45ce2f0f system.file_io%s
+D s-finmas.ads		20240521074738 bd688734 system.finalization_masters%s
+D s-finroo.ads		20240521074738 4ff27390 system.finalization_root%s
+D s-linux.ads		20240904144414 96312dab system.linux%s
+D s-multip.ads		20240521074738 38ac9f73 system.multiprocessors%s
+D s-oscons.ads		20240904144414 ece202eb system.os_constants%s
+D s-osinte.ads		20240904144414 a8f58951 system.os_interface%s
+D s-parame.ads		20240904144414 1f39ba92 system.parameters%s
+D s-pooglo.ads		20240521074738 91708d21 system.pool_global%s
+D s-putima.ads		20240521074738 17291fe4 system.put_images%s
+D s-secsta.ads		20240521074738 578279f5 system.secondary_stack%s
+D s-soflin.ads		20240521074738 df77073e system.soft_links%s
+D s-stache.ads		20240521074738 0b81c1fe system.stack_checking%s
+D s-stausa.ads		20240521074738 5be75682 system.stack_usage%s
+D s-stalib.ads		20240521074738 1c9580f6 system.standard_library%s
+D s-stoele.ads		20240521074738 ab5468e4 system.storage_elements%s
+D s-stoele.adb		20240521074738 8f5a9db6 system.storage_elements%b
+D s-stopoo.ads		20240521074738 e9fa2dd8 system.storage_pools%s
+D s-tasinf.ads		20240521074737 528dde74 system.task_info%s
+D s-taspri.ads		20240521074737 4ec891e7 system.task_primitives%s
+D s-taprop.ads		20240521074737 6eefbe12 system.task_primitives.operations%s
+D s-taskin.ads		20240521074737 0ec7ab0b system.tasking%s
+D s-tassta.ads		20240521074737 cca55c94 system.tasking.stages%s
+D s-traent.ads		20240521074738 c81cbf8c system.traceback_entries%s
+D s-unstyp.ads		20240521074738 fa2a7f59 system.unsigned_types%s
+D s-wchcon.ads		20240521074738 d9032363 system.wch_con%s
+D text_io.ads		20240521074738 21b2c898 text_io%s
+D types.ads		20241012140100 3299aef1 types%s
+D unchconv.ads		20240521074738 ca2f9e18 unchecked_conversion%s
 G a e
 G c b b b [b floppy_drvr 6 9 none]
 G c Z s b [floppy_open floppy_drvr 19 13 none]
@@ -149,7 +150,7 @@ G c Z b b [to_fcb floppy_drvr__bloc_io 61 13 10_3]
 G c Z b b [to_dio floppy_drvr__bloc_io 62 13 10_3]
 G c Z b b [detecte_insertion_ejectionTK floppy_drvr 18 8 none]
 G c Z b b [detecte_insertion_ejectionTKVIP floppy_drvr 18 3 none]
-G r c none [b floppy_drvr 6 9 none] [post_event kalinda__events 682 13 none]
+G r c none [b floppy_drvr 6 9 none] [post_event kalinda__events 685 13 none]
 G r c none [floppy_open floppy_drvr 19 13 none] [get_flags kalinda__devices 153 13 none]
 G r c none [floppy_open floppy_drvr 19 13 none] [set_flags kalinda__devices 154 13 none]
 G r c none [floppy_open floppy_drvr 19 13 none] [new_peripheral kalinda__devices 158 13 none]
@@ -158,9 +159,9 @@ G r c none [floppy_close floppy_drvr 20 13 none] [get_flags kalinda__devices 153
 G r c none [floppy_close floppy_drvr 20 13 none] [set_flags kalinda__devices 154 13 none]
 G r c none [floppy_read floppy_drvr 23 13 none] [offset_address types 100 12 none]
 G r c none [floppy_write floppy_drvr 24 13 none] [offset_address types 100 12 none]
-G r c none [detecte_insertion_ejectionTK floppy_drvr 18 8 none] [post_event kalinda__events 682 13 none]
+G r c none [detecte_insertion_ejectionTK floppy_drvr 18 8 none] [post_event kalinda__events 685 13 none]
 X 4 a-direio.ads
-53P9*File_Type<30|81P9> 21|13r43[10]
+53P9*File_Type<31|81P9> 21|13r43[10]
 55E9*File_Mode
 55n32*Inout_File{55E9[21|10]} 21|32r36[10] 35r40[10]
 66I9*Count<long_integer>
@@ -173,8 +174,8 @@ X 4 a-direio.ads
 112U14*Write 21|36s23[10] 157s15[10] 172s15[10]
 134X4*Name_Error 21|34r26[10] 75r10[10]
 X 15 a-textio.ads
-464U14*Put 21|27s9
-480U14*Get_Line 21|27s42
+519U14*Put 21|27s9
+537U14*Get_Line 21|27s42
 X 17 asm_code.ads
 6K33*ASM_CODE 70e17 21|2w26 42r21 42r51
 16b3*INTERRUPTIONS_ON{boolean} 21|42r30
@@ -185,7 +186,7 @@ X 20 floppy_drvr.ads
 5K41*FLOPPY_DRVR 29l5 29e16 21|6b41 181l9 181t20
 11N3*CMD_FORMAT
 13R8*STATUS_BLOC 15e43
-14i35*POSITION{60|28I11}
+14i35*POSITION{61|28I11}
 17i3*FLOPPY_A{25|129I8} 21|56m3 57r13
 19U13*FLOPPY_OPEN 19>35 21|49b49 59l9 59t20
 19i35 PIL{25|132I8} 21|49b83 52r55 55r27 56r31
@@ -196,7 +197,7 @@ X 20 floppy_drvr.ads
 21m58 STAT{27|67M9} 21|84b75
 22U13*FLOPPY_CONTROL 22>43 22>58 22>69 21|94b49 101l9 101t23
 22i43 P{25|129I8} 21|94b83
-22i58 CMD{60|28I11} 21|95b75
+22i58 CMD{61|28I11} 21|95b75
 22m69 PARAM{27|67M9} 21|96b75
 23U13*FLOPPY_READ 23>35 23>50 23>65 23>70 21|106b49 138l9 138t20
 23i35 P{25|129I8} 21|106b83
@@ -208,7 +209,7 @@ X 20 floppy_drvr.ads
 24m58 DATA{27|67M9} 21|144b75 150r68
 24i73 POS{positive} 21|145b75 148r76
 24i78 COUNT{positive} 21|146b75 149r68
-26i3*NON_BLOC_SIZE{60|92I8}
+26i3*NON_BLOC_SIZE{61|92I8}
 X 21 floppy_drvr.adb
 10K11 BLOC_IO[4|43] 11r7 13r35 32r13 34r18 35r15 36r15 45r5 73r5 120r7 133r7
 . 157r7 170r7 172r7
@@ -226,23 +227,23 @@ X 21 floppy_drvr.adb
 111i3 POSITION{4|68I12[10]} 120r39 123m5 123r21 133r42
 112i3 RESTE_A_LIRE{natural} 116r9 124m5 124r21 127r6 130r54 134r30 134r65
 113m3 ADR_DST{27|67M9} 118r68 122m5 122r37 131r93
-118a7 BLK_DST{60|78A11} 118m53 118r53 120m30
-129a7 BLK_TAMPON{60|78A11} 133m30 134r48
-130A15 SOUS_BLOC{60|58A8}<integer> 131r35
+118a7 BLK_DST{61|78A11} 118m53 118r53 120m30
+129a7 BLK_TAMPON{61|78A11} 133m30 134r48
+130A15 SOUS_BLOC{61|58A8}<integer> 131r35
 131a7 BLK_DST_RELIQUAT{130A15} 131m69 131r69 134m7
 148i3 POSITION{4|68I12[10]} 157r40 160m5 160r21 170r42 172r43
 149i3 RESTE_A_ECRIRE{natural} 153r9 161m5 161r23 164r6 167r54 171r24 171r67
 150m3 ADR_SRC{27|67M9} 155r68 159m5 159r37 168r93
-155a7 BLK_SRC{60|78A11} 155m53 155r53 157r31
-166a7 BLK_TAMPON{60|78A11} 170m30 171m7 172r31
-167A15 SOUS_BLOC{60|58A8}<integer> 168r35
+155a7 BLK_SRC{61|78A11} 155m53 155r53 157r31
+166a7 BLK_TAMPON{61|78A11} 170m30 171m7 172r31
+167A15 SOUS_BLOC{61|58A8}<integer> 168r35
 168a7 BLK_SRC_RELIQUAT{167A15} 168m69 168r69 171r44
 X 25 kalinda.ads
-11K41*KALINDA 20|1w21 2r21 25|1858e56
+11K41*KALINDA 20|1w21 2r21 25|1906e56
 123K41*DEVICES 20|9r7 17r35 21|52r36 67r36 25|240e40
-129I8*PERIPHERAL<60|37I8> 20|17r43 21r46 22r46 23r38 24r46 21|83r90 94r90
+129I8*PERIPHERAL<61|37I8> 20|17r43 21r46 22r46 23r38 24r46 21|83r90 94r90
 . 106r90 143r90
-132I8*DRIVER<60|37I8> 20|19r40 20r48 21|49r88 64r88
+132I8*DRIVER<61|37I8> 20|19r40 20r48 21|49r88 64r88
 135n54*OPEN{135E8} 21|54r9 69r9
 136A8*DRVR_FLAGS(boolean)<135E8> 21|52r19 67r19
 153V13*GET_FLAGS{136A8} 21|52s44 67s44
@@ -251,22 +252,22 @@ X 25 kalinda.ads
 154a54 FLAGS{136A8} 21|55r32 70r31
 158V13*NEW_PERIPHERAL{129I8} 21|56s15
 161U13*SET_NAME 21|57s3
-616K41*EVENTS 21|20r18 39r11 25|706e39
-623n66*DISK_EVENT{622E8} 21|39r30
-682U13*POST_EVENT 21|39s18
+619K41*EVENTS 21|20r18 39r11 25|709e39
+626n66*DISK_EVENT{625E8} 21|39r30
+685U13*POST_EVENT 21|39s18
 X 27 system.ads
-37K9*System 20|1w6 2r6 27|154e11
+37K9*System 20|1w6 2r6 27|153e11
 67M9*Address 20|21r64 22r76 23r56 24r64 21|84r82 96r82 107r82 113r35 144r82
 . 150r35
-X 30 s-direio.ads
+X 31 s-direio.ads
 81P9*File_Type(53R9)
-X 46 s-stausa.ads
+X 47 s-stausa.ads
 207U14*Initialize 208i<c,__gnat_stack_usage_initialize>22
 272U14*Output_Results 276i<c,__gnat_stack_usage_output_results>22
-X 59 text_io.ads
+X 60 text_io.ads
 24K9*Text_IO=24:29 21|2w6 20r9
-X 60 types.ads
-6K41*TYPES 20|1w14 2r14 21|2w36 3r6 10r51 60|104e38
+X 61 types.ads
+6K41*TYPES 20|1w14 2r14 21|2w36 3r6 10r51 61|104e38
 25I11*SHORT<short_integer>
 28I11*LONG<integer> 20|14r51 22r63 21|95r82
 37I8*UBYTE<short_integer>

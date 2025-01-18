@@ -246,6 +246,9 @@ end				DEVICES;						pragma PAGE;
 
   use SYSTEM, TYPES, MEMORY;
 
+  SCREEN_HEIGHT			:constant SHORT := 480;
+  SCREEN_WIDTH			:constant SHORT := 640;
+
   type POINT			is record H, V :SHORT; end record;					--| ORDRE H V POUR UNE MACHINE LITTLE ENDIAN (I386) LA JUXTAPOSITION DONNE UN ENTIER 32 BITS
 
   type RECT			is record TOP_LEFT, BOT_RIGHT :POINT ; end record;			--| TYPE DU RECTANGLE
@@ -1483,7 +1486,7 @@ end				DIALOGS;						pragma PAGE;
 
   procedure CREATE			( PATH_NAME :STRING; FROM_FOLDER :FOLDER := NO_FOLDER );			--| CREATION DE FICHIER (OU DE DOSSIER SI NOM FINI EN ':') SANS OUVERTURE
   procedure OPEN			( FILE :in out FILE_TYPE; MODE :FILE_MODE; NAME :STRING;			--| OUVERTURE DE FICHIER
- 	  			  FORM :STRING:= ""; FROM_FOLDER :FOLDER := NO_FOLDER);			--| >> UN NOM COMMENÇANT PAR ~ INDIQUE LA PARTIE RESSOURCE
+ 	  			  FORM :STRING:= ""; FROM_FOLDER :FOLDER := NO_FOLDER);			--| >> UN NOM COMMENÇANT PAR # INDIQUE LA PARTIE RESSOURCE
   procedure CLOSE			( FILE :in out FILE_TYPE );						--| FERMETURE DE FICHIER (DATA OU RESSOURCE)
   procedure CAT_DELETE		( PATH_NAME :STRING; FROM_FOLDER :in out FOLDER );			--| DESTRUCTION DE DOSSIER OU FICHIER SANS AVOIR A OUVRIR UN FICHIER
   procedure DELETE			( FILE :in out FILE_TYPE );						--| DESTRUCTION D'UN ELEMENT CATALOGUE (FICHIER OU REPERTOIRE, PAR NOM OU PAR INDICE)
@@ -1832,9 +1835,11 @@ private
 end				RESOURCES;					pragma PAGE;
 --======================================================================================================================
 
-			package		DISK_INIT			is
+			package		DISK_INIT
 
 --======================================================================================================================
+is
+
 use  TYPES, DRAW, DEVICES, FILES;
 
   procedure DI_LOAD;
@@ -1844,8 +1849,51 @@ use  TYPES, DRAW, DEVICES, FILES;
   procedure DI_VERIFY		( P :PERIPHERAL );
   procedure DI_ZERO			( P :PERIPHERAL; VOL_NAME :STRING  );
 
+
+end	DISK_INIT;
+	---------								pragma PAGE;
 --======================================================================================================================
-end				DISK_INIT;					pragma PAGE;
+
+			package              STANDARD_FILE
+
+--======================================================================================================================
+is
+  use  SYSTEM, TYPES, DRAW;
+
+  type SF_REPLY		is record
+			  GOOD		: BOOLEAN;
+			  COPY		: BOOLEAN;
+			  F_TYPE		: OS_TYPE;
+			  V_REF_NUM	: SHORT;
+			  VERSION		: SHORT;
+			  F_NAME		: STRING( 1..64 );
+			end record;
+
+  type SF_TYPE_LIST		is array ( 0 .. 3 ) of OS_TYPE;
+
+
+  procedure SF_PUT_FILE	( WHERE :POINT; PROMPT :STRING; ORIG_NAME :STRING; DLG_HOOK :ADDRESS; REPLY :out SF_REPLY );
+  procedure SFP_PUT_FILE	( WHERE :POINT; PROMPT :STRING; ORIG_NAME :STRING; DLG_HOOK :ADDRESS; REPLY :out SF_REPLY;
+			  DLG_ID :SHORT; FILTER_PROC :ADDRESS );
+  procedure SF_GET_FILE	( WHERE :POINT; PROMPT :STRING; FILE_FILTER :ADDRESS; NUM_TYPES :SHORT;
+ 			  TYPE_LIST :SF_TYPE_LIST; DLG_HOOK :ADDRESS;
+ 			  REPLY :out SF_REPLY );
+  procedure SFP_GET_FILE	( WHERE :POINT; PROMPT :STRING; FILE_FILTER :ADDRESS; NUM_TYPES :SHORT;
+ 			  TYPE_LIST :SF_TYPE_LIST; DLG_HOOK :ADDRESS;
+ 			  REPLY :out SF_REPLY; DLG_ID :SHORT; FILTER_PROC :ADDRESS );
+
+		-- DLG_HOOK FUNCTION
+
+  -- FUNCTION  MY_DLG	( ITERM :SHORT; THE_DIALOG :DIALOG )	RETURN SHORT;
+
+		-- FILE_FILTER FUNCTION
+
+  -- FUNCTION  MY_FILE_FILTER	( PARAM_BLOC :PARM_BLK_PTR )		RETURN BOOLEAN;
+
+
+end	STANDARD_FILE;								pragma PAGE;
+	-------------
+
 
 
 

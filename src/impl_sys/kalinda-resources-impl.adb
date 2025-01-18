@@ -1631,7 +1631,7 @@ separate( KALINDA.RESOURCES )
                	   2=> (
                		KIND	=> STATIC_TEXT,
                		ENABLED	=> TRUE,
-               		ID	=> 2,							--| INDICE DANS LA STR# -1 CHAINE "^0"
+               		ID	=> 2,							--| INDICE DANS LA STR# -2 CHAINE "^0"
                		BOUNDS	=> ( (H=> 62, V=> 10) , (H=> 375, V=> 70) )
                		)
                	)
@@ -1757,19 +1757,19 @@ separate( KALINDA.RESOURCES )
                	   2=> (
                		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 2,							--| INDICE DANS LA STR# -1 CHAINE "ANNULER"
+               		ID	=> 2,							--| INDICE DANS LA STR# -2 CHAINE "ANNULER"
                		BOUNDS	=> ( (H=> 256, V=> 163) , (H=> 336,V=> 181) )
                		),
                	   3=> (
                		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 3,							--| INDICE DANS LA STR# -1 CHAINE "EJECTER"
+               		ID	=> 3,							--| INDICE DANS LA STR# -3 CHAINE "EJECTER"
                		BOUNDS	=> ( (H=> 256, V=> 68) , (H=> 336, V=> 86) )
                		),
                    	   4=> (
                		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 4,							--| INDICE DANS LA STR# -1 CHAINE "LECTEUR"
+               		ID	=> 4,							--| INDICE DANS LA STR# -4 CHAINE "LECTEUR"
                		BOUNDS	=> ( (H=> 256, V=> 93) , (H=> 336, V=> 111) )
                		),
                	   5=> (
@@ -1784,7 +1784,7 @@ separate( KALINDA.RESOURCES )
                		ID	=> 2,		--| 
                		BOUNDS	=> ( (H=> 62, V=> 10) , (H=> 375, V=> 30) )
                		),
-       	   7=> (
+                   	   7=> (
                		KIND	=> USER_ITEM,
                		ENABLED	=> TRUE,
                		ID	=> 2,		--| 
@@ -1794,7 +1794,7 @@ separate( KALINDA.RESOURCES )
       ),
       
   T_24	=> ( TDLOG_SF_SAVE'SIZE + SYSTEM.STORAGE_UNIT-1 ) / SYSTEM.STORAGE_UNIT,
-      DLG_SF_SAVE => (				--| DLOG STANDARD_FILE OPEN
+      DLG_SF_SAVE => (									--| DLOG STANDARD_FILE SAVE
       	PREMIER => 1,
       	DERNIER => 8,
                	E => (
@@ -1850,13 +1850,13 @@ separate( KALINDA.RESOURCES )
                		ID	=> 2,		--| 
                		BOUNDS	=> ( (H=> 62, V=> 10) , (H=> 375, V=> 30) )
                		),
-       	   7=> (
+                   	   7=> (
                		KIND	=> USER_ITEM,
                		ENABLED	=> TRUE,
                		ID	=> 2,		--| 
                		BOUNDS	=> ( (H=> 20, V=> 10) , (H=> 52, V=> 42) )
                		),
-       	   8=> (
+                   	   8=> (
                		KIND	=> EDIT_TEXT,
                		ENABLED	=> TRUE,
                		ID	=> 5,							--| INDICE DANS LA STR# -2 CHAINE "SANS TITRE"

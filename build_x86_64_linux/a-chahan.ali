@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -gnatg
 A -g
 A -gnat83
@@ -8,12 +8,14 @@ RN
 RV NO_DIRECT_BOOLEAN_OPERATORS
 RV NO_EXCEPTIONS
 RV NO_IMPLICIT_CONDITIONALS
+RV NO_LOCAL_ALLOCATORS
 RV NO_SECONDARY_STACK
+RV NO_STANDARD_STORAGE_POOLS
 RV NO_DYNAMIC_SIZED_OBJECTS
 RV NO_IMPLEMENTATION_ASPECT_SPECIFICATIONS
 RV NO_IMPLEMENTATION_PRAGMAS
 
-U ada.characters.handling%b  a-chahan.adb	a5e53111 NE OL PK
+U ada.characters.handling%b  a-chahan.adb	f70a517e NE OL PK
 W ada%s			ada.ads			ada.ali
 W ada.characters%s	a-charac.ads		a-charac.ali
 W ada.characters.latin_1%s  a-chlat1.ads	a-chlat1.ali
@@ -22,161 +24,162 @@ W ada.strings.maps%s	a-strmap.adb		a-strmap.ali
 W ada.strings.maps.constants%s  a-stmaco.ads	a-stmaco.ali
 Z system.secondary_stack%s  s-secsta.adb	s-secsta.ali
 
-U ada.characters.handling%s  a-chahan.ads	763c2a94 BN NE OL PU PK
+U ada.characters.handling%s  a-chahan.ads	ea6baced BN NE OL PU PK
 W ada%s			ada.ads			ada.ali
 W ada.characters%s	a-charac.ads		a-charac.ali
 W ada.characters.latin_1%s  a-chlat1.ads	a-chlat1.ali
+N A49:4 gnatprove always_return handling
 
-D ada.ads		20230508121439 76789da1 ada%s
-D a-charac.ads		20230508121439 2d3ec45b ada.characters%s
-D a-chahan.ads		20230508121439 bbd5c0b9 ada.characters.handling%s
-D a-chahan.adb		20230508121439 96cadc18 ada.characters.handling%b
-D a-chlat1.ads		20230508121439 e0d72e76 ada.characters.latin_1%s
-D a-string.ads		20230508121439 90ac6797 ada.strings%s
-D a-strmap.ads		20230508121439 233229cd ada.strings.maps%s
-D a-stmaco.ads		20230508121439 4b1f2a0b ada.strings.maps.constants%s
-D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
-D system.ads		20230508121439 a2da961d system%s
-D s-exctab.ads		20230508121439 91bef6ef system.exception_table%s
-D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
-D s-secsta.ads		20230508121439 62cd9202 system.secondary_stack%s
-D s-stalib.ads		20230508121439 1c9580f6 system.standard_library%s
-D s-stoele.ads		20230508121439 6d8e1ff4 system.storage_elements%s
-D s-unstyp.ads		20230508121439 fa2a7f59 system.unsigned_types%s
+D ada.ads		20240521074738 76789da1 ada%s
+D a-charac.ads		20240521074737 2d3ec45b ada.characters%s
+D a-chahan.ads		20240521074737 278246c0 ada.characters.handling%s
+D a-chahan.adb		20240521074737 96cadc18 ada.characters.handling%b
+D a-chlat1.ads		20240521074737 e0d72e76 ada.characters.latin_1%s
+D a-string.ads		20240521074738 90ac6797 ada.strings%s
+D a-strmap.ads		20240521074738 ed8acfdb ada.strings.maps%s
+D a-stmaco.ads		20240521074738 4b1f2a0b ada.strings.maps.constants%s
+D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
+D system.ads		20240521074738 426dafb8 system%s
+D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
+D s-parame.ads		20240904144414 1f39ba92 system.parameters%s
+D s-secsta.ads		20240521074738 578279f5 system.secondary_stack%s
+D s-stalib.ads		20240521074738 1c9580f6 system.standard_library%s
+D s-stoele.ads		20240521074738 ab5468e4 system.storage_elements%s
+D s-unstyp.ads		20240521074738 fa2a7f59 system.unsigned_types%s
 G a e
-G c Z s b [is_control ada__characters__handling 61 13 none]
-G c Z s b [is_graphic ada__characters__handling 68 13 none]
-G c Z s b [is_letter ada__characters__handling 75 13 none]
-G c Z s b [is_lower ada__characters__handling 84 13 none]
-G c Z s b [is_upper ada__characters__handling 93 13 none]
-G c Z s b [is_basic ada__characters__handling 102 13 none]
-G c Z s b [is_digit ada__characters__handling 120 13 none]
-G c Z s b [is_hexadecimal_digit ada__characters__handling 129 13 none]
-G c Z s b [is_alphanumeric ada__characters__handling 137 13 none]
-G c Z s b [is_special ada__characters__handling 144 13 none]
-G c Z s b [is_line_terminator ada__characters__handling 151 13 none]
-G c Z s b [is_mark ada__characters__handling 158 13 none]
-G c Z s b [is_other_format ada__characters__handling 164 13 none]
-G c Z s b [is_punctuation_connector ada__characters__handling 169 13 none]
-G c Z s b [is_space ada__characters__handling 176 13 none]
-G c Z s b [is_nfkc ada__characters__handling 182 13 none]
-G c Z s b [to_lower ada__characters__handling 208 13 none]
-G c Z s b [to_upper ada__characters__handling 223 13 none]
-G c Z s b [to_basic ada__characters__handling 243 13 none]
-G c Z s b [to_lower ada__characters__handling 273 13 none]
-G c Z s b [to_upper ada__characters__handling 281 13 none]
-G c Z s b [to_basic ada__characters__handling 289 13 none]
-G c Z s b [is_iso_646 ada__characters__handling 307 13 none]
-G c Z s b [is_iso_646 ada__characters__handling 313 13 none]
-G c Z s b [to_iso_646 ada__characters__handling 320 13 none]
-G c Z s b [to_iso_646 ada__characters__handling 330 13 none]
-G c Z s b [is_character ada__characters__handling 357 13 none]
-G c Z s b [is_string ada__characters__handling 364 13 none]
-G c Z s b [to_character ada__characters__handling 383 13 none]
-G c Z s b [to_string ada__characters__handling 395 13 none]
-G c Z s b [to_wide_character ada__characters__handling 408 13 none]
-G c Z s b [to_wide_string ada__characters__handling 416 13 none]
+G c Z s b [is_control ada__characters__handling 63 13 none]
+G c Z s b [is_graphic ada__characters__handling 70 13 none]
+G c Z s b [is_letter ada__characters__handling 77 13 none]
+G c Z s b [is_lower ada__characters__handling 86 13 none]
+G c Z s b [is_upper ada__characters__handling 95 13 none]
+G c Z s b [is_basic ada__characters__handling 104 13 none]
+G c Z s b [is_digit ada__characters__handling 122 13 none]
+G c Z s b [is_hexadecimal_digit ada__characters__handling 131 13 none]
+G c Z s b [is_alphanumeric ada__characters__handling 139 13 none]
+G c Z s b [is_special ada__characters__handling 146 13 none]
+G c Z s b [is_line_terminator ada__characters__handling 153 13 none]
+G c Z s b [is_mark ada__characters__handling 160 13 none]
+G c Z s b [is_other_format ada__characters__handling 166 13 none]
+G c Z s b [is_punctuation_connector ada__characters__handling 171 13 none]
+G c Z s b [is_space ada__characters__handling 178 13 none]
+G c Z s b [is_nfkc ada__characters__handling 184 13 none]
+G c Z s b [to_lower ada__characters__handling 210 13 none]
+G c Z s b [to_upper ada__characters__handling 225 13 none]
+G c Z s b [to_basic ada__characters__handling 245 13 none]
+G c Z s b [to_lower ada__characters__handling 275 13 none]
+G c Z s b [to_upper ada__characters__handling 283 13 none]
+G c Z s b [to_basic ada__characters__handling 291 13 none]
+G c Z s b [is_iso_646 ada__characters__handling 309 13 none]
+G c Z s b [is_iso_646 ada__characters__handling 315 13 none]
+G c Z s b [to_iso_646 ada__characters__handling 322 13 none]
+G c Z s b [to_iso_646 ada__characters__handling 332 13 none]
+G c Z s b [is_character ada__characters__handling 359 13 none]
+G c Z s b [is_string ada__characters__handling 366 13 none]
+G c Z s b [to_character ada__characters__handling 385 13 none]
+G c Z s b [to_string ada__characters__handling 397 13 none]
+G c Z s b [to_wide_character ada__characters__handling 410 13 none]
+G c Z s b [to_wide_string ada__characters__handling 418 13 none]
 X 1 ada.ads
-16K9*Ada 20e8 3|41r6 43r9 453r5 4|38r6 38r38 39r6 39r38 40r6 40r38 42r14
+16K9*Ada 20e8 3|41r6 43r9 455r5 4|38r6 38r38 39r6 39r38 40r6 40r38 42r14
 . 646r5
 X 2 a-charac.ads
-16K13*Characters 1|16k9 2|18e19 3|41r10 43r13 453r9 4|38r10 38r42 42r18 646r9
+16K13*Characters 1|16k9 2|18e19 3|41r10 43r13 455r9 4|38r10 38r42 42r18 646r9
 X 3 a-chahan.ads
-43K24*Handling 2|16k13 3|453l20 453e28 4|42b29 646l20 646t28
-61V13*Is_Control{boolean} 61>39 63r14 433r19 4|316b13 319l8 319t18
-61e39 Item{character} 64r24 4|316b25 318r25
-68V13*Is_Graphic{boolean} 68>39 70r14 147s9 435r19 4|334b13 337l8 337t18
-68e39 Item{character} 71r24 4|334b25 336r25
-75V13*Is_Letter{boolean} 75>39 77r14 140s9 246s16 438r19 4|375b13 378l8 378t17
-75e39 Item{character} 78r9 79r33 4|375b24 377r25
-84V13*Is_Lower{boolean} 84>39 86r14 226s12 440r19 4|393b13 396l8 396t16
-84e39 Item{character} 87r9 88r33 4|393b23 395r25
-93V13*Is_Upper{boolean} 93>39 95r14 211s12 446r19 4|476b13 479l8 479t16
-93e39 Item{character} 96r9 97r33 4|476b23 478r25
-102V13*Is_Basic{boolean} 102>39 104r14 246s41 431r19 4|300b13 303l8 303t16
-102e39 Item{character} 105r9 4|300b23 302r25
-120V13*Is_Digit{boolean} 120>39 122r14 127r14 434r19 4|325b13 328l8 328t16
-120e39 Item{character} 122r33 4|325b23 327r14
-126V13*Is_Decimal_Digit=127:14{boolean} 132s9 140s29
-126e39 Item{character}
-129V13*Is_Hexadecimal_Digit{boolean} 129>39 131r14 436r19 4|343b13 346l8
+43K24*Handling 2|16k13 3|49r47 455l20 455e28 4|42b29 646l20 646t28
+63V13*Is_Control{boolean} 63>39 65r14 435r19 4|316b13 319l8 319t18
+63e39 Item{character} 66r24 4|316b25 318r25
+70V13*Is_Graphic{boolean} 70>39 72r14 149s9 437r19 4|334b13 337l8 337t18
+70e39 Item{character} 73r24 4|334b25 336r25
+77V13*Is_Letter{boolean} 77>39 79r14 142s9 248s16 440r19 4|375b13 378l8 378t17
+77e39 Item{character} 80r9 81r33 4|375b24 377r25
+86V13*Is_Lower{boolean} 86>39 88r14 228s12 442r19 4|393b13 396l8 396t16
+86e39 Item{character} 89r9 90r33 4|393b23 395r25
+95V13*Is_Upper{boolean} 95>39 97r14 213s12 448r19 4|476b13 479l8 479t16
+95e39 Item{character} 98r9 99r33 4|476b23 478r25
+104V13*Is_Basic{boolean} 104>39 106r14 248s41 433r19 4|300b13 303l8 303t16
+104e39 Item{character} 107r9 4|300b23 302r25
+122V13*Is_Digit{boolean} 122>39 124r14 129r14 436r19 4|325b13 328l8 328t16
+122e39 Item{character} 124r33 4|325b23 327r14
+128V13*Is_Decimal_Digit=129:14{boolean} 134s9 142s29
+128e39 Item{character}
+131V13*Is_Hexadecimal_Digit{boolean} 131>39 133r14 438r19 4|343b13 346l8
 . 346t28
-129e39 Item{character} 132r27 132r36 4|343b35 345r25
-137V13*Is_Alphanumeric{boolean} 137>39 139r14 147s35 430r19 4|291b13 294l8
+131e39 Item{character} 134r27 134r36 4|343b35 345r25
+139V13*Is_Alphanumeric{boolean} 139>39 141r14 149s35 432r19 4|291b13 294l8
 . 294t23
-137e39 Item{character} 140r20 140r47 4|291b30 293r25
-144V13*Is_Special{boolean} 144>39 146r14 445r19 4|450b13 453l8 453t18
-144e39 Item{character} 147r21 147r52 4|450b25 452r25
-151V13*Is_Line_Terminator{boolean} 151>39 153r14 439r19 4|384b13 387l8 387t26
-151e39 Item{character} 154r24 4|384b33 386r25
-158V13*Is_Mark{boolean} 158>39 160r14 441r19 4|402b13 406l8 406t15
-158e39 Item{character} 4|402b22 403r28
-164V13*Is_Other_Format{boolean} 164>39 166r14 442r19 4|423b13 426l8 426t23
-164e39 Item{character} 166r55 4|423b30 425r14
-169V13*Is_Punctuation_Connector{boolean} 169>39 171r14 443r19 4|432b13 435l8
+139e39 Item{character} 142r20 142r47 4|291b30 293r25
+146V13*Is_Special{boolean} 146>39 148r14 447r19 4|450b13 453l8 453t18
+146e39 Item{character} 149r21 149r52 4|450b25 452r25
+153V13*Is_Line_Terminator{boolean} 153>39 155r14 441r19 4|384b13 387l8 387t26
+153e39 Item{character} 156r24 4|384b33 386r25
+160V13*Is_Mark{boolean} 160>39 162r14 443r19 4|402b13 406l8 406t15
+160e39 Item{character} 4|402b22 403r28
+166V13*Is_Other_Format{boolean} 166>39 168r14 444r19 4|423b13 426l8 426t23
+166e39 Item{character} 168r55 4|423b30 425r14
+171V13*Is_Punctuation_Connector{boolean} 171>39 173r14 445r19 4|432b13 435l8
 . 435t32
-169e39 Item{character} 172r24 4|432b39 434r14
-176V13*Is_Space{boolean} 176>39 178r14 444r19 4|441b13 444l8 444t16
-176e39 Item{character} 178r48 4|441b23 443r14 443r33
-182V13*Is_NFKC{boolean} 182>39 184r14 4|412b13 417l8 417t15
-182e39 Item{character} 185r24 4|412b22 414r29
-208V13*To_Lower{character} 208>23 279s35 4|550b13 562s50
-208e23 Item{character} 211r22 212r41 213r17 219r11 4|551r30
-223V13*To_Upper{character} 223>23 287s35 4|594b13 608s50
-223e23 Item{character} 226r22 227r20 230r41 231r17 237r11 4|595r30
-243V13*To_Basic{character} 243>23 295s35 4|485b13 497s50
-243e23 Item{character} 246r27 246r51 247r11 249r17 4|486r26
-273V13*To_Lower{string} 273>23 4|553b13 565l8 565t16
-273a23 Item{string} 276r42 279r45 279r51 4|553b23 555r36 556r19 557r26 557r69
+171e39 Item{character} 174r24 4|432b39 434r14
+178V13*Is_Space{boolean} 178>39 180r14 446r19 4|441b13 444l8 444t16
+178e39 Item{character} 180r48 4|441b23 443r14 443r33
+184V13*Is_NFKC{boolean} 184>39 186r14 4|412b13 417l8 417t15
+184e39 Item{character} 187r24 4|412b22 414r29
+210V13*To_Lower{character} 210>23 281s35 4|550b13 562s50
+210e23 Item{character} 213r22 214r41 215r17 221r11 4|551r30
+225V13*To_Upper{character} 225>23 289s35 4|594b13 608s50
+225e23 Item{character} 228r22 229r20 232r41 233r17 239r11 4|595r30
+245V13*To_Basic{character} 245>23 297s35 4|485b13 497s50
+245e23 Item{character} 248r27 248r51 249r11 251r17 4|486r26
+275V13*To_Lower{string} 275>23 4|553b13 565l8 565t16
+275a23 Item{string} 278r42 281r45 281r51 4|553b23 555r36 556r19 557r26 557r69
 . 559r33 561r29 562r31 562r60
-278i19 J{integer} 279r30 279r65
-281V13*To_Upper{string} 281>23 4|597b13 611l8 611t16
-281a23 Item{string} 284r42 287r45 287r51 4|598b7 601r36 602r19 603r26 603r69
+280i19 J{integer} 281r30 281r65
+283V13*To_Upper{string} 283>23 4|597b13 611l8 611t16
+283a23 Item{string} 286r42 289r45 289r51 4|598b7 601r36 602r19 603r26 603r69
 . 605r33 607r29 608r31 608r60
-286i19 J{integer} 287r30 287r65
-289V13*To_Basic{string} 289>23 4|488b13 500l8 500t16
-289a23 Item{string} 292r42 295r45 295r51 4|488b23 490r36 491r19 492r26 492r64
+288i19 J{integer} 289r30 289r65
+291V13*To_Basic{string} 291>23 4|488b13 500l8 500t16
+291a23 Item{string} 294r42 297r45 297r51 4|488b23 490r36 491r19 492r26 492r64
 . 494r33 496r29 497r31 497r60
-294i19 J{integer} 295r30 295r65
-304E12*ISO_646{character} 309r43 322r20 322r43 332r20 4|353r15 361r29 524r20
+296i19 J{integer} 297r30 297r65
+306E12*ISO_646{character} 311r43 324r20 324r43 334r20 4|353r15 361r29 524r20
 . 524r43 525r19 529r20 535r31
-307V13*Is_ISO_646{boolean} 307>25 316s36 325s12 4|352b13 365s45
-307e25 Item{character} 309r35 4|353r7
-313V13*Is_ISO_646{boolean} 313>25 4|358b13 369l8 369t18
-313a25 Item{string} 316r22 316r48 4|358b25 360r16 361r13 365r26 365r57
-316i17 J{integer} 316r54
-320V13*To_ISO_646{304E12} 321>7 322>7 339s15 4|522b13 541s20
-321e7 Item{character} 325r24 325r35 4|525r11 525r32
-322e7 Substitute{304E12} 325r45 4|525r42
-330V13*To_ISO_646{string} 331>7 332>7 4|527b13 544l8 544t18
-331a7 Item{string} 335r44 339r27 339r33 4|528b7 532r36 533r19 534r26 535r19
+309V13*Is_ISO_646{boolean} 309>25 318s36 327s12 4|352b13 365s45
+309e25 Item{character} 311r35 4|353r7
+315V13*Is_ISO_646{boolean} 315>25 4|358b13 369l8 369t18
+315a25 Item{string} 318r22 318r48 4|358b25 360r16 361r13 365r26 365r57
+318i17 J{integer} 318r54
+322V13*To_ISO_646{306E12} 323>7 324>7 341s15 4|522b13 541s20
+323e7 Item{character} 327r24 327r35 4|525r11 525r32
+324e7 Substitute{306E12} 327r45 4|525r42
+332V13*To_ISO_646{string} 333>7 334>7 4|527b13 544l8 544t18
+333a7 Item{string} 337r44 341r27 341r33 4|528b7 532r36 533r19 534r26 535r19
 . 535r44 537r33 539r29 540r31 541r32
-332e7 Substitute{304E12} 339r56 4|529b7 535r58 541r42
-337i19 J{integer} 338r32 339r47
-357V13*Is_Character{boolean} 357>27 359r14 367s36 388s12 432r19 4|309b13
+334e7 Substitute{306E12} 341r56 4|529b7 535r58 541r42
+339i19 J{integer} 340r32 341r47
+359V13*Is_Character{boolean} 359>27 361r14 369s36 390s12 434r19 4|309b13
 . 466s45 511s10
-357e27 Item{wide_character} 360r29 4|310r27
-364V13*Is_String{boolean} 364>27 366r14 4|459b13 470l8 470t17
-364a27 Item{wide_string} 367r22 367r50 4|459b24 461r16 462r33 466r26 466r59
-367i17 I{integer} 367r56
-383V13*To_Character{character} 384>7 385>7 387r14 404s15 448r19 4|506b13
+359e27 Item{wide_character} 362r29 4|310r27
+366V13*Is_String{boolean} 366>27 368r14 4|459b13 470l8 470t17
+366a27 Item{wide_string} 369r22 369r50 4|459b24 461r16 462r33 466r26 466r59
+369i17 I{integer} 369r56
+385V13*To_Character{character} 386>7 387>7 389r14 406s15 450r19 4|506b13
 . 516l8 516t20 579s15 585s20
-384e7 Item{wide_character} 388r26 389r46 4|507b7 511r24 512r52
-385e7 Substitute{character} 391r11 4|508b7 514r17
-395V13*To_String{string} 396>7 397>7 399r14 400r17 402r24 403r13 4|571b13
+386e7 Item{wide_character} 390r26 391r46 4|507b7 511r24 512r52
+387e7 Substitute{character} 393r11 4|508b7 514r17
+397V13*To_String{string} 398>7 399>7 401r14 402r17 404r24 405r13 4|571b13
 . 588l8 588t17
-396a7 Item{wide_string} 400r43 404r29 404r35 4|572b7 576r36 577r19 578r26
+398a7 Item{wide_string} 402r43 406r29 406r35 4|572b7 576r36 577r19 578r26
 . 579r29 581r34 583r29 584r31 585r34
-397e7 Substitute{character} 404r58 4|573b7 579r39 585r44
-402i19 J{integer} 403r31 404r49
-408V13*To_Wide_Character{wide_character} 409>7 411r14 424s15 451r19 4|617b13
+399e7 Substitute{character} 406r58 4|573b7 579r39 585r44
+404i19 J{integer} 405r31 406r49
+410V13*To_Wide_Character{wide_character} 411>7 413r14 426s15 453r19 4|617b13
 . 622l8 622t25 636s46 641s50
-409e7 Item{character} 412r43 4|618b7 621r49
-416V13*To_Wide_String{wide_string} 417>7 419r14 420r17 422r24 423r13 4|628b13
+411e7 Item{character} 414r43 4|618b7 621r49
+418V13*To_Wide_String{wide_string} 419>7 421r14 422r17 424r24 425r13 4|628b13
 . 644l8 644t22
-417a7 Item{string} 420r48 424r34 424r40 4|629b7 632r41 635r19 636r26 636r65
+419a7 Item{string} 422r48 426r34 426r40 4|629b7 632r41 635r19 636r26 636r65
 . 638r34 640r29 641r31 641r69
-422i19 J{integer} 423r36 424r54
+424i19 J{integer} 425r36 426r54
 X 4 a-chahan.adb
 50M9 Character_Flags 51r8 53r26 54r26 55r26 56r26 57r26 58r26 59r26 60r26
 . 62r26 63r26 64r26 66r45
@@ -215,30 +218,30 @@ X 4 a-chahan.adb
 365i21 K{integer} 365r63
 461i11 J{integer} 462r39 466r40
 466i21 K{integer} 466r65
-490a14 Result{string} 492m13 494r16 497r18
+490a14 Result{string} 492r13 494r16 497r18
 491i14 J{integer} 492r21 492r70 494r29 496r43
 496i24 K{integer} 497r26 497r66
-532a14 Result{string} 534m13 537r16 540r18
+532a14 Result{string} 534r13 537r16 540r18
 533i14 J{integer} 534r21 535r25 535r50 537r29 539r43
 539i24 K{integer} 540r26 541r38
-555a14 Result{string} 557m13 559r16 562r18
+555a14 Result{string} 557r13 559r16 562r18
 556i14 J{integer} 557r21 557r75 559r29 561r43
 561i24 K{integer} 562r26 562r66
-576a14 Result{string} 578m13 581r16 584r18
+576a14 Result{string} 578r13 581r16 584r18
 577i14 J{integer} 578r21 579r35 581r29 583r43
 583i24 K{integer} 584r26 585r40
-601a14 Result{string} 603m13 605r16 608r18
+601a14 Result{string} 603r13 605r16 608r18
 602i14 J{integer} 603r21 603r75 605r29 607r43
 607i24 K{integer} 608r26 608r66
-632a14 Result{wide_string} 636m13 638r16 641r18
+632a14 Result{wide_string} 636r13 638r16 641r18
 635i14 J{integer} 636r21 636r71 638r29 640r43
 640i24 K{integer} 641r26 641r75
 X 5 a-chlat1.ads
-16K24*Latin_1 3|41w21 107r13 108r13 109r13 110r13 111r13 112r13 113r13 216r31
-. 217r35 227r32 228r32 234r31 235r35 250r19 250r41 251r19 252r19 252r41 253r19
-. 253r41 254r19 255r19 255r41 256r19 257r19 257r41 258r19 259r19 259r41 260r19
-. 261r19 261r41 262r19 262r41 263r19 264r19 264r41 265r19 266r19 266r41 267r19
-. 268r19 4|38w21 38r53 5|294e27
+16K24*Latin_1 3|41w21 109r13 110r13 111r13 112r13 113r13 114r13 115r13 218r31
+. 219r35 229r32 230r32 236r31 237r35 252r19 252r41 253r19 254r19 254r41 255r19
+. 255r41 256r19 257r19 257r41 258r19 259r19 259r41 260r19 261r19 261r41 262r19
+. 263r19 263r41 264r19 264r41 265r19 266r19 266r41 267r19 268r19 268r41 269r19
+. 270r19 4|38w21 38r53 5|294e27
 23e4*NUL{character} 4|68r6
 24e4*SOH{character} 4|69r6
 25e4*STX{character} 4|70r6
@@ -369,79 +372,79 @@ X 5 a-chlat1.ads
 215e4*Fraction_One_Half{character} 4|212r6
 216e4*Fraction_Three_Quarters{character} 4|213r6
 217e4*Inverted_Question{character} 4|214r6
-221e4*UC_A_Grave{character} 3|217r43 234r39 250r27 4|216r6
+221e4*UC_A_Grave{character} 3|219r43 236r39 252r27 4|216r6
 222e4*UC_A_Acute{character} 4|217r6
 223e4*UC_A_Circumflex{character} 4|218r6
 224e4*UC_A_Tilde{character} 4|219r6
 225e4*UC_A_Diaeresis{character} 4|220r6
-226e4*UC_A_Ring{character} 3|250r49 4|221r6
-227e4*UC_AE_Diphthong{character} 3|107r21 4|222r6
-228e4*UC_C_Cedilla{character} 3|251r27 4|223r6
-229e4*UC_E_Grave{character} 3|252r27 4|224r6
+226e4*UC_A_Ring{character} 3|252r49 4|221r6
+227e4*UC_AE_Diphthong{character} 3|109r21 4|222r6
+228e4*UC_C_Cedilla{character} 3|253r27 4|223r6
+229e4*UC_E_Grave{character} 3|254r27 4|224r6
 230e4*UC_E_Acute{character} 4|225r6
 231e4*UC_E_Circumflex{character} 4|226r6
-232e4*UC_E_Diaeresis{character} 3|252r49 4|227r6
-233e4*UC_I_Grave{character} 3|253r27 4|228r6
+232e4*UC_E_Diaeresis{character} 3|254r49 4|227r6
+233e4*UC_I_Grave{character} 3|255r27 4|228r6
 234e4*UC_I_Acute{character} 4|229r6
 235e4*UC_I_Circumflex{character} 4|230r6
-236e4*UC_I_Diaeresis{character} 3|253r49 4|231r6
-240e4*UC_Icelandic_Eth{character} 3|109r21 4|232r6
-241e4*UC_N_Tilde{character} 3|254r27 4|233r6
-242e4*UC_O_Grave{character} 3|255r27 4|234r6
+236e4*UC_I_Diaeresis{character} 3|255r49 4|231r6
+240e4*UC_Icelandic_Eth{character} 3|111r21 4|232r6
+241e4*UC_N_Tilde{character} 3|256r27 4|233r6
+242e4*UC_O_Grave{character} 3|257r27 4|234r6
 243e4*UC_O_Acute{character} 4|235r6
 244e4*UC_O_Circumflex{character} 4|236r6
 245e4*UC_O_Tilde{character} 4|237r6
-246e4*UC_O_Diaeresis{character} 3|255r49 4|238r6
+246e4*UC_O_Diaeresis{character} 3|257r49 4|238r6
 247e4*Multiplication_Sign{character} 4|240r6
-248e4*UC_O_Oblique_Stroke{character} 3|256r27 4|242r6
-249e4*UC_U_Grave{character} 3|257r27 4|243r6
+248e4*UC_O_Oblique_Stroke{character} 3|258r27 4|242r6
+249e4*UC_U_Grave{character} 3|259r27 4|243r6
 250e4*UC_U_Acute{character} 4|244r6
 251e4*UC_U_Circumflex{character} 4|245r6
-252e4*UC_U_Diaeresis{character} 3|257r49 4|246r6
-253e4*UC_Y_Acute{character} 3|258r27 4|247r6
-254e4*UC_Icelandic_Thorn{character} 3|111r21 4|248r6
-255e4*LC_German_Sharp_S{character} 3|113r21 227r40 4|250r6
-259e4*LC_A_Grave{character} 3|216r39 235r43 259r27 4|251r6
+252e4*UC_U_Diaeresis{character} 3|259r49 4|246r6
+253e4*UC_Y_Acute{character} 3|260r27 4|247r6
+254e4*UC_Icelandic_Thorn{character} 3|113r21 4|248r6
+255e4*LC_German_Sharp_S{character} 3|115r21 229r40 4|250r6
+259e4*LC_A_Grave{character} 3|218r39 237r43 261r27 4|251r6
 260e4*LC_A_Acute{character} 4|252r6
 261e4*LC_A_Circumflex{character} 4|253r6
 262e4*LC_A_Tilde{character} 4|254r6
 263e4*LC_A_Diaeresis{character} 4|255r6
-264e4*LC_A_Ring{character} 3|259r49 4|256r6
-265e4*LC_AE_Diphthong{character} 3|108r21 4|257r6
-266e4*LC_C_Cedilla{character} 3|260r27 4|258r6
-267e4*LC_E_Grave{character} 3|261r27 4|259r6
+264e4*LC_A_Ring{character} 3|261r49 4|256r6
+265e4*LC_AE_Diphthong{character} 3|110r21 4|257r6
+266e4*LC_C_Cedilla{character} 3|262r27 4|258r6
+267e4*LC_E_Grave{character} 3|263r27 4|259r6
 268e4*LC_E_Acute{character} 4|260r6
 269e4*LC_E_Circumflex{character} 4|261r6
-270e4*LC_E_Diaeresis{character} 3|261r49 4|262r6
-271e4*LC_I_Grave{character} 3|262r27 4|263r6
+270e4*LC_E_Diaeresis{character} 3|263r49 4|262r6
+271e4*LC_I_Grave{character} 3|264r27 4|263r6
 272e4*LC_I_Acute{character} 4|264r6
 273e4*LC_I_Circumflex{character} 4|265r6
-274e4*LC_I_Diaeresis{character} 3|262r49 4|266r6
-277e4*LC_Icelandic_Eth{character} 3|110r21 4|267r6
-278e4*LC_N_Tilde{character} 3|263r27 4|268r6
-279e4*LC_O_Grave{character} 3|264r27 4|269r6
+274e4*LC_I_Diaeresis{character} 3|264r49 4|266r6
+277e4*LC_Icelandic_Eth{character} 3|112r21 4|267r6
+278e4*LC_N_Tilde{character} 3|265r27 4|268r6
+279e4*LC_O_Grave{character} 3|266r27 4|269r6
 280e4*LC_O_Acute{character} 4|270r6
 281e4*LC_O_Circumflex{character} 4|271r6
 282e4*LC_O_Tilde{character} 4|272r6
-283e4*LC_O_Diaeresis{character} 3|264r49 4|273r6
+283e4*LC_O_Diaeresis{character} 3|266r49 4|273r6
 284e4*Division_Sign{character} 4|275r6
-285e4*LC_O_Oblique_Stroke{character} 3|265r27 4|277r6
-286e4*LC_U_Grave{character} 3|266r27 4|278r6
+285e4*LC_O_Oblique_Stroke{character} 3|267r27 4|277r6
+286e4*LC_U_Grave{character} 3|268r27 4|278r6
 287e4*LC_U_Acute{character} 4|279r6
 288e4*LC_U_Circumflex{character} 4|280r6
-289e4*LC_U_Diaeresis{character} 3|266r49 4|281r6
-290e4*LC_Y_Acute{character} 3|267r27 4|282r6
-291e4*LC_Icelandic_Thorn{character} 3|112r21 4|283r6
-292e4*LC_Y_Diaeresis{character} 3|228r40 268r27 4|284r6
+289e4*LC_U_Diaeresis{character} 3|268r49 4|281r6
+290e4*LC_Y_Acute{character} 3|269r27 4|282r6
+291e4*LC_Icelandic_Thorn{character} 3|114r21 4|283r6
+292e4*LC_Y_Diaeresis{character} 3|230r40 270r27 4|284r6
 X 6 a-string.ads
 16K13*Strings 4|39r10 39r42 40r10 40r42 6|35e16
 X 7 a-strmap.ads
-51K21*Maps 4|39w18 39r50 40r18 40r50 7|649e21
-258A9*Character_Mapping(character)
-274V13*Value{character} 4|486s8 492s46 551s7 557s46 595s7 603s46
+51K21*Maps 4|39w18 39r50 40r18 40r50 7|651e21
+260A9*Character_Mapping(character)
+276V13*Value{character} 4|486s8 492s46 551s7 557s46 595s7 603s46
 X 8 a-stmaco.ads
 38K26*Constants 4|40w23 40r55 8|915e31
-54a4*Lower_Case_Map{7|258A9} 4|551r14 557r53
-57a4*Upper_Case_Map{7|258A9} 4|595r14 603r53
-60a4*Basic_Map{7|258A9} 4|486r15 492r53
+54a4*Lower_Case_Map{7|260A9} 4|551r14 557r53
+57a4*Upper_Case_Map{7|260A9} 4|595r14 603r53
+60a4*Basic_Map{7|260A9} 4|486r15 492r53
 

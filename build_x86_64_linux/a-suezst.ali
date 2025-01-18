@@ -1,4 +1,4 @@
-V "GNAT Lib v12"
+V "GNAT Lib v13"
 A -gnatg
 A -g
 A -gnat83
@@ -13,23 +13,22 @@ U ada.strings.utf_encoding.wide_wide_strings%b  a-suezst.adb  c2b98963 NE OL PK
 W ada.strings.utf_encoding%s  a-stuten.adb	a-stuten.ali
 Z system.secondary_stack%s  s-secsta.adb	s-secsta.ali
 
-U ada.strings.utf_encoding.wide_wide_strings%s  a-suezst.ads  22a4a396 NE OL PU PK
+U ada.strings.utf_encoding.wide_wide_strings%s  a-suezst.ads  d7af3358 NE OL PU PK
 W ada.strings.utf_encoding%s  a-stuten.adb	a-stuten.ali
 
-D ada.ads		20230508121439 76789da1 ada%s
-D a-string.ads		20230508121439 90ac6797 ada.strings%s
-D a-stuten.ads		20230508121439 33c54060 ada.strings.utf_encoding%s
-D a-suezst.ads		20230508121439 1161e3f6 ada.strings.utf_encoding.wide_wide_strings%s
-D a-suezst.adb		20230508121439 d3d86a95 ada.strings.utf_encoding.wide_wide_strings%b
-D a-unccon.ads		20230508121439 0e9b276f ada.unchecked_conversion%s
-D interfac.ads		20230508121439 edec285f interfaces%s
-D system.ads		20230508121439 a2da961d system%s
-D s-exctab.ads		20230508121439 91bef6ef system.exception_table%s
-D s-parame.ads		20230508121439 d494a4a6 system.parameters%s
-D s-secsta.ads		20230508121439 62cd9202 system.secondary_stack%s
-D s-stalib.ads		20230508121439 1c9580f6 system.standard_library%s
-D s-stoele.ads		20230508121439 6d8e1ff4 system.storage_elements%s
-D unchconv.ads		20230508121439 ca2f9e18 unchecked_conversion%s
+D ada.ads		20240521074738 76789da1 ada%s
+D a-string.ads		20240521074738 90ac6797 ada.strings%s
+D a-stuten.ads		20240521074738 c6ced0ae ada.strings.utf_encoding%s
+D a-suezst.ads		20240521074738 1161e3f6 ada.strings.utf_encoding.wide_wide_strings%s
+D a-suezst.adb		20240521074738 d3d86a95 ada.strings.utf_encoding.wide_wide_strings%b
+D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
+D interfac.ads		20240521074738 15f799c2 interfaces%s
+D system.ads		20240521074738 426dafb8 system%s
+D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
+D s-parame.ads		20240904144414 1f39ba92 system.parameters%s
+D s-secsta.ads		20240521074738 578279f5 system.secondary_stack%s
+D s-stalib.ads		20240521074738 1c9580f6 system.standard_library%s
+D s-stoele.ads		20240521074738 ab5468e4 system.storage_elements%s
 G a e
 G c Z s b [encode ada__strings__utf_encoding__wide_wide_strings 28 13 none]
 G c Z s b [encode ada__strings__utf_encoding__wide_wide_strings 35 13 none]
@@ -53,9 +52,9 @@ X 3 a-stuten.ads
 88a4*BOM_16BE{45A12} 5|110r45
 92a4*BOM_16LE{45A12} 5|112r45
 96a4*BOM_16{wide_string} 5|192r51 383r24
-108V13 To_Unsigned_8[14|20]{7|68M9} 5|84s18 120s15
-111V13 To_Unsigned_16[14|20]{7|71M9} 5|199s15 225s21
-114V13 To_Unsigned_32[14|20]{7|79M9} 5|316s15 392s15
+108V13 To_Unsigned_8[6|20]{7|69M9} 5|84s18 120s15
+111V13 To_Unsigned_16[6|20]{7|72M9} 5|199s15 225s21
+114V13 To_Unsigned_32[6|20]{7|80M9} 5|316s15 392s15
 122V13 From_UTF_16{45A12} 5|268s17
 130V13 To_UTF_16{62A12} 5|49s25
 139U14 Raise_Encoding_Error 5|81s13 88s16 114s10 133s13 162s13 219s16 229s19
@@ -87,36 +86,36 @@ X 5 a-suezst.adb
 62i7 Iptr{natural} 80r13 81r35 84r39 85m13 85r21 88r38 98m7 103r24 103r32
 . 105m10 105r18 110r25 110r33 112r25 112r33 114r32 119r13 120r36 121m10 121r18
 . 133r35 162r35
-65m7 C{7|68M9} 84m13 87r16 90r55 120m10 126r13 127r31 132r16 138r16 139r31
+65m7 C{7|69M9} 84m13 87r16 90r55 120m10 126r13 127r31 132r16 138r16 139r31
 . 145r16 146r31 153r16 154r31
-66m7 R{7|79M9} 90m16 90r33 127m13 139m13 146m13 154m13 166r51
+66m7 R{7|80M9} 90m16 90r33 127m13 139m13 146m13 154m13 166r51
 68U17 Get_Continuation 78b17 93l11 93t27 140s13 147s13 148s13 155s13 156s13
 . 157s13
 175a7 Result{wide_wide_string} 207m13 239m19 250r14
 178i7 Len{natural} 206m13 206r20 207r21 238m19 238r26 239r27 250r27
 181i7 Iptr{natural} 190m7 192r10 192r43 193m10 193r18 198r13 199r37 200m10
 . 200r18 218r16 219r38 225r43 226m16 226r24 229r41 246r35
-184m7 C{7|71M9} 199m10 205r13 205r35 207r54 213r16 214r44 225m16 228r19 232r43
-185m7 R{7|79M9} 214m13 232m19 232r24 237m19 237r24 239r60
+184m7 C{7|72M9} 199m10 205r13 205r35 207r54 213r16 214r44 225m16 228r19 232r43
+185m7 R{7|80M9} 214m13 232m19 232r24 237m19 237r24 239r60
 278a7 Result{string} 298m10 307m10 361r14
 281i7 Len{natural} 297m10 297r17 298r18 308m10 310m10 361r27
-284m7 C{7|79M9} 316m10 321r13 322r20 327r16 328r49 329r37 335r16 335r38 336r49
+284m7 C{7|80M9} 316m10 321r13 322r20 327r16 328r49 329r37 335r16 335r38 336r49
 . 338r35 339r37 344r16 346r35 348r35 350r35 352r23
 287U17 Store 287>24 288r22 295b17 299l11 299t16 322s13 328s13 329s13 336s13
 . 337s13 339s13 345s13 347s13 349s13 351s13
-287m24 C{7|79M9} 295b24 298r41
+287m24 C{7|80M9} 295b24 298r41
 315i11 Iptr{integer} 316r37 357r35
 370a7 Result{3|62A12} 383m10 399m13 414m13 417m13 426r14
 374i7 Len{integer} 384m10 386m10 398m13 398r20 399r21 413m13 413r20 414r21
 . 416m13 416r20 417r21 426r27
-377m7 C{7|79M9} 392m10 397r13 397r38 399r49 410r16 411m13 411r18 414r60 417r60
+377m7 C{7|80M9} 392m10 397r13 397r38 399r49 410r16 411m13 411r18 414r60 417r60
 391i11 Iptr{integer} 392r37 422r35
 X 7 interfac.ads
-38K9*Interfaces 5|33r8 7|231e15
-68M9*Unsigned_8 5|65r11
-71M9*Unsigned_16 5|184r11
-79M9*Unsigned_32 5|66r11 90r42 127r18 139r18 146r18 154r18 185r11 214r31
+38K9*Interfaces 5|33r8 7|232e15
+69M9*Unsigned_8 5|65r11
+72M9*Unsigned_16 5|184r11
+80M9*Unsigned_32 5|66r11 90r42 127r18 139r18 146r18 154r18 185r11 214r31
 . 232r30 284r11 287r28 295r28 377r11
-139V13*Shift_Left{79M9} 5|90s21 214s18
-144V13*Shift_Right{79M9} 5|328s36 336s36 338s22 346s22 348s22 350s22
+140V13*Shift_Left{80M9} 5|90s21 214s18
+145V13*Shift_Right{80M9} 5|328s36 336s36 338s22 346s22 348s22 350s22
 
