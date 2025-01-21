@@ -204,7 +204,7 @@ PREPARE_ITEM_LIST:
 			H	=> TO_HDL(
 					CONTROLS.NEW_CONTROL( DREC.WIN, SRC.BOUNDS,
 						STR.S( 1 .. INTEGER( STR.LEN ) ),
-						PROC_ID => SHORT( VARIANT'POS( PUSH_BUTTON ) )
+						PROC_ID => PUSH_BUTTON
 					)
 				   )
 			);
@@ -215,7 +215,7 @@ PREPARE_ITEM_LIST:
 			H	=> TO_HDL(
 					CONTROLS.NEW_CONTROL( DREC.WIN, SRC.BOUNDS,
 						STR.S( 1 .. INTEGER( STR.LEN ) ),
-						PROC_ID => SHORT( VARIANT'POS( CHECK_BOX ) )
+						PROC_ID => CHECK_BOX
 					)
 				   )
 			);
@@ -226,7 +226,7 @@ PREPARE_ITEM_LIST:
 			H	=> TO_HDL(
 					CONTROLS.NEW_CONTROL( DREC.WIN, SRC.BOUNDS,
 						STR.S( 1 .. INTEGER( STR.LEN ) ),
-						PROC_ID => SHORT( VARIANT'POS( RADIO_BUTTON ) )
+						PROC_ID => RADIO_BUTTON
 					)
 				   )
 			);

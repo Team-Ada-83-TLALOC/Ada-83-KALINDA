@@ -872,145 +872,178 @@ end	ON_LINE;
 
 
 
-
-procedure				CALC_BOX				( OF_LIST :FLIST )
-is
-  ENGLOBANT	: RECT			:= ( (0,0), (0,0) );					--| L ENGLOBANT A CALCULER INIT VIDE
-  TDL		: FLISTS.TABLE_ELEMENTS	renames OF_LIST.all.all.T;
-begin
-  for NELT in TDL'range loop										--| POUR TOUS LES ELEMENTS
-    declare
-      FI		: FINFO		renames TDL(NELT).INFO;						--| RENOMMAGE COMMODE
-    begin
-      if not FI.FLAGS( INVISIBLE ) then									--| SI L'ELEMENT EST VISIBLE
-        declare
-          RECTELT	: RECT	:= BOX( (OF_LIST, NELT) );							--| CALCULER SON ENGLOBANT NON SITUE
-        begin
-          DRAW.OFFSET_RECT( RECTELT, FI.ICON_LOCUS );							--| LE PLACER EN POSITION AU LIEU DE L ICONE
-          ENGLOBANT:= DRAW.UNION_RECT( ENGLOBANT, RECTELT );						--| ENGLOBANT DE L'EXISTANT ET DU NOUVEAU
-        end;
+				--------
+	procedure			CALC_BOX				( OF_LIST :FLIST )
+  is				--------
+    ENGLOBANT	: RECT			:= ( (0,0), (0,0) );
+    TDL		: FLISTS.TABLE_ELEMENTS	renames OF_LIST.all.all.T;
+  begin
+    for NELT in TDL'range loop
+      declare
+        FI		: FINFO		renames TDL( NELT ).INFO;
+      begin
+        if not FI.FLAGS( INVISIBLE ) then
+	declare
+	  RECTELT		: RECT	:= BOX( ( OF_LIST, NELT ) );
+	begin
+	  DRAW.OFFSET_RECT( RECTELT, FI.ICON_LOCUS );
+	  ENGLOBANT := DRAW.UNION_RECT( ENGLOBANT, RECTELT );
+	end;
       end if;
     end;
   end loop;
-  OF_LIST.all.all.E.BOX := ENGLOBANT;									--| ACTUALISER L ENGLOBANT
+  OF_LIST.all.all.E.BOX := ENGLOBANT;
 
 end	CALC_BOX;
+	--------
 
 
-
-
+				-------------
 	procedure			OPEN_ELEMENTS			( IN_LIST :FLIST )
-is
-  SAVE_PORT	: GRAF_PORT	:= GET_PORT;
-         -- SL	: SECTION		:= INLIST.SEC;
-
-
-	procedure		BUILD_DIR_LIST( PARENT_LIST :FLIST; DIR_IDX :FELT_IDX; BUILT_LIST: in out FLIST; WRECT :RECT )
-is
-  DIR_ELT		: FLIST_ELT	renames PARENT_LIST.all.all.T( DIR_IDX );
-  DIR_NAME	: STRING		:= (DIR_ELT.FILNAM.S( 1 .. POSITIVE( DIR_ELT.FILNAM.LEN ) );
-  PARENT_HDR	: FLIST_HDR	renames PARENT_LIST.all.all.E;
-  DIR_FOLDER	: FOLDER		:= ACCESS_FOLDER( ":" & DIR_NAME, PARENT_HDR.FOLD );
-  CI		: CATINFO		:= GET_CAT_INFO( ":",  PARENT_HDR.FOLD, NATURAL( DIR_IDX ) );
-begin
-  BUILT_LIST := FLISTS.NEW_TABLE( 1, FELT_IDX( CI.VALENCE ) );
-  for N in BUILT_LIST.all.all.T'RANGE loop
-    declare
-      ECI		: CATINFO		:= GET_CAT_INFO( ":",  DIR_FOLDER, NATURAL( N ) );
-    begin
-      BUILT_LIST.all.all.T( N ).NAME :=
-      GET_F_INFO( PATH_NAME :STRING; FROM_FOLDER :FOLDER; BUILT_LIST.all.all.T( N ).INFO );
-
-    end;
-  end loop;
-end	BUILD_DIR_LIST;
-
-
-
-      --|	PROCEDURE PLACELESNONPLACES
-      --PROCEDURE PLACELESNONPLACES (HLIST: FLIST; SL: SECTION; NBELTSEFFECTIF: Z32; WPORTRECT: RECT);
-      --  VAR EL: ELTLISTE; INDEX: Z32; WMP: HGRAF_PORT;
-      --BEGIN
-      --  EL:= @SL^^.ELT0;				--| POINTER LE PREMIER ELEMENT DE LA LISTE
-      --  FOR INDEX:= 1 TO NBELTSEFFECTIF DO BEGIN			--| POUR TOUS LES ELEMENTS
-      --    IF (Z32(EL^.FI.FDLOCATION) = $80008000) THEN BEGIN			--| SI L'ELEMENT N'A PAS DE LIEU
-      --      IF (HLIST = LISTOFDESKTOP) THEN BEGIN
-      --        _GETWMGRPORT(WMP); WPORTRECT:= WMP^^.PORTRECT;
-      --      END
-      --      ELSE BEGIN
-      --        WITH WPORTRECT DO BEGIN RIGHT:= RIGHT - SCROLLBARWIDTH +1; BOTTOM:= BOTTOM - SCROLLBARWIDTH +1; END;--| DIMINUER LE RECTANGLE PORT DE FENETRE DES BARRES DE DEFILEMENT ET LE TRANSLATER AVEC TOPLEFT EN 0,0
-      --      END;
-      --      EL^.FI.FDLOCATION:= _NEWLOCINLIST(HLIST, EL, WPORTRECT);		--| DONNER UN NOUVEL EMPLACEMENT FENETRE DANS LE RECTANGLE FENETRE
-      --      BSET(SL^^.FLAGS, MODIFIEDBIT);				--| INDIQUER QUE LA LISTE SERA A INSCRIRE
-      --      BSET(EL^.FI.FDFLAGS, MODIFIEDBIT);			--| INDIQUER QUE L'ELEMENT SERA A INSCRIRE
-      --    END;
-      --    EL:= ELTLISTE( ADR(EL) + SIZEOF(LISTELT) - SIZEOF(LISTELT.FDNAME) + LENGTH(EL^.FDNAME)+1);	--| AVANCER AU SUIVANT
-      --  END;
-      --END;
-      --|-------------------------------------------------------------------------------------------------
-      --|	PROCEDURE CREEBARRES
-      --PROCEDURE CREEBARRES (LBDEFENETRE: FLIST; HW: HWINDOW);
-      --  VAR APR: ARECT; BOUNDSRECT: RECT; TITREVIDE: U1; INVISIBLE: BIN; HBARREVERTIC, HBARREHORIZ: HCONTROL;
-      --BEGIN
-      --  APR:= @HW^^.PORT.PORTRECT; 				--| POINTER LE PORTRECT COMME RECTANGLE DE TRACE A PRIORI
-      --  TITREVIDE:= 0; INVISIBLE:= 0;
-      --  WITH LBDEFENETRE^^ DO BEGIN
-      --| CREER UNE BARRE VERTICEL INVISIBLE POUR LE MOMENT
-      --    WITH BOUNDSRECT DO BEGIN
-      --      RIGHT:= APR^.RIGHT +1; LEFT:= RIGHT - SCROLLBARWIDTH;
-      --      TOP:= APR^.TOP -1; BOTTOM:= APR^.BOTTOM - SCROLLBARWIDTH +2;
-      --    END;
-      --    HBARREVERTIC:= _NEWCONTROL (HW, @BOUNDSRECT, ACHN(@TITREVIDE), INVISIBLE, 0, 0, 0, SCROLLBARPROC, 0);
-      --| CREER UNE BARRE HORIZONTEL INVISIBLE POUR LE MOMENT
-      --    WITH BOUNDSRECT DO BEGIN
-      --      BOTTOM:= APR^.BOTTOM +1; TOP:= BOTTOM - SCROLLBARWIDTH;
-      --      LEFT:= APR^.LEFT -1; RIGHT:= APR^.RIGHT - SCROLLBARWIDTH +2;
-      --    END;
-      --    HBARREHORIZ:= _NEWCONTROL (HW, @BOUNDSRECT, ACHN(@TITREVIDE), INVISIBLE, 0, 0, 0, SCROLLBARPROC, 0);
-      --  END;
-      --END;
-
-
-	procedure		CREE_FENETRE		( HLISTORIGINE : FLIST;
-						  WRECT	     : RECT;
-						  POUR_EL	     :in out FLIST_ELT;
-						  LEDIRID	     : FELT_IDX;
-						  LBDEFENETRE  : FLIST;
-						  NUMEROELT    : FELT_IDX )
+				-------------
   is
-    WIN_NAME	:constant STRING	:= POUR_EL.NAME.S( 1 .. INTEGER( POUR_EL.NAME.LEN ) );
-    NW		: WINDOW		:= NEW_WINDOW( WRECT, WIN_NAME );					--| CREER LA FENETRE POUR LE FOLDER (UN UPDATEEVENT EST GENERE POUR TRACER LE CONTENU)
-    WI		: WIN_INFO	:= WIN_INFO( WINFOS.NEW_HANDLE );
-    FLHDR		: FLIST_HDR	renames LBDEFENETRE.all.all.E;
-  begin
-    SET_W_REF_CON( NW, TO_HDL( WI ) );
-    WI.all.all.O       := ( FOLDER_WIN, HLISTORIGINE );
-    FLHDR.DRAW_PORT    := PORT_OF( NW );								--| LA FENETRE DONNE SON PORT POUR LE TRACE
-    FLHDR.EDIT_NAME    := null;
-    FLHDR.ORIG_ELT_IDX := LEDIRID;
-    LISTS.CUR_LIST     := LBDEFENETRE;									--| LA LISTE COURANTE EST CELLE DE LA FENETRE OUVERTE
-    SET_ORIGIN( POUR_EL.INFO.SCROLL_POS );								--| PLACER LE PORTRECT EN FONCTION DE LA POSITION DE DEROULEMENT POUR LE TRACE
---  CREEBARRES( LBDEFENETRE, NW );									--| CREER LES BARRES DE DEFILEMENT
-    POUR_EL.INFO.WIN := NW;										--| INDIQUER LA FENETRE OUVERTE DE L'ELEMENT EL
+	SAVE_PORT		: GRAF_PORT	:= GET_PORT;
 
-  end	CREE_FENETRE;
 
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE TROUVE_CREATEUR
-procedure TROUVE_CREATEUR ( CREATEUR :OS_TYPE; DIRID :in out FOLDER; NOMEXE :in out FILNAM; AB:in out NOYAU.PROG ) is
-   --  LABEL VOLUMESUIVANT, FIN;
+			--------------
+    procedure		BUILD_DIR_LIST		( PARENT_LIST	:FLIST;
+						  DIR_IDX		:FELT_IDX;
+						  BUILT_LIST	:in out FLIST;
+						  WRECT		:RECT )
+			--------------
+    is
+      DIR_ELT	: FLIST_ELT	renames PARENT_LIST.all.all.T( DIR_IDX );
+      PARENT_HDR	: FLIST_HDR	renames PARENT_LIST.all.all.E;
+      PARENT_CI	: CATINFO		:= GET_CAT_INFO( ":",  PARENT_HDR.FOLD, NATURAL( DIR_IDX ) );
+      DIR_NAME	:constant STRING	:= DIR_ELT.NAME.S( 1 .. POSITIVE( DIR_ELT.NAME.LEN ) );
+      DIR_FOLDER	: FOLDER		:= ACCESS_FOLDER( ":" & DIR_NAME, PARENT_HDR.FOLD );
+    begin
+      BUILT_LIST := FLISTS.NEW_HANDLE( NATURAL( PARENT_CI.VALENCE ) );
+      for N in BUILT_LIST.all.all.T'RANGE loop
+        declare
+	ECI		: CATINFO		:= GET_CAT_INFO( ":",  DIR_FOLDER, NATURAL( N ) );
+        begin
+	GET_F_INFO( ":", DIR_FOLDER, BUILT_LIST.all.all.T( N ).INFO );
+        end;
+      end loop;
+
+    end	BUILD_DIR_LIST;
+	--------------
+
+
+			----------------
+    procedure		BUILD_TRASH_LIST		( WRECT :RECT )
+    is			----------------
+    begin
+      if TRASH_LIST = null then
+        TRASH_LIST := FLISTS.NEW_HANDLE( 0 );
+      end if;
+
+    end	BUILD_TRASH_LIST;
+	----------------
+
+
+			-----------------
+    procedure		PLACELESNONPLACES		( FL :FLIST; WRECT :in out RECT )
+			-----------------
+    is
+      FLO	: FLISTS.OBJET	renames FL.all.all;
+    begin
+      for NELT in FLO.T'range loop
+        if FLO.T(  NELT ).INFO.ICON_LOCUS = (-32768, -32768) then
+ 
+          if FL = DESKTOP_LIST then
+	  WRECT := GET_W_MGR_PORT.all.all.O.PORT_RECT;
+          else
+ 	  WRECT.BOT_RIGHT.H := WRECT.BOT_RIGHT.H - SCROLLER_WIDTH +1;
+	  WRECT.BOT_RIGHT.V := WRECT.BOT_RIGHT.V - SCROLLER_WIDTH +1;
+	end if;
+
+	FLO.T(  NELT ).INFO.ICON_LOCUS := NEW_LOC_IN_LIST( FL, NELT, WRECT );
+	FLO.E.MODIFIED := TRUE;
+        end if;
+      end loop;
+
+    end	PLACELESNONPLACES;
+	-----------------
+ 
+
+			-----------
+    procedure		CREE_BARRES		( LBDEFENETRE :FLIST; HW :WINDOW )
+			-----------
+    is
+      HW_GRAF_REC		: GRAF_REC	renames PORT_OF( HW ).all.all.O;
+      HW_PORT_RECT		: RECT		:= PORT_OF( HW ).all.all.O.PORT_RECT;
+      PR_TOP		: SHORT		renames HW_PORT_RECT.TOP_LEFT.V;
+      PR_LEFT		: SHORT		renames HW_PORT_RECT.TOP_LEFT.H;
+      PR_BOT		: SHORT		renames HW_PORT_RECT.BOT_RIGHT.V;
+      PR_RIGHT		: SHORT		renames HW_PORT_RECT.BOT_RIGHT.H;
+    begin
+      declare
+        CONTROL_BOUNDS	: RECT	:= (
+				TOP_LEFT=> ( V=> PR_TOP,	H=> PR_RIGHT -SCROLLER_WIDTH ),
+				BOT_RIGHT=>( V=> PR_BOT -SCROLLER_WIDTH, H=> PR_RIGHT )
+				);
+        BARRE_VERTICALE	: CONTROL	:= NEW_CONTROL( HW, CONTROL_BOUNDS, "", SCROLL_BAR, VISIBLE=> FALSE );
+      begin null; end;
+
+      declare
+        CONTROL_BOUNDS	: RECT	:= (
+				TOP_LEFT=> ( V=> PR_BOT - SCROLLER_WIDTH, H=> PR_LEFT ),
+				BOT_RIGHT=>( V=> PR_BOT, H=>  PR_RIGHT - SCROLLER_WIDTH )
+				);
+        BARRE_HORIZONTALE	: CONTROL	:= NEW_CONTROL( HW, CONTROL_BOUNDS, "", SCROLL_BAR, VISIBLE=> FALSE );
+      begin null; end;
+
+    end	CREE_BARRES;
+	----------
+
+
+			------------
+    procedure		CREE_FENETRE		( HLISTORIGINE :FLIST;
+						  WRECT	     :RECT;
+						  POUR_EL	     :in out FLIST_ELT;
+						  LEDIRID	     :FELT_IDX;
+						  LBDEFENETRE  :FLIST )
+			------------
+    is
+      WIN_NAME	:constant STRING	:= POUR_EL.NAME.S( 1 .. INTEGER( POUR_EL.NAME.LEN ) );
+      NW		: WINDOW		:= NEW_WINDOW( WRECT, WIN_NAME );					--| CREER LA FENETRE POUR LE FOLDER (UN UPDATEEVENT EST GENERE POUR TRACER LE CONTENU)
+      WI		: WIN_INFO	:= WIN_INFO( WINFOS.NEW_HANDLE );
+      FLHDR	: FLIST_HDR	renames LBDEFENETRE.all.all.E;
+    begin
+      SET_W_REF_CON( NW, TO_HDL( WI ) );
+      WI.all.all.O       := ( FOLDER_WIN, HLISTORIGINE );
+      FLHDR.DRAW_PORT    := PORT_OF( NW );								--| LA FENETRE DONNE SON PORT POUR LE TRACE
+      FLHDR.EDIT_NAME    := null;
+      FLHDR.ORIG_ELT_IDX := LEDIRID;
+      LISTS.CUR_LIST     := LBDEFENETRE;								--| LA LISTE COURANTE EST CELLE DE LA FENETRE OUVERTE
+      SET_ORIGIN( POUR_EL.INFO.SCROLL_POS );								--| PLACER LE PORTRECT EN FONCTION DE LA POSITION DE DEROULEMENT POUR LE TRACE
+      CREE_BARRES( LBDEFENETRE, NW );									--| CREER LES BARRES DE DEFILEMENT
+      POUR_EL.INFO.WIN := NW;										--| INDIQUER LA FENETRE OUVERTE DE L'ELEMENT EL
+
+    end	CREE_FENETRE;
+	------------
+
+
+			---------------
+    procedure		TROUVE_CREATEUR		( CREATEUR	:OS_TYPE;
+						  DIRID		:in out FOLDER;
+						  NOMEXE		:in out FILNAM;
+						  AB		:in out NOYAU.PROG )
+    is
    --  VAR SIGNATURE: OS_TYPE;
-  OLDCURRESFILE: FILES.FILE_TYPE; -- PB: PARAMBLOCKREC_; ERR: ERREUR;
+      OLDCURRESFILE		: FILES.FILE_TYPE; -- PB: PARAMBLOCKREC_; ERR: ERREUR;
    --    HDLVERS: HDL; LONGCHNVERS: Z32; AINFOEXE: ADR; EXEDIRID: Z32; ACHN_NOM: ACHN;
-begin
-  AB := NOYAU.FIND_PROG ( CREATEUR );				--| CHERCHER SI LE PROGRAMME A DEJA ETE LANCE
-  OLDCURRESFILE := CUR_RES_FILE;				--| CONSERVER LA REFERENCE DU FICHIER RESSOURCE EN COURS
+    begin
+      AB := NOYAU.FIND_PROG ( CREATEUR );				--| CHERCHER SI LE PROGRAMME A DEJA ETE LANCE
+      OLDCURRESFILE := CUR_RES_FILE;				--| CONSERVER LA REFERENCE DU FICHIER RESSOURCE EN COURS
    --  VOLID:= -1; DIRID:= -1; NOMEXE[0]:= CHR(0);			--| VELURS SI L'ON NE TROUVE RIEN
    --  WITH PB DO BEGIN					--| PREPARER LE BLOC POUR LE _PB_GETVINFO
    --    PBASYNC:= FALSE; PBCOMPLETION:= NIL; PBINDEX:= 0;
    --  END;
 VOLUMESUIVANT:
-  loop
+      loop
    --  INC(PB.PBINDEX);					--| INDICE DU VOLUME A CONSIDERER				--| PASSER AU VOLUME SUIVANT
    --  ERR := _PB_GETVOLINFO(@PB);			--| TENTER DE PRENDRE SES INFORMATIONS, TERMINER S'IL Y A ERREUR
    --  IF (PB.VOLDESKTOPREFNUM <> -1) THEN BEGIN			--| S'IL Y A UN DESKTOP
@@ -1023,48 +1056,47 @@ VOLUMESUIVANT:
    --      ACHN_NOM:= ACHN(AINFOEXE + SIZEOF(Z32));			--| POINTER LA CHAINE NOM DE L'EXECUTABLE
    --      VOLID:= PB.PBVOLID; DIRID:= EXEDIRID;			--| DONNER LE VOLID ET LE DIRID
    --      _BLOCKMOVE(ADR(ACHN_NOM), ADR(@NOMEXE), AU1(ACHN_NOM)^ +1);		--| RECOPIER LE NOM
-    exit;   --      GOTO FIN;					--| TERMINER
+      exit;   --      GOTO FIN;					--| TERMINER
    --    END IF;
    --  END IF;
-  end loop VOLUMESUIVANT;				--| ESSAYER UN AUTRE VOLUME
+      end loop VOLUMESUIVANT;				--| ESSAYER UN AUTRE VOLUME
 
    --FIN:
    --  _USERESFILE(OLDCURRESFILE);				--| SE REMETTRE SUR LE FICHIER RESSOURCE DU DEPART
-  end TROUVE_CREATEUR;
-  --|-------------------------------------------------------------------------------------------------
-  --|	PROCEDURE TRAITE_UN_MORCEAU
-  --|-------------------------------------------------------------------------------------------------
-  procedure TRAITE_UN_MORCEAU ( DL :FLIST ) is
+    end	TROUVE_CREATEUR;
+  	---------------
+
+			-----------------  
+    procedure		TRAITE_UN_MORCEAU		( DL :FLIST )
+    is			-----------------
   -- USE  ICONS;
-  begin
+    begin
 TRAITE_LES_ELEMENTS:
-    for NELT in DL.all.all.T'range loop									--| PARCOURS SUR LES INDEX D'ELEMENTS DE LA LISTE
-
+      for NELT in DL.all.all.T'range loop
 TRAITE_UN_ELEMENT:
-      declare
-        DII	: FINFO	renames DL.all.all.T( NELT ).INFO;
-      begin
-        if DII.FLAGS( SELECTED ) then									--| SI L'ELEMENT EST SELECTIONNE
+        declare
+	DII	: FINFO	renames DL.all.all.T( NELT ).INFO;
+        begin
+	if DII.FLAGS( SELECTED ) then
 
-          if DII.ELTYP = FILE_ELT then									--| C'EST UN FICHIER OU UN EXE
---
---	CAS DE SELECTION D UN FICHIER DATA OU D UN EXECUTABLE (FICHIER EXE)
---
-TRAITE_FICHIER: 
-            declare
-              AB		: NOYAU.PROG;
-              CREATFOLD	: FOLDER;
-              NOMEXE	: FILNAM;
-              use NOYAU;           
-            begin
-              if DII.FILETYPE /= "APPL" then								--| SI C'EST UN FICHIER (PAS UNE APPLICATION)
-                TROUVE_CREATEUR ( DII.CREATOR, CREATFOLD, NOMEXE, AB );					--| TROUVER LES PARAMETRES DE L'EXECUTABLE CREATEUR
-                if AB = NOYAU.NO_PROG then								--| SI LE PROGRAMME CREATEUR N EST PAS LANCE
-                  null;
+	  if DII.ELTYP = FILE_ELT then
+
+				--------------
+				TRAITE_FICHIER: 
+	    declare
+	      AB		: NOYAU.PROG;
+	      CREATFOLD	: FOLDER;
+	      NOMEXE	: FILNAM;
+	      use NOYAU;           
+	    begin
+	      if DII.FILETYPE /= "APPL" then								--| SI C'EST UN FICHIER (PAS UNE APPLICATION)
+	        TROUVE_CREATEUR( DII.CREATOR, CREATFOLD, NOMEXE, AB );					--| TROUVER LES PARAMETRES DE L'EXECUTABLE CREATEUR
+	        if AB = NOYAU.NO_PROG then								--| SI LE PROGRAMME CREATEUR N EST PAS LANCE
+		null;
              -- LAUNCH ( CREATFOLD, NOMEXE, AB );								--| LANCER L'APPLICATION
-                end if;
-                if not DII.FLAGS ( OPENED ) then								--| S'IL N'EST PAS DEJA OUVERT
-                  null;
+	        end if;
+	        if not DII.FLAGS ( OPENED ) then								--| S'IL N'EST PAS DEJA OUVERT
+		null;
 --                AMSG := GETMESSAGE; AMSG^.WHAT:= OPENEVENT;						--| PREPARER UN MESSAGE D'OUVERTURE POUR LA TACHE APPLICATION
 --                TAILLENOM := AU1(@EL^.FDNAME)^+1;							--| TAILLE DU NOM DE FICHIER
 --                HDLVOLDIRNOM := _NEWHANDLE(NIL, 2*SIZEOF(Z32) + TAILLENOM);					--| ALLOUER LA POIGNEE POUR LES COORDONNEES VOL DIR NOM DU FICHIER A OUVRIR
@@ -1073,64 +1105,75 @@ TRAITE_FICHIER:
 --                BLOCKMOVE ( ADR(@EL^.FDNAME), ADR(Z32(HDLVOLDIRNOM^)+2*SIZEOF(Z32)), TAILLENOM);			--| METTRE LE NOM
 --                AMSG^.PMESSAGE := HDLVOLDIRNOM;								--| ADJOINDRE LES COORDONNEES DU FICHIER A OUVRIR AU MESSAGE
 --                ERR := _SENDINTERRUPTMSG(@AB^.TACHEPRINCIPEL^.EVENTQUEUE, AQELEM(AMSG));			--| L'ENVOYER
-                end if;
+	        end if;
   --            COMMMUTEPAR_ATCB (AB^.TACHEPRINCIPEL);							--| REMETTRE LE PROGRAMME EN PREMIER PLAN
-              else											--| SI C'EST UN PROGRAMME
-                if not DII.FLAGS ( OPENED ) then								--| S'IL N'EST PAS DEJA OUVERT
-                  null;
+	      else											--| SI C'EST UN PROGRAMME
+	        if not DII.FLAGS ( OPENED ) then								--| S'IL N'EST PAS DEJA OUVERT
+		null;
            --     LAUNCH( SL.FOLD, DL.DFOLD.O.T(NELT).NAME, AB );						--| LE LANCER
-                end if;
-              end if;
-            end TRAITE_FICHIER;
+	      end if;
+	    end if;
+	  end	TRAITE_FICHIER;
+		--------------
 
 --		CAS DE SELECTION D UN DOSSIER, D UN VOLUME OU DE LA CORBEILLE
 
-          else											--| FOLDER, VOLUME OU CORBEILLE
-            if not DII.FLAGS( OPENED ) then								--| SI L'ELEMENT N'EST PAS OUVERT
+	else											--| FOLDER, VOLUME OU CORBEILLE
+            if not DII.FLAGS( OPENED ) then
 
-		TRAITE_FOLDER:
+				-------------
+				TRAITE_FOLDER:
               declare
                 WRECT	: RECT;
                 WPORTRECT	: RECT;
+	      LB		: FLIST;
               begin
                 if DII.ICON_ID = TOOL_UTILS.TRASH_ICON_ID then						--| LE CAS DE LA CORBEILLE EST SPECIAL CAR ELLE CONTIENT AUTANT DE MORCEAUX QUE DE VOLUMES MONTES
-                  null;
-  -- --              FOLDERCONTENT( FOLDERHAVING( NAME => "TRASHSTR", FOLDERBASE => NOFOLDER );			--| SI LA LISTE CORBEILLE N'EXISTE PAS, LA CREER
+	        WRECT.TOP_LEFT := (V=>400, H=>50); WRECT.BOT_RIGHT := (V=>460, H=>600);
+	        WPORTRECT := WRECT;
 
-                  WRECT.TOP_LEFT := (400, 50); WRECT.BOT_RIGHT := (460, 600);
-                  WPORTRECT := WRECT;
-                  OFFSET_RECT( WPORTRECT, DII.SCROLL_POS-WRECT.TOP_LEFT );					--| PLACER LE RECTANGLE SUR LE PLAN DE COORDONNEES DE LA LISTE				--| RECTANGLE DE LA FENETRE DU FOLDER
-                           -- --              PLACELESNONPLACES( TRASHLIST, TRASHLIST.SEC, WPORTRECT);
-                           -- --              LB := LISTOFTRASH;
-                else
---                BUILDDIRLIST( DL, NELT, LB, DII.WIN_PORT_RECT );						--| CONSTRUIRE LA LISTE TOUTE NEUVE DU FOLDER OUVERT
+	        BUILD_TRASH_LIST( WRECT );
+
+	        OFFSET_RECT( WPORTRECT, DII.SCROLL_POS - WRECT.TOP_LEFT );					--| PLACER LE RECTANGLE SUR LE PLAN DE COORDONNEES DE LA LISTE				--| RECTANGLE DE LA FENETRE DU FOLDER
+	        PLACELESNONPLACES( TRASH_LIST, WRECT );
+                  LB := TRASH_LIST;
+ 
+               else
+                  BUILD_DIR_LIST( DL, NELT, LB, DII.WIN_PORT_RECT );
                   WRECT := DII.WIN_PORT_RECT;
                 end if;
                 SHOW_OPENED ( (DL,NELT) );								--| INDIQUER L'OUVERTURE (AVANT DE CREER LA FENETRE CE QUI CHANGE DE PORT)
-	      CREE_FENETRE( DL, WRECT, EL, LEDIRID, LB, SL, NUMEROELT );					--| CREER UNE FENETRE POUR L'AFFICHAGE DU FOLDER
+	      CREE_FENETRE( DL, WRECT, DL.all.all.T( NELT ), DL.all.all.E.ORIG_ELT_IDX, LB );					--| CREER UNE FENETRE POUR L'AFFICHAGE DU FOLDER
                 MENUS.DISABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( OUVRIR ) );				--| UNE FENETRE EST OUVERTE, PLUS RIEN A OUVRIR
                 MENUS.ENABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( RANGE_WINDOW ) );			--| UNE FENETRE FOLDER PEUT ETRE RANGEE
                 if DL.all.all.T'LENGTH /= 0 then								--| SI LISTE NON VIDE
                   MENUS.ENABLE_ITEM( M_EDITION, ELT_MENU_EDITION'POS( TOUT_SELECTIONNER ) );			--| SELECTALL POSSIBLE
                 else MENUS.DISABLE_ITEM( M_EDITION, ELT_MENU_EDITION'POS( TOUT_SELECTIONNER ) );			--| S'IL N'Y A RIEN, PAS DE SELECTALL
                 end if;
+
               end	TRAITE_FOLDER;
+		-------------
 
             else BRING_TO_FRONT( DII.WIN );								--| L'ELEMENT EST DEJA OUVERT AMENER LA FENETRE EN PREMIER PLAN
             end if;
           end if;
         end if;
-      end TRAITE_UN_ELEMENT;
+
+      end	TRAITE_UN_ELEMENT;
+	-----------------
 
     end loop TRAITE_LES_ELEMENTS;
-  end TRAITE_UN_MORCEAU;
-      
-begin
-  SET_PORT( IN_LIST.all.all.E.DRAW_PORT );								--| CHANGER DE PORT DE TRACE EN CONSERVANT L'ANCIEN EST CONSERVE DANS SAVE_PORT
-  TRAITE_UN_MORCEAU( IN_LIST );
-  SET_PORT( SAVE_PORT );										--| RESTITUER L ANCIEN PORT
 
-end OPEN_ELEMENTS;
+  end	TRAITE_UN_MORCEAU;
+	-----------------
+
+begin
+  SET_PORT( IN_LIST.all.all.E.DRAW_PORT );
+  TRAITE_UN_MORCEAU( IN_LIST );
+  SET_PORT( SAVE_PORT );
+
+end	OPEN_ELEMENTS;
+	-------------
 
 
 

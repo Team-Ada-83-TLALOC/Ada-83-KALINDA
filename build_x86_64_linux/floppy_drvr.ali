@@ -50,7 +50,7 @@ Z system.tasking.stages%s  s-tassta.adb		s-tassta.ali
 W text_io%s		text_io.ads		text_io.ali
 W types%s		types.adb		types.ali
 
-U floppy_drvr%s		floppy_drvr.ads		c1246e4f EE NE OO PK IU
+U floppy_drvr%s		floppy_drvr.ads		f85dfc34 EE NE OO PK IU
 Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
 W kalinda%s		kalinda.adb		kalinda.ali
 W system%s		system.ads		system.ali
@@ -80,8 +80,8 @@ D floppy_drvr.adb	20241012140059 c24f676c floppy_drvr%b
 D interfac.ads		20240521074738 15f799c2 interfaces%s
 D i-c.ads		20240521074738 5c5a6c17 interfaces.c%s
 D i-cstrea.ads		20240521074738 e53d8b8e interfaces.c_streams%s
-D kalinda.ads		20250118200230 df10b695 kalinda%s
-D memory.ads		20250118105435 8f948dc2 memory%s
+D kalinda.ads		20250121105254 e66924ee kalinda%s
+D memory.ads		20250120201058 8f948dc2 memory%s
 D system.ads		20240521074738 426dafb8 system%s
 D s-atacco.ads		20240521074738 903317eb system.address_to_access_conversions%s
 D s-c_time.ads		20240904144414 535885c5 system.c_time%s
@@ -116,7 +116,7 @@ D s-traent.ads		20240521074738 c81cbf8c system.traceback_entries%s
 D s-unstyp.ads		20240521074738 fa2a7f59 system.unsigned_types%s
 D s-wchcon.ads		20240521074738 d9032363 system.wch_con%s
 D text_io.ads		20240521074738 21b2c898 text_io%s
-D types.ads		20241012140100 3299aef1 types%s
+D types.ads		20250120201058 3299aef1 types%s
 D unchconv.ads		20240521074738 ca2f9e18 unchecked_conversion%s
 G a e
 G c b b b [b floppy_drvr 6 9 none]
@@ -239,7 +239,7 @@ X 21 floppy_drvr.adb
 167A15 SOUS_BLOC{61|58A8}<integer> 168r35
 168a7 BLK_SRC_RELIQUAT{167A15} 168m69 168r69 171r44
 X 25 kalinda.ads
-11K41*KALINDA 20|1w21 2r21 25|1906e56
+11K41*KALINDA 20|1w21 2r21 25|1907e56
 123K41*DEVICES 20|9r7 17r35 21|52r36 67r36 25|240e40
 129I8*PERIPHERAL<61|37I8> 20|17r43 21r46 22r46 23r38 24r46 21|83r90 94r90
 . 106r90 143r90

@@ -39,7 +39,7 @@ W text_io%s		text_io.ads		text_io.ali
 W types%s		types.adb		types.ali  AD
 W unchecked_conversion%s
 
-U video_drvr%s		video_drvr.ads		23ed019b BN EE NE OO PK IU
+U video_drvr%s		video_drvr.ads		1a9493e0 BN EE NE OO PK IU
 Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
 W kalinda%s		kalinda.adb		kalinda.ali
 W types%s		types.adb		types.ali
@@ -66,8 +66,8 @@ D calendar.ads		20240521074738 2cb525cd calendar%s
 D interfac.ads		20240521074738 15f799c2 interfaces%s
 D i-c.ads		20240521074738 5c5a6c17 interfaces.c%s
 D i-cstrea.ads		20240521074738 e53d8b8e interfaces.c_streams%s
-D kalinda.ads		20250118200230 df10b695 kalinda%s
-D memory.ads		20250118105435 8f948dc2 memory%s
+D kalinda.ads		20250121105254 e66924ee kalinda%s
+D memory.ads		20250120201058 8f948dc2 memory%s
 D system.ads		20240521074738 426dafb8 system%s
 D s-atacco.ads		20240521074738 903317eb system.address_to_access_conversions%s
 D s-assert.ads		20240521074738 9c4520c7 system.assertions%s
@@ -118,7 +118,7 @@ D s-wchcon.ads		20240521074738 d9032363 system.wch_con%s
 D s-widuns.ads		20240521074738 866a5800 system.wid_uns%s
 D s-widthu.ads		20240521074738 b32f15e2 system.width_u%s
 D text_io.ads		20240521074738 21b2c898 text_io%s
-D types.ads		20241012140100 3299aef1 types%s
+D types.ads		20250120201058 3299aef1 types%s
 D unchconv.ads		20240521074738 ca2f9e18 unchecked_conversion%s
 D video_drvr.ads	20250115165327 ce6419ff video_drvr%s
 D video_drvr.adb	20241012140059 02ac636e video_drvr%b
@@ -199,7 +199,7 @@ X 18 asm_code.ads
 16b3*INTERRUPTIONS_ON{boolean} 78|658r30
 17b3*HALTED{boolean} 78|658r60
 X 23 kalinda.ads
-11K41*KALINDA 1906e56 77|5w13 13r15 15r49 16r49
+11K41*KALINDA 1907e56 77|5w13 13r15 15r49 16r49
 243K41*DRAW 536e37 77|13r23 15r57 16r57
 249i3*SCREEN_HEIGHT{75|25I11} 77|15r62
 250i3*SCREEN_WIDTH{75|25I11} 77|16r62

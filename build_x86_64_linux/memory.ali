@@ -61,7 +61,7 @@ D dispatch.ads		20250118210310 b1d12a75 dispatch%s
 D interfac.ads		20240521074738 15f799c2 interfaces%s
 D i-c.ads		20240521074738 5c5a6c17 interfaces.c%s
 D i-cstrea.ads		20240521074738 e53d8b8e interfaces.c_streams%s
-D memory.ads		20250118105435 8f948dc2 memory%s
+D memory.ads		20250120201058 8f948dc2 memory%s
 D memory.adb		20250118105425 62b12ed5 memory%b
 D memory-impl.adb	20250118105423 7e7b1f63 memory.impl
 D system.ads		20240521074738 426dafb8 system%s
@@ -104,7 +104,7 @@ D s-wchcon.ads		20240521074738 d9032363 system.wch_con%s
 D s-widuns.ads		20240521074738 866a5800 system.wid_uns%s
 D s-widthu.ads		20240521074738 b32f15e2 system.width_u%s
 D text_io.ads		20240521074738 21b2c898 text_io%s
-D types.ads		20241012140100 3299aef1 types%s
+D types.ads		20250120201058 3299aef1 types%s
 D unchconv.ads		20240521074738 ca2f9e18 unchecked_conversion%s
 G a e
 G c b b b [b memory 8 9 none]

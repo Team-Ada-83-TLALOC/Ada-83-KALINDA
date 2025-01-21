@@ -19,7 +19,8 @@ separate ( FINDER_CODE )
       	&	"Search"		& "/F(;"
       	&	"#;"
       	&	"Print Format;"
-      	&	"Print"		& "/P(";
+      	&	"Print"		& "/P("
+	;
 
   CHN_EDITION		: constant STRING	:=							--| CHAINE DE L ENTETE DE MENU EDITION
       		"Edition";
@@ -32,7 +33,8 @@ separate ( FINDER_CODE )
       	&	"Erase"		& "(;"
       	&	"Select All"	& "/A(;"
       	&	"#;"
-      	&	"Clipboard";
+      	&	"Clipboard"
+	;
 
   CHN_RANGEMENT		: constant STRING	:=							--| CHAINE DE L ENTETE DE MENU RANGEMENT
       		"Cleanup";
@@ -41,10 +43,11 @@ separate ( FINDER_CODE )
       	&	"Empty trash..."	& "(;"
       	&	"#;"
       	&	"Eject"		& "/E(;"
-      	&	"Initialize"	& ";"
+      	&	"Initialize"	& "(;"
       	&	"#;"
       	&	"Restart"		& ";"
-      	&	"Shutdown";
+      	&	"Shutdown"
+	;
 
 
 --______________________________________________________________________________________________________________________

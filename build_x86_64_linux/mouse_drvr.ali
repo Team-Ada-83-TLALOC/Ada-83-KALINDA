@@ -20,7 +20,7 @@ RV NO_ELABORATION_CODE
 RV NO_OBSOLESCENT_FEATURES
 RV MAX_TASKS=1
 
-U mouse_drvr%b		mouse_drvr.adb		adda884a OO PK IU
+U mouse_drvr%b		mouse_drvr.adb		94a31a31 OO PK IU
 W ada%s			ada.ads			ada.ali
 Z ada.io_exceptions%s	a-ioexce.ads		a-ioexce.ali
 Z ada.real_time%s	a-reatim.adb		a-reatim.ali
@@ -48,7 +48,7 @@ W text_io%s		text_io.ads		text_io.ali
 W types%s		types.adb		types.ali
 W video_drvr%s		video_drvr.adb		video_drvr.ali
 
-U mouse_drvr%s		mouse_drvr.ads		0cf6e15e EE NE OO PK IU
+U mouse_drvr%s		mouse_drvr.ads		358f7325 EE NE OO PK IU
 Z ada.strings.text_buffers%s  a-sttebu.adb	a-sttebu.ali
 W kalinda%s		kalinda.adb		kalinda.ali
 W system%s		system.ads		system.ali
@@ -74,8 +74,8 @@ D globales.ads		20241012140059 cbac58f2 globales%s
 D interfac.ads		20240521074738 15f799c2 interfaces%s
 D i-c.ads		20240521074738 5c5a6c17 interfaces.c%s
 D i-cstrea.ads		20240521074738 e53d8b8e interfaces.c_streams%s
-D kalinda.ads		20250118200230 df10b695 kalinda%s
-D memory.ads		20250118105435 8f948dc2 memory%s
+D kalinda.ads		20250121105254 e66924ee kalinda%s
+D memory.ads		20250120201058 8f948dc2 memory%s
 D mouse_drvr.ads	20241012140059 918bf873 mouse_drvr%s
 D mouse_drvr.adb	20241012140059 0ecaea4e mouse_drvr%b
 D sequenio.ads		20240521074738 46f09bdc sequential_io%s
@@ -114,7 +114,7 @@ D s-traent.ads		20240521074738 c81cbf8c system.traceback_entries%s
 D s-unstyp.ads		20240521074738 fa2a7f59 system.unsigned_types%s
 D s-wchcon.ads		20240521074738 d9032363 system.wch_con%s
 D text_io.ads		20240521074738 21b2c898 text_io%s
-D types.ads		20241012140100 3299aef1 types%s
+D types.ads		20250120201058 3299aef1 types%s
 D unchconv.ads		20240521074738 ca2f9e18 unchecked_conversion%s
 D video_drvr.ads	20250115165327 ce6419ff video_drvr%s
 G a e
@@ -172,7 +172,7 @@ X 16 asm_code.ads
 X 18 globales.ads
 7K49*GLOBALES 68e17 25|4w22
 X 22 kalinda.ads
-11K41*KALINDA 1906e56 24|1w14 2r6 25|4w13 5r6 35r15 56r9
+11K41*KALINDA 1907e56 24|1w14 2r6 25|4w13 5r6 35r15 56r9
 123K41*DEVICES 240e40 24|8r7 25|98r36 117r36
 129I8*PERIPHERAL<62|37I8> 24|10r35 14r38 25|131r90
 132I8*DRIVER<62|37I8> 24|12r32 13r32 25|95r88 114r88

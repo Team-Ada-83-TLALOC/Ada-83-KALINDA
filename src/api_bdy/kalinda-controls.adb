@@ -21,14 +21,14 @@ package body CONTROLS is
 
 --|#################################################################################################
 --|		FUNCTION NEW_CONTROL		(0)
-function NEW_CONTROL ( THE_WINDOW :WINDOW; BOUNDS_RECT :RECT; TITLE :STRING; PROC_ID :SHORT;
+function NEW_CONTROL ( THE_WINDOW :WINDOW; BOUNDS_RECT :RECT; TITLE :STRING; PROC_ID :VARIANT;
  		  VISIBLE :BOOLEAN := TRUE;
  		  VALUE :SHORT := 0; MIN :SHORT := 0; MAX :SHORT:= 1;
  		  REF_CON :MEMORY.HDL := null ) return CONTROL is
 
   JMP_TBL	: CONTROLS_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_CONTROLS );
 
-  function JMP_NEW_CONTROL ( THE_WINDOW :WINDOW; BOUNDS_RECT :RECT; TITLE :STRING; PROC_ID :SHORT;
+  function JMP_NEW_CONTROL ( THE_WINDOW :WINDOW; BOUNDS_RECT :RECT; TITLE :STRING; PROC_ID :VARIANT;
  		  VISIBLE :BOOLEAN := TRUE;
  		  VALUE :SHORT := 0; MIN :SHORT := 0; MAX :SHORT:= 1;
  		  REF_CON :MEMORY.HDL := null ) return CONTROL;
@@ -291,30 +291,39 @@ begin return JMP_GET_CTL_MAX ( OF_CONTROL ); end GET_CTL_MAX;
 pragma INLINE( GET_CTL_MAX );
 --|#################################################################################################
 
--- MISCELLANEOUS ROUTINES
 
---|#################################################################################################
---|		PROCEDURE SET_C_REF_CON		(22)
-procedure SET_C_REF_CON ( THE_CONTROL :CONTROL; DATA :LONG ) is
+			--  M I S C E L L A N E O U S   R O U T I N E S
 
-  JMP_TBL	: CONTROLS_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_CONTROLS );
 
-  procedure JMP_SET_C_REF_CON ( THE_CONTROL :CONTROL; DATA :LONG );
-  pragma INTERFACE ( ADA, JMP_SET_C_REF_CON ); for JMP_SET_C_REF_CON use at JMP_TBL( 22 );
+--(22)				-------------
+	procedure			SET_C_REF_CON	( THE_CONTROL :CONTROL; DATA :MEMORY.HDL )
+				-------------
+  is
+    procedure JMP_SET_C_REF_CON( THE_CONTROL :CONTROL; DATA :MEMORY.HDL );
+    JMP_TBL	: CONTROLS_TOC;		for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_CONTROLS );
+    pragma INTERFACE( ADA, JMP_SET_C_REF_CON );	for JMP_SET_C_REF_CON use at JMP_TBL( 22 );
 
-begin JMP_SET_C_REF_CON ( THE_CONTROL, DATA ); end SET_C_REF_CON;
-pragma INLINE( SET_C_REF_CON );
---|#################################################################################################
---|		FUNCTION GET_C_REF_CON		(23)
-function GET_C_REF_CON ( THE_CONTROL :CONTROL ) return LONG is
+  begin JMP_SET_C_REF_CON( THE_CONTROL, DATA );
 
-  JMP_TBL	: CONTROLS_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_CONTROLS );
+  end	SET_C_REF_CON;			pragma INLINE( SET_C_REF_CON );
+	-------------
 
-  function JMP_GET_C_REF_CON ( THE_CONTROL :CONTROL ) return LONG;
-  pragma INTERFACE ( ADA, JMP_GET_C_REF_CON ); for JMP_GET_C_REF_CON use at JMP_TBL( 23 );
 
-begin return JMP_GET_C_REF_CON ( THE_CONTROL ); end GET_C_REF_CON;
-pragma INLINE( GET_C_REF_CON );
+--(23)				-------------
+	function			GET_C_REF_CON	( THE_CONTROL :CONTROL ) return MEMORY.HDL
+				-------------
+is
+  function JMP_GET_C_REF_CON( THE_CONTROL :CONTROL ) return MEMORY.HDL;
+  JMP_TBL		: CONTROLS_TOC;		for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_CONTROLS );
+  pragma INTERFACE( ADA, JMP_GET_C_REF_CON );	for JMP_GET_C_REF_CON use at JMP_TBL( 23 );
+
+  begin return JMP_GET_C_REF_CON( THE_CONTROL );
+
+  end	GET_C_REF_CON;			pragma INLINE( GET_C_REF_CON );
+	-------------
+
+
+
 --|#################################################################################################
 --|		PROCEDURE SET_CTL_ACTION		(24)
 procedure SET_CTL_ACTION ( THE_CONTROL :CONTROL; ACTION_PROC :ADDRESS ) is

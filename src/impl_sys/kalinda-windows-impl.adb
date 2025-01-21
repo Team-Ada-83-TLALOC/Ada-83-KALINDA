@@ -1,97 +1,98 @@
---234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890
---        1         2         3         4         5         6         7         8         9         0         1         2         3         4         5         6
--- COPYRIGHT 2018		|      VINCENT.MORIN@UNIV-BREST.FR	|      GPL V3	|     HTTP://WWW.GNU.ORG/LICENCES/	|	|
------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--	Vincent MORIN		Universite de Bretagne Occidentale		2018-2025	Licence CC BY-SA 4.0
+--	1	2	3	4	5	6	7	8	9	10	11	12
+
+
 with UNCHECKED_CONVERSION, CALENDAR;
 with KALINDA, GLOBALES;
 
 separate( KALINDA.WINDOWS )
 --======================================================================================================================
 
-		package body			IMPL				is
+		package body			IMPL
 
 --======================================================================================================================
+is
   use SYSTEM, TYPES, MEMORY, NOYAU, DRAW, EVENTS, TOOL_UTILS;
---  WIN_DEACTIVE		: WINDOWS.WINDOW	:= NO_WINDOW;					--| LA FENETRE A DESACTIVER	
---  WIN_ACTIVATE		: WINDOWS.WINDOW	:= NO_WINDOW;					--| LA FENETRE A ACTIVER
+--  WIN_DEACTIVE		: WINDOWS.WINDOW	:= NO_WINDOW;						--| LA FENETRE A DESACTIVER	
+--  WIN_ACTIVATE		: WINDOWS.WINDOW	:= NO_WINDOW;						--| LA FENETRE A ACTIVER
 
 --  procedure SET_CONTROL_LIST_OF	( THE_WINDOW :WINDOW; DATA :MEMORY.HDL );				--| POUR CONTROLS
 --  function  CONTROL_LIST_OF		( THE_WINDOW :WINDOW )			return MEMORY.HDL;		--| POUR CONTROLS
 
 --   procedure SET_W_KIND		( THE_WINDOW :WINDOW; KIND :SBYTE );					--| POUR DIALOGS
 --   function  GET_W_KIND		( THE_WINDOW :WINDOW )			return SBYTE;		--| POUR DIALOGS
---   function  VISIBLE			( THE_WINDOW :WINDOW )			return BOOLEAN;		--| POUR DIALOGS
---   function  GET_W_STRUC_RGN		( THE_WINDOW :WINDOW )			return RGN_HDL;		--| POUR DIALOGS
+--   function  VISIBLE			( THE_WINDOW :WINDOW )			return BOOLEAN;	--| POUR DIALOGS
+--   function  GET_W_STRUC_RGN		( THE_WINDOW :WINDOW )			return RGN_HDL;	--| POUR DIALOGS
 
 
 -- INITIALIZATION AND ALLOCATION
 
-  function  GET_W_MGR_PORT					return GRAF_PORT;	--| (0)
-  function  NEW_WINDOW	( BOUNDS_RECT :RECT; TITLE :STRING; VISIBLE :BOOLEAN:= TRUE;		--| (1)
- 		  PROC_ID :SHORT:= 0; BEHIND :WINDOW:= NO_WINDOW;
- 		  GO_AWAY_FLAG :BOOLEAN:= TRUE; REF_CON :MEMORY.HDL:= null )	return WINDOW;
-  function  GET_NEW_WINDOW	( WINDOW_ID :SHORT; BEHIND :WINDOW )			return WINDOW;	--| (2)
-  procedure CLOSE_WINDOW	( THE_WINDOW :in out WINDOW );				--| (3)
-  procedure DISPOSE_WINDOW	( THE_WINDOW :in out WINDOW );				--| (4)
+  function  GET_W_MGR_PORT								return GRAF_PORT;	--| (0)
+  function  NEW_WINDOW	( BOUNDS_RECT :RECT; TITLE :STRING; VISIBLE :BOOLEAN:= TRUE;			--| (1)
+ 			  PROC_ID :SHORT:= 0; BEHIND :WINDOW:= NO_WINDOW;
+ 			  GO_AWAY_FLAG :BOOLEAN:= TRUE; REF_CON :MEMORY.HDL:= null )	return WINDOW;
+  function  GET_NEW_WINDOW	( WINDOW_ID :SHORT; BEHIND :WINDOW )				return WINDOW;	--| (2)
+  procedure CLOSE_WINDOW	( THE_WINDOW :in out WINDOW );						--| (3)
+  procedure DISPOSE_WINDOW	( THE_WINDOW :in out WINDOW );						--| (4)
 
 -- WINDOW_DISPLAY
 
-  procedure SET_W_TITLE	( THE_WINDOW :WINDOW; TITLE :STRING );				--| (5)
-  procedure GET_W_TITLE	( THE_WINDOW :WINDOW; TITLE :out STRING );			--| (6)
-  procedure SELECT_WINDOW	( THE_WINDOW :WINDOW );				--| (7)
-  procedure HIDE_WINDOW	( THE_WINDOW :WINDOW );				--| (8)
-  procedure SHOW_WINDOW	( THE_WINDOW :WINDOW );				--| (9)
-  procedure SHOW_HIDE	( THE_WINDOW :WINDOW; SHOW_FLAG :BOOLEAN );			--| (10)
-  procedure HILITE_WINDOW	( THE_WINDOW :WINDOW; F_HILITE :BOOLEAN );			--| (11)
-  procedure BRING_TO_FRONT	( THE_WINDOW :WINDOW );				--| (12)
-  procedure SEND_BEHIND	( THE_WINDOW, BEHIND_WINDOW :WINDOW );				--| (13)
-  function  FRONT_WINDOW					return WINDOW;	--| (14)
-  procedure DRAW_GROW_ICON	( THE_WINDOW :WINDOW );				--| (15)
+  procedure SET_W_TITLE	( THE_WINDOW :WINDOW; TITLE :STRING );						--| (5)
+  procedure GET_W_TITLE	( THE_WINDOW :WINDOW; TITLE :out STRING );					--| (6)
+  procedure SELECT_WINDOW	( THE_WINDOW :WINDOW );							--| (7)
+  procedure HIDE_WINDOW	( THE_WINDOW :WINDOW );							--| (8)
+  procedure SHOW_WINDOW	( THE_WINDOW :WINDOW );							--| (9)
+  procedure SHOW_HIDE	( THE_WINDOW :WINDOW; SHOW_FLAG :BOOLEAN );					--| (10)
+  procedure HILITE_WINDOW	( THE_WINDOW :WINDOW; F_HILITE :BOOLEAN );					--| (11)
+  procedure BRING_TO_FRONT	( THE_WINDOW :WINDOW );							--| (12)
+  procedure SEND_BEHIND	( THE_WINDOW, BEHIND_WINDOW :WINDOW );						--| (13)
+  function  FRONT_WINDOW								return WINDOW;	--| (14)
+  procedure DRAW_GROW_ICON	( THE_WINDOW :WINDOW );							--| (15)
 
 -- MOUSE LOCATION
 
-  procedure FIND_WINDOW	( THE_PT :POINT; WHICH_WINDOW :out WINDOW; PART :out WIN_ZONE );		--| (16)
-  function  TRACK_GO_AWAY	( THE_WINDOW :WINDOW; THE_PT :POINT )			return BOOLEAN;	--| (17)
+  procedure FIND_WINDOW	( THE_PT :POINT; WHICH_WINDOW :out WINDOW; PART :out WIN_ZONE );			--| (16)
+  function  TRACK_GO_AWAY	( THE_WINDOW :WINDOW; THE_PT :POINT )				return BOOLEAN;	--| (17)
 
 -- WINDOW MOVEMENT AND SIZING
 
-  procedure MOVE_WINDOW	( THE_WINDOW :WINDOW; PT_GLOBAL :POINT; FRONT :BOOLEAN );			--| (18)
-  procedure DRAG_WINDOW	( THE_WINDOW :WINDOW; START_PT :POINT; BOUNDS_RECT :RECT );			--| (19)
+  procedure MOVE_WINDOW	( THE_WINDOW :WINDOW; PT_GLOBAL :POINT; FRONT :BOOLEAN );				--| (18)
+  procedure DRAG_WINDOW	( THE_WINDOW :WINDOW; START_PT :POINT; BOUNDS_RECT :RECT );				--| (19)
   function  GROW_WINDOW	( THE_WINDOW :WINDOW; START_PT :POINT; SIZE_RECT :RECT )		return POINT;	--| (20)
-  procedure SIZE_WINDOW	( THE_WINDOW :WINDOW; WIDTH_HEIGHT :POINT; F_UPDATE :BOOLEAN );		--| (21)
+  procedure SIZE_WINDOW	( THE_WINDOW :WINDOW; WIDTH_HEIGHT :POINT; F_UPDATE :BOOLEAN );			--| (21)
 
 -- UPDATE REGION MAINTENANCE
 
-  procedure INVAL_RECT	( BAD_RECT :RECT );					--| (22)
-  procedure INVAL_RGN	( BAD_RGN :RGN_HDL );				--| (23)
-  procedure VALID_RECT	( GOOD_RECT :RECT );				--| (24)
-  procedure VALID_RGN	( GOOD_RGN :RGN_HDL );				--| (25)
-  procedure BEGIN_UPDATE	( THE_WINDOW :WINDOW );				--| (26)
-  procedure END_UPDATE	( THE_WINDOW :WINDOW );				--| (27)
+  procedure INVAL_RECT	( BAD_RECT :RECT );								--| (22)
+  procedure INVAL_RGN	( BAD_RGN :RGN_HDL );							--| (23)
+  procedure VALID_RECT	( GOOD_RECT :RECT );							--| (24)
+  procedure VALID_RGN	( GOOD_RGN :RGN_HDL );							--| (25)
+  procedure BEGIN_UPDATE	( THE_WINDOW :WINDOW );							--| (26)
+  procedure END_UPDATE	( THE_WINDOW :WINDOW );							--| (27)
 
 -- MISCELLANEOUS ROUTINES
 
-  procedure SET_W_REF_CON	( THE_WINDOW :WINDOW; DATA :MEMORY.HDL );			--| (28)
-  function  GET_W_REF_CON	( THE_WINDOW :WINDOW )			return MEMORY.HDL;	--| (29)
-  procedure SET_WINDOW_PIC	( THE_WINDOW :WINDOW; PIC : PIC_HDL );				--| (30)
-  function  GET_WINDOW_PIC	( THE_WINDOW :WINDOW )			return PIC_HDL;	--| (31)
-  function  PIN_RECT	( R :RECT; PT :POINT )			return POINT;	--| (32)
-  function  DRAG_GRAY_RGN	( THE_RGN :RGN_HDL; START_PT :POINT; LIMIT_RECT, SLOP_RECT :RECT;		--| (33)
- 		  AXIS :CONSTRAINT; ACTION_PROC :ADDRESS )		return POINT;
+  procedure SET_W_REF_CON	( THE_WINDOW :WINDOW; DATA :MEMORY.HDL );					--| (28)
+  function  GET_W_REF_CON	( THE_WINDOW :WINDOW )					return MEMORY.HDL;	--| (29)
+  procedure SET_WINDOW_PIC	( THE_WINDOW :WINDOW; PIC : PIC_HDL );						--| (30)
+  function  GET_WINDOW_PIC	( THE_WINDOW :WINDOW )					return PIC_HDL;	--| (31)
+  function  PIN_RECT	( R :RECT; PT :POINT )					return POINT;	--| (32)
+  function  DRAG_GRAY_RGN	( THE_RGN :RGN_HDL; START_PT :POINT; LIMIT_RECT, SLOP_RECT :RECT;			--| (33)
+ 		  AXIS :CONSTRAINT; ACTION_PROC :ADDRESS )				return POINT;
 
 -- LOW LEVEL ROUTINES
 
-  procedure CHECK_UPDATE	( THE_EVENT :out EVENT_RECORD );				--| (34)
-  procedure CLIP_ABOVE	( THE_WINDOW :WINDOW );				--| (35)
-  procedure SAVE_OLD	( THE_WINDOW :WINDOW );				--| (36)
-  procedure DRAW_NEW	( THE_WINDOW :WINDOW; UPDATE :BOOLEAN );			--| (37)
-  procedure PAINT_ONE	( THE_WINDOW :WINDOW; CLOBBERED_RGN :RGN_HDL );			--| (38)
-  procedure PAINT_BEHIND	( START_WINDOW :WINDOW; CLOBBERED_RGN :RGN_HDL );			--| (39)
-  procedure CALC_VIS	( THE_WINDOW :WINDOW );				--| (40)
-  procedure CALC_VIS_BEHIND	( START_WINDOW :WINDOW; CLOBBERED_RGN :RGN_HDL );			--| (41)
+  procedure CHECK_UPDATE	( THE_EVENT :out EVENT_RECORD );						--| (34)
+  procedure CLIP_ABOVE	( THE_WINDOW :WINDOW );							--| (35)
+  procedure SAVE_OLD	( THE_WINDOW :WINDOW );							--| (36)
+  procedure DRAW_NEW	( THE_WINDOW :WINDOW; UPDATE :BOOLEAN );					--| (37)
+  procedure PAINT_ONE	( THE_WINDOW :WINDOW; CLOBBERED_RGN :RGN_HDL );					--| (38)
+  procedure PAINT_BEHIND	( START_WINDOW :WINDOW; CLOBBERED_RGN :RGN_HDL );					--| (39)
+  procedure CALC_VIS	( THE_WINDOW :WINDOW );							--| (40)
+  procedure CALC_VIS_BEHIND	( START_WINDOW :WINDOW; CLOBBERED_RGN :RGN_HDL );					--| (41)
 
 
-  procedure INTERACTIVE_TSK_WINS_IN_FRONT;					--| (42)
+  procedure INTERACTIVE_TSK_WINS_IN_FRONT;								--| (42)
 
 
   WINDOWS_TOC		:constant DISPATCH.TOC ( 0..42 ) := (				--| TABLE DE SAUT
@@ -152,8 +153,8 @@ separate( KALINDA.WINDOWS )
 
   DESK_CONTENT, DESK_UPDATE	: RGN_HDL	:= NEW_RGN;					--| RGN_HDL CONTENU ET MISE A JOUR DU FOND DE BUREAU
 
-  function TO_TSK is new UNCHECKED_CONVERSION( NATURAL, TSK );
-  function TO_NAT is new UNCHECKED_CONVERSION( TSK, NATURAL );
+--  function TO_TSK is new UNCHECKED_CONVERSION( NATURAL, TSK );
+--  function TO_NAT is new UNCHECKED_CONVERSION( TSK, NATURAL );
 
 --|-------------------------------------------------------------------------------------------------
 --|	PROCEDURE CALL_CALC
@@ -213,7 +214,7 @@ procedure STD_DRAW_PROC ( FE :WINDOW; ZF :WIN_ZONE ) is
   RPG	: RECT	:= FE.all.all.O.CONT_RGN.all.all.E;					--| CADRE DU PORT DE LA FENETRE
   VAR_CODE	: SHORT	:= SHORT(WREC.VAR_CODE);
 
-  procedure STD_DRAW_GROW_ICON;		pragma INLINE(STD_DRAW_GROW_ICON);
+  procedure STD_DRAW_GROW_ICON;	pragma INLINE(STD_DRAW_GROW_ICON);
   procedure STD_DRAW_GO_AWAY;		pragma INLINE(STD_DRAW_GO_AWAY);
   procedure STD_DRAW_DOC;		pragma INLINE(STD_DRAW_DOC);
   procedure STD_DRAW_CADRE;		pragma INLINE(STD_DRAW_CADRE);
@@ -221,21 +222,21 @@ procedure STD_DRAW_PROC ( FE :WINDOW; ZF :WIN_ZONE ) is
   --|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   --|	PROCEDURE STD_DRAW_GROW_ICON
   procedure STD_DRAW_GROW_ICON is
-    HGG_CA	: POINT	:= RPG.BOT_RIGHT - (SCROLLER_WIDTH +1, SCROLLER_WIDTH +1);				--| ANGLE GAUCHE HAUT GLOBAL DE LA CASE D'AGRANDISSEMENT
-    RG	: RECT	:= ( HGG_CA + (3,3), HGG_CA + (SCROLLER_WIDTH -3, SCROLLER_WIDTH -3) );			--| CALCULER LE PREMIER RECTANGLE DU SYMBOLE DE RETAILLE
+    HGG_CA	: POINT	:= RPG.BOT_RIGHT - (SCROLLER_WIDTH, SCROLLER_WIDTH);				--| ANGLE GAUCHE HAUT GLOBAL DE LA CASE D'AGRANDISSEMENT
+    RG		: RECT	:= ( HGG_CA + (3,3), HGG_CA + (SCROLLER_WIDTH -3, SCROLLER_WIDTH -3) );		--| CALCULER LE PREMIER RECTANGLE DU SYMBOLE DE RETAILLE
   begin HIDE_CURSOR;
-    if  (VAR_CODE  = DOCUMENT)  then							--| SI L'ON A UNE FENETRE DOCUMENT AVEC BARRES DE DEFILEMENT	
-      MOVE_TO ( (V=> RPG.TOP_LEFT.V,    H=> HGG_CA.H) );						--| CALCULER, SE PLACER ET TRACER LA DIVISION DE DEFILEMENT COTE DROIT
+    if  (VAR_CODE  = DOCUMENT)  then									--| SI L'ON A UNE FENETRE DOCUMENT AVEC BARRES DE DEFILEMENT	
+      MOVE_TO ( (V=> RPG.TOP_LEFT.V,    H=> HGG_CA.H) );							--| CALCULER, SE PLACER ET TRACER LA DIVISION DE DEFILEMENT COTE DROIT
       LINE_TO ( (V=> RPG.BOT_RIGHT.V-1, H=> HGG_CA.H) );	
-      MOVE_TO ( (V=> HGG_CA.V,          H=> RPG.TOP_LEFT.H) );					--| CALCULER, SE PLACER ET TRACER LA DIVISION DE DEFILEMENT EN BAS
+      MOVE_TO ( (V=> HGG_CA.V,          H=> RPG.TOP_LEFT.H) );						--| CALCULER, SE PLACER ET TRACER LA DIVISION DE DEFILEMENT EN BAS
       LINE_TO ( (V=> HGG_CA.V,          H=> RPG.BOT_RIGHT.H-1) );	
     end if;
 
-    if  (WREC.HILITED)  then							--| SI LA FENETRE EST EN EXERGUE
-      FRAME_RECT ( RG );							--| TRACER LE PREMIER CARRE DU SYMBOLE	
+    if  WREC.HILITED  then										--| SI LA FENETRE EST EN EXERGUE
+      FRAME_RECT( RG );										--| TRACER LE PREMIER CARRE DU SYMBOLE	
       RG.BOT_RIGHT := RG.BOT_RIGHT - ((SCROLLER_WIDTH -6) / 2, (SCROLLER_WIDTH -6) / 2);				--| CALCULER LE SECOND CARRE DU SYMBOLE EN DEPLAÇANT LE POINT BAS DROIT
-      FRAME_RECT ( RG );							--| TRACER LE SECOND CARRE DU SYMBOLE	
-    else  FILL_RECT ( RG, PAT_WHITE );							--| SI LA FENETRE N'EST PAS ALLUMEE REMETTRE LA CASE DE RETAILLE EN BLANC	
+      FRAME_RECT( RG );										--| TRACER LE SECOND CARRE DU SYMBOLE	
+    else  FILL_RECT( RG, PAT_WHITE );									--| SI LA FENETRE N'EST PAS ALLUMEE REMETTRE LA CASE DE RETAILLE EN BLANC	
     end if;
     SHOW_CURSOR;
   end STD_DRAW_GROW_ICON;
@@ -258,17 +259,17 @@ procedure STD_DRAW_PROC ( FE :WINDOW; ZF :WIN_ZONE ) is
   --|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   --|	PROCEDURE STD_DRAW_DOC			
   procedure STD_DRAW_DOC is
-    RGF	: RECT	:= (RPG.TOP_LEFT-(V=> DRAG_BAR_HEIGHT, H=> 1), RPG.BOT_RIGHT+(1,1));			--| COORDONNEES DU RECTANGLE A HABILLER	
+    RGF	: RECT	:= (RPG.TOP_LEFT-(V=> DRAG_BAR_HEIGHT, H=> 1), RPG.BOT_RIGHT+(1,1));				--| COORDONNEES DU RECTANGLE A HABILLER	
   begin HIDE_CURSOR;
-    FRAME_RECT ( RGF );							--| ENCADRER LE RECTANGLE DE FENETRE	
-    MOVE_TO ( RPG.TOP_LEFT + (V=> -1, H=> 0) );						--| TRAIT DU BAS DE LA BARRE DE TIRAGE
-    LINE_TO ( (V=> RPG.TOP_LEFT.V-1, H=> RPG.BOT_RIGHT.H-1) );	
-    MOVE_TO ( (V=> RGF.TOP_LEFT.V+1, H=> RGF.BOT_RIGHT.H) );					--| SURLIGNAGE DU COTE DROIT (JUSTE A L'EXTERIEUR DU CADRE DE RECTANGLE GLOBAL)
-    LINE_TO ( RGF.BOT_RIGHT );
-    MOVE_TO ( (V=> RGF.BOT_RIGHT.V, H=> RGF.TOP_LEFT.H+1) );					--| SURLIGNAGE DU BAS
-    LINE_TO ( RGF.BOT_RIGHT );	
+    FRAME_RECT ( RGF );										--| ENCADRER LE RECTANGLE DE FENETRE	
+    MOVE_TO( RPG.TOP_LEFT + (V=> -1, H=> 0) );								--| TRAIT DU BAS DE LA BARRE DE TIRAGE
+    LINE_TO( (V=> RPG.TOP_LEFT.V-1, H=> RPG.BOT_RIGHT.H-1) );	
+    MOVE_TO( (V=> RGF.TOP_LEFT.V+1, H=> RGF.BOT_RIGHT.H) );							--| SURLIGNAGE DU COTE DROIT (JUSTE A L'EXTERIEUR DU CADRE DE RECTANGLE GLOBAL)
+    LINE_TO( RGF.BOT_RIGHT );
+    MOVE_TO( (V=> RGF.BOT_RIGHT.V, H=> RGF.TOP_LEFT.H+1) );							--| SURLIGNAGE DU BAS
+    LINE_TO( RGF.BOT_RIGHT );	
 
-    if WREC.HILITED then							--| SI LA FENETRE EST EN EXERGUE, TRACER LES RAYURES DE LA BARRE DE TIRAGE	
+    if WREC.HILITED then										--| SI LA FENETRE EST EN EXERGUE, TRACER LES RAYURES DE LA BARRE DE TIRAGE	
       declare
         H1	: SHORT renames RGF.TOP_LEFT.H;
         H2	: SHORT	:= RGF.BOT_RIGHT.H-1;
@@ -281,7 +282,7 @@ procedure STD_DRAW_PROC ( FE :WINDOW; ZF :WIN_ZONE ) is
         MOVE_TO ( (V=> V+12,H=> H1) ); LINE_TO ( (V=> V+12,H=> H2) );
         MOVE_TO ( (V=> V+14,H=> H1) ); LINE_TO ( (V=> V+14,H=> H2) );
       end;
-      if WREC.GO_AWAY_FLAG then							--| S'IL Y A UN CARRE DE FERMETURE, LE TRACER	
+      if WREC.GO_AWAY_FLAG then									--| S'IL Y A UN CARRE DE FERMETURE, LE TRACER	
         declare
           RG : RECT := ( RGF.TOP_LEFT+(V=> 3, H=> 8), RGF.TOP_LEFT+(V=> 16, H=> 21) );				--| CALCULER LE BOUT DES RAYURES A EFFACER A GAUCHE	
         begin
@@ -290,23 +291,23 @@ procedure STD_DRAW_PROC ( FE :WINDOW; ZF :WIN_ZONE ) is
       end if;
     end if;
 
-    if  (VAR_CODE = DOCUMENT)  then STD_DRAW_GROW_ICON;  end if;					--| EN PLUS ZONES AGRANDISSEMENT SI DOCUMENT
+    if  (VAR_CODE = DOCUMENT)  then STD_DRAW_GROW_ICON;  end if;						--| EN PLUS ZONES AGRANDISSEMENT SI DOCUMENT
 
     if STRS."/=" ( WREC.TITLE , null ) then
       declare
         NOM	: STRS.OBJET	renames WREC.TITLE.all.all;
       begin
-        if WREC.TITLE.all.all.E /= 0 then						--| S'IL Y A UNE CHAINE DE TITRE
+        if WREC.TITLE.all.all.E /= 0 then								--| S'IL Y A UNE CHAINE DE TITRE
 TRACE_TITRE:
           declare
-            ESPACETITRE	: SHORT := RGF.BOT_RIGHT.H - RGF.TOP_LEFT.H - 60;				--| NOMBRE DE PIXELS DISPONIBLES AU TITRE
+            ESPACETITRE	: SHORT := RGF.BOT_RIGHT.H - RGF.TOP_LEFT.H - 60;					--| NOMBRE DE PIXELS DISPONIBLES AU TITRE
           begin
-            if ESPACETITRE > 0 then							--| S'IL Y A DE LA PLACE
+            if ESPACETITRE > 0 then									--| S'IL Y A DE LA PLACE
               declare
-                LARGEURTITRE	: SHORT	:= TEXT_WIDTH ( NOM.T'ADDRESS, 0, NOM.E );			--| LARGEUR DU TITRE EN PIXELS
+                LARGEURTITRE	: SHORT	:= TEXT_WIDTH ( NOM.T'ADDRESS, 0, NOM.E );				--| LARGEUR DU TITRE EN PIXELS
                 RECTTITRESTRICT	: RECT;
               begin
-                if LARGEURTITRE+10 > ESPACETITRE then						--| SI LA LARGEUR DU TITRE AVEC LES BLANCS LATERAUX EXCEDE L'ESPACE DISPONIBLE, LIMITER
+                if LARGEURTITRE+10 > ESPACETITRE then							--| SI LA LARGEUR DU TITRE AVEC LES BLANCS LATERAUX EXCEDE L'ESPACE DISPONIBLE, LIMITER
                   LARGEURTITRE := ESPACETITRE;
                 end if;
                 declare
@@ -318,9 +319,9 @@ TRACE_TITRE:
 	( V=> RGF.TOP_LEFT.V+1 , H=> CENTREBARRETRACTION - DEMISOUSTITRE ),
 	( V=> RGF.TOP_LEFT.V+DRAG_BAR_HEIGHT-1 , H=> CENTREBARRETRACTION + DEMISOUSTITRE )
 	);
-                  FILL_RECT  ( RECTTITRESTRICT, PAT_WHITE );					--| EFFACER LA ZONE DE TITRE
-                  INSET_RECT ( RECTTITRESTRICT, (V=> 0, H=> 5) );					--| CONTRACTER SUR LE TEXTE STRICTEMENT
-                  MOVE_TO    ( (V=> RGF.TOP_LEFT.V+13, H=> CENTREBARRETRACTION-DEMILARGEURTITRE+1) );			--| POINT DE DEPART DE LA LIGNE DE BASE DU TEXTE (+1 POUR TENIR COMPTE DU RECUL EN CHICAGO)
+                  FILL_RECT  ( RECTTITRESTRICT, PAT_WHITE );						--| EFFACER LA ZONE DE TITRE
+                  INSET_RECT ( RECTTITRESTRICT, (V=> 0, H=> 5) );						--| CONTRACTER SUR LE TEXTE STRICTEMENT
+                  MOVE_TO    ( (V=> RGF.TOP_LEFT.V+13, H=> CENTREBARRETRACTION-DEMILARGEURTITRE+1) );		--| POINT DE DEPART DE LA LIGNE DE BASE DU TEXTE (+1 POUR TENIR COMPTE DU RECUL EN CHICAGO)
                 end;
 
                 declare
@@ -585,7 +586,7 @@ end;
 
 begin
   GLOBALES.WIN_ACTIVATE := FE;
-  GLOBALES.CUR_TSK_ACTIVATE := TO_TSK( FE.all.all.O.OWNER );					--| INDIQUER L'ACTIVATION DE LA NOUVELLE FENETRE COMME FRONTALE ET MENTIONNER LA TACHE CONCERNEE PAR L'ACTIVATION
+--  GLOBALES.CUR_TSK_ACTIVATE := TO_TSK( FE.all.all.O.OWNER );					--| INDIQUER L'ACTIVATION DE LA NOUVELLE FENETRE COMME FRONTALE ET MENTIONNER LA TACHE CONCERNEE PAR L'ACTIVATION
 end	INDIQUE_ACTIVATE;
 --|-------------------------------------------------------------------------------------------------
 
@@ -610,25 +611,25 @@ begin
   begin
 	--| A FAIRE SOIGNEUSEMENT CAR LE NEW_HANDLE DE MEMORY FOURNIT UN WREC NON INITIALISE ET ERRATIQUE
     WREC := (
-	PORT	=> null,
-	KIND	=> 0,
-	VAR_CODE	=> SBYTE(PROC_ID mod 16),
-	VISIBLE	=> VISIBLE,
-	HILITED	=> TRUE,						--| PAR DEFAUT ACTIVEE
-	GO_AWAY_FLAG	=> GO_AWAY_FLAG,
-	SPARE_FLAG	=> FALSE,
-	STRUC_RGN	=> NEW_RGN,
-	CONT_RGN	=> NEW_RGN,
-	UPDATE_RGN	=> null,
-	DEF_PROC	=> STANDARD_WDEF_HDL,
-	DATA_HDL	=> null,
-	TITLE	=> TOOL_UTILS.NEW_STRING( TITLE ),
-	TITLE_WIDTH	=> 0,
-	CONTROL_LIST	=> null,
-	WINDOW_PIC	=> null,
-	REF_CON	=> REF_CON,
-	OWNER	=> TO_NAT( NOYAU.CUR_TSK ) 
-	);
+		PORT		=> null,
+		KIND		=> 0,
+		VAR_CODE		=> SBYTE(PROC_ID mod 16),
+		VISIBLE		=> VISIBLE,
+		HILITED		=> TRUE,						--| PAR DEFAUT ACTIVEE
+		GO_AWAY_FLAG	=> GO_AWAY_FLAG,
+		SPARE_FLAG	=> FALSE,
+		STRUC_RGN		=> NEW_RGN,
+		CONT_RGN		=> NEW_RGN,
+		UPDATE_RGN	=> null,
+		DEF_PROC		=> STANDARD_WDEF_HDL,
+		DATA_HDL		=> null,
+		TITLE		=> TOOL_UTILS.NEW_STRING( TITLE ),
+		TITLE_WIDTH	=> 0,
+		CONTROL_LIST	=> null,
+		WINDOW_PIC	=> null,
+		REF_CON		=> REF_CON,
+		OWNER		=> NOYAU.CUR_TSK
+		);
 
     OPEN_PORT ( WREC.PORT );							--| OUVRE LE PORT DE LA FENETRE ET REND CE PORT COURANT
     PORT_SIZE ( (BOUNDS_RECT.BOT_RIGHT - BOUNDS_RECT.TOP_LEFT) );					--| RETAILLER LE PORT SUIVANT LA FENETRE DEMANDEE	
@@ -746,8 +747,8 @@ begin
       exit when PARCOURS = null or else PARCOURS.all.all.O.VISIBLE;					--| SI LA FIN DE LA LISTE OU UNE FENETRE VISIBLE EST RENCONTREE, TERMINER	
       PRECEDENTE := PARCOURS; PARCOURS := PARCOURS.all.all.NEXT;					--| SINON PASSER A LA FENETRE SUIVANTE	
     end loop;
-    if PARCOURS /= null and then PARCOURS.all.all.O.OWNER = TO_NAT( NOYAU.CUR_TSK ) then					--| ON A TROUVE UNE FENETRE DERRIERE ET ELLE APPARTIENT A LA MEME TACHE
-      if PRECEDENTE /= null then							--| LA FENETRE TROUVEE N'EST PAS LA PREMIERE	
+    if  PARCOURS /= null  and then  PARCOURS.all.all.O.OWNER = NOYAU.CUR_TSK  then					--| ON A TROUVE UNE FENETRE DERRIERE ET ELLE APPARTIENT A LA MEME TACHE
+      if  PRECEDENTE /= null  then							--| LA FENETRE TROUVEE N'EST PAS LA PREMIERE	
         PRECEDENTE.all.all.NEXT := PARCOURS.all.all.NEXT;						--| CONTOURNER CETTE FENETRE	
         PARCOURS.all.all.NEXT := WIN_LIST; WIN_LIST := PARCOURS;					--| L'AMENER EN TETE	
       end if;
@@ -1065,13 +1066,14 @@ end SEND_BEHIND;
 function FRONT_WINDOW return WINDOW is
   FE		: WINS.HDL	:= WIN_LIST;
 begin
-  while FE /= null loop
-    if FE.all.all.O.OWNER = TO_NAT( NOYAU.CUR_TSK ) then						--| SI LA FENETRE APPARTIENT A LA TACHE COURANTE
-      return WINDOW(FE);							--| ON LA RETOURNE COMME FRONTALE POUR CETTE TACHE	
-    else FE := FE.all.all.NEXT;							--| SINON PASSER A LA SUIVANTE	
+  while  FE /= null  loop
+    if  FE.all.all.O.OWNER = NOYAU.CUR_TSK  then						--| SI LA FENETRE APPARTIENT A LA TACHE COURANTE
+      return  WINDOW(FE);							--| ON LA RETOURNE COMME FRONTALE POUR CETTE TACHE	
+    else  FE := FE.all.all.NEXT;							--| SINON PASSER A LA SUIVANTE	
     end if;
   end loop;
   return null;
+
 end FRONT_WINDOW;
 --|#################################################################################################
 --|	PROCEDURE DRAW_GROW_ICON			
@@ -1126,25 +1128,26 @@ begin
     LIEU := CALL_HIT ( WINDOW(FE), THE_PT );
     PART := LIEU;
     if LIEU /= IN_DESK then							--| LE POINT TOMBE DANS LA FENETRE	
-      if FE.all.all.O.OWNER = TO_NAT( NOYAU.CUR_TSK ) then						--| SI LA FENETRE APPARTIENT A LA TACHE COURANTE
+      if  FE.all.all.O.OWNER = NOYAU.CUR_TSK  then						--| SI LA FENETRE APPARTIENT A LA TACHE COURANTE
         WHICH_WINDOW := WINDOW(FE);							--| RENDRE LA FENETRE ET TERMINER
         return;
       else								--| C'EST UNE AUTRE TACHE QUI S'OCCUPE DE LA FENETRE
-        COMMUTE_TSK := TO_TSK( FE.all.all.O.OWNER );						--| ON DOIT LA CHERCHER DANS LA LISTE DES TACHES QUI PEUVENT INTERAGIR
-        goto COMMUTATIONSURCLIQUE;
+        COMMUTE_TSK := FE.all.all.O.OWNER;						--| ON DOIT LA CHERCHER DANS LA LISTE DES TACHES QUI PEUVENT INTERAGIR
+        goto  COMMUTATIONSURCLIQUE;
       end if;	
     else
       FE:= FE.all.all.NEXT;							--| LE POINT N'EST PAS DANS CETTE FENETRE, PASSER A LA SUIVANTE	
     end if;
   end loop;
 --| ON A CLIQUE DANS LE BUREAU	
-  if NOYAU.CUR_TSK = FINDER_TSK then						--| SI LE FINDER EST DEJA ACTIF
+  if  NOYAU.CUR_TSK = FINDER_TSK  then						--| SI LE FINDER EST DEJA ACTIF
     return;								--| RIEN A FAIRE QUE DE DIRE QUE L'ON EST DANS LE BUREAU
   end if;	
   COMMUTE_TSK := FINDER_TSK;							--| SINON COMMUTER AU FINDER	
 <<COMMUTATIONSURCLIQUE>>							--| IL FAUT COMMUTER SUITE A UN CLIQUE CONCERNANT UNE AUTRE TACHE QUE CELLE ACTIVE	
   COMMUTE_PAR_TSK( COMMUTE_TSK );
-end FIND_WINDOW;
+
+end	FIND_WINDOW;
 --|#################################################################################################
 --| 	FUNCTION TRACKGOAWAY			
 function  TRACK_GO_AWAY ( THE_WINDOW :WINDOW; THE_PT :POINT ) return BOOLEAN is

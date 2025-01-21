@@ -253,12 +253,12 @@ end				DEVICES;						pragma PAGE;
 
   type RECT			is record TOP_LEFT, BOT_RIGHT :POINT ; end record;			--| TYPE DU RECTANGLE
 
-  package RGNS			is new MEMORY.TABLES ( RECT, SHORT, POSITIVE_SHORT );			--| RGN_B_BOX :RECT PUIS TABLE DES VHHM : ARRAY OF SHORT INDICES PAR POSITIVE_SHORT
+  package RGNS			is new MEMORY.TABLES( RECT, SHORT, POSITIVE_SHORT );			--| RGN_B_BOX :RECT PUIS TABLE DES VHHM : ARRAY OF SHORT INDICES PAR POSITIVE_SHORT
   subtype RGN_HDL			is RGNS.HDL;							--| RENOMMAGE PAR COMMODITE
   function "="			( R1, R2 :RGN_HDL )			return BOOLEAN	renames RGNS."=";	--| PAREIL
   END_MARK			: constant SHORT	:= -32768;					--| SERT A TERMINER LES LIGNES DE REGIONS ET LES REGIONS
 
-  type BITS_PLANE			is array ( SHORT range <>, SHORT range <> ) of BOOLEAN;			--| TYPE POUR LA MATRICE DE BITS
+  type BITS_PLANE			is array( SHORT range <>, SHORT range <> ) of BOOLEAN;			--| TYPE POUR LA MATRICE DE BITS
 									pragma PACk( BITS_PLANE );
   type BIT_MAP			is record
 				  BASE_ADDR	: ADDRESS;					--| ON EVITE BEAUCOUP DE PROBLEMES AINSI (PROBLEMES LIES AUX ACCES ADA EN CONTEXTE SYSTEME)
@@ -269,7 +269,7 @@ end				DEVICES;						pragma PAGE;
   N				: BOOLEAN renames TRUE;						--| NOIR (ENCRE) RENOMMAGE POUR FACILITER L ECRITURE DES DONNEES D'ICONE OU DE PATTERN
   O				: BOOLEAN renames FALSE;						--| VIDE PAS D ENCRE
 
-  subtype PATTERN			is BITS_PLANE ( 0..7, 0..7 );
+  subtype PATTERN			is BITS_PLANE( 0..7, 0..7 );
   
   PAT_BLACK			: constant PATTERN	:= ( others=>(others=> N) );
   PAT_WHITE			: constant PATTERN	:= ( others=>(others=> O) );
@@ -962,7 +962,7 @@ private
 				  CONTROL_LIST	: MEMORY.HDL;
 				  WINDOW_PIC	: PICTURES.HDL;
 				  REF_CON		: MEMORY.HDL;
-				  OWNER		: NATURAL;
+				  OWNER		: NOYAU.TSK;
 				end record;
 
   package WINS			is new MEMORY.HANDLES ( WINDOW_REC );
@@ -998,7 +998,7 @@ end				WINDOWS;						pragma PAGE;
 		--  INITIALIZATION AND ALLOCATION
 
   function  NEW_CONTROL		( THE_WINDOW :WINDOW; BOUNDS_RECT :RECT; TITLE :STRING;
-				  PROC_ID :SHORT; VISIBLE :BOOLEAN := TRUE;
+				  PROC_ID :VARIANT; VISIBLE :BOOLEAN := TRUE;
  				  VALUE :SHORT := 0; MIN :SHORT := 0; MAX :SHORT:= 1;
  				  REF_CON :MEMORY.HDL := null )			return CONTROL;
   function  GET_NEW_CONTROL		( CONTROL_ID :SHORT; THE_WINDOW :WINDOW )		return CONTROL;
@@ -1040,8 +1040,8 @@ end				WINDOWS;						pragma PAGE;
 
 		--  MISCELLANEOUS ROUTINES
 
-  procedure SET_C_REF_CON		( THE_CONTROL :CONTROL; DATA :LONG );
-  function  GET_C_REF_CON		( THE_CONTROL :CONTROL )				return LONG;
+  procedure SET_C_REF_CON		( THE_CONTROL :CONTROL; DATA :MEMORY.HDL );
+  function  GET_C_REF_CON		( THE_CONTROL :CONTROL )				return MEMORY.HDL;
   procedure SET_CTL_ACTION		( THE_CONTROL :CONTROL; ACTION_PROC :ADDRESS );
   function  GET_CTL_ACTION		( THE_CONTROL :CONTROL )				return ADDRESS;
   procedure SET_CONTROL_LIST_OF	( THE_WINDOW :WINDOW; TO :CONTROL );
@@ -1076,7 +1076,7 @@ private
 				  OWNER		: WINDOW;
 				  BOUNDS		: RECT;
 				  DEF_PROC	: CDEFS.HDL;
-				  DATA		: LONG;
+				  DATA		: MEMORY.HDL;
 				  ACTION		: ADDRESS;
 				  REF_CON		: MEMORY.HDL;
 				  VAL		: SHORT;
@@ -1225,11 +1225,12 @@ end				MENUS;						pragma PAGE;
 
   type JUSTIFICATION 		is ( LEFT_JUST, CENTER_JUST, RIGHT_JUST );
 
+  subtype INSERT_POS		is NATURAL;
   type TE_REC			is record
 				  DEST_RECT,   VIEW_RECT,   SEL_RECT	: RECT;
 				  LINE_HEIGHT, FONT_ASCENT		: SHORT;
 				  SEL_POINT			: POINT;
-				  SEL_START,   SEL_END		: NATURAL;
+				  SEL_START,   SEL_END		: INSERT_POS;
 				  WORD_BREAK,  CLICK_LOOP		: ADDRESS;
 				  CLICK_TIME			: CALENDAR.TIME;
 				  CLICK_LOC			: SHORT;
@@ -1246,7 +1247,7 @@ end				MENUS;						pragma PAGE;
 				  TX_SIZE				: SHORT;
 				  IN_PORT				: GRAF_PORT;
 				  HIGH_HOOK,   CARET_HOOK		: ADDRESS;
-				  NLINES				: POSITIVE;
+				  NLINES				: NATURAL;
 				end record;
 
   package TE_RECS			is new MEMORY.TABLES( TE_REC, NATURAL, POSITIVE );			--| ENTETE PUIS TABLE DES INDICES (POSITIFS) DES CARACTERES DEBUTS DE LIGNES

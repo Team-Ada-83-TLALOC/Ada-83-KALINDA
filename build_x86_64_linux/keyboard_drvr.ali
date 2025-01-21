@@ -7,7 +7,7 @@ RN
 
 U keyboard_drvr%b	keyboard_drvr.adb	928576f0 NE OO PK IU KU
 
-U keyboard_drvr%s	keyboard_drvr.ads	099000de EE NE OO PK IU
+U keyboard_drvr%s	keyboard_drvr.ads	30e992a5 EE NE OO PK IU
 W kalinda%s		kalinda.adb		kalinda.ali
 W system%s		system.ads		system.ali
 
@@ -23,10 +23,10 @@ D a-tags.ads		20240521074738 9eaa38c6 ada.tags%s
 D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
 D calendar.ads		20240521074738 2cb525cd calendar%s
 D interfac.ads		20240521074738 15f799c2 interfaces%s
-D kalinda.ads		20250118200230 df10b695 kalinda%s
+D kalinda.ads		20250121105254 e66924ee kalinda%s
 D keyboard_drvr.ads	20241012140059 94ed19f3 keyboard_drvr%s
 D keyboard_drvr.adb	20241012140059 06686f03 keyboard_drvr%b
-D memory.ads		20250118105435 8f948dc2 memory%s
+D memory.ads		20250120201058 8f948dc2 memory%s
 D system.ads		20240521074738 426dafb8 system%s
 D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
 D s-finmas.ads		20240521074738 bd688734 system.finalization_masters%s
@@ -43,14 +43,14 @@ D s-stoele.adb		20240521074738 8f5a9db6 system.storage_elements%b
 D s-stopoo.ads		20240521074738 e9fa2dd8 system.storage_pools%s
 D s-traent.ads		20240521074738 c81cbf8c system.traceback_entries%s
 D s-unstyp.ads		20240521074738 fa2a7f59 system.unsigned_types%s
-D types.ads		20241012140100 3299aef1 types%s
+D types.ads		20250120201058 3299aef1 types%s
 D unchconv.ads		20240521074738 ca2f9e18 unchecked_conversion%s
 G a e
 G c Z s b [keyboard_open keyboard_drvr 11 13 none]
 G c Z s b [keyboard_close keyboard_drvr 12 13 none]
 G c Z s b [keyboard_status keyboard_drvr 13 13 none]
 X 13 kalinda.ads
-11K41*KALINDA 1906e56 14|1w14 2r6
+11K41*KALINDA 1907e56 14|1w14 2r6
 123K41*DEVICES 240e40 14|9r7
 129I8*PERIPHERAL<33|37I8> 14|13r38 15|16r38
 132I8*DRIVER<33|37I8> 14|11r40 12r40 15|14r40 15r40
