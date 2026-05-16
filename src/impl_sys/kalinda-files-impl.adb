@@ -8,6 +8,9 @@ separate( KALINDA.FILES )
 
 --======================================================================================================================
 
+  use SYSTEM, TYPES, MEMORY, DRAW, WINDOWS, TOOL_UTILS, DEVICES;
+
+
 --|		OPERATIONS SUR LES PARTITIONS
 
 --  FUNCTION  ACCES_PARTITION		( ON_PERIPH :PERIPHERAL )		RETURN PARTITION;			--| (0)
@@ -76,7 +79,8 @@ separate( KALINDA.FILES )
 
   FILES_TOC		:constant DISPATCH.TOC ( 0..43 ) := (						--| TABLE DE SAUT
 					-- 0  A  7
-			NULL_ADDRESS,			FORMAT'ADDRESS,
+			FORMAT'ADDRESS,			FORMAT'ADDRESS,
+--			NULL_ADDRESS,			FORMAT'ADDRESS,
 			MOUNT'ADDRESS,			FLUSH_VOL'ADDRESS,
 			UNMOUNT'ADDRESS,			OFFLINE'ADDRESS,
 			EJECT'ADDRESS,			SET_EXTERNAL_DATA'ADDRESS,

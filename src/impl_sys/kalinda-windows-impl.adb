@@ -12,7 +12,9 @@ separate( KALINDA.WINDOWS )
 
 --======================================================================================================================
 is
+
   use SYSTEM, TYPES, MEMORY, NOYAU, DRAW, EVENTS, TOOL_UTILS;
+
 --  WIN_DEACTIVE		: WINDOWS.WINDOW	:= NO_WINDOW;						--| LA FENETRE A DESACTIVER	
 --  WIN_ACTIVATE		: WINDOWS.WINDOW	:= NO_WINDOW;						--| LA FENETRE A ACTIVER
 
@@ -1431,6 +1433,7 @@ begin
     DISPOSE_RGN ( TEMPRGN );							--| LIBERER LA REGION TEMPORAIRE	
   else
     declare
+      use WINS, GRAF_PORTS;
       WP		: WINS.HDL	:= WIN_LIST;					--| POINTER LE DEBUT DE LA LISTE DES FENETRES	
     begin
       while (WP /= null)
@@ -1465,9 +1468,11 @@ begin
     SECT_RGN ( GOOD_RGN, DESK_CONTENT, TEMPRGN);						--| RESTREINDRE LA REGION INVALIDE AU CONTENU DU BUREAU EN COORDONNEES LOCALES	
     DIFF_RGN ( DESK_UPDATE, TEMPRGN, DESK_UPDATE);						--| RETIRER LA REGION VALIDE DE LA REGION DE MISE A JOUR DU BUREAU	
   else
-    declare W	:WINS.HDL	:= WIN_LIST;						--| POINTER LE DEBUT DE LA LISTE DES FENETRES	
+    declare
+      use GRAF_PORTS;
+      W	:WINS.HDL	:= WIN_LIST;						--| POINTER LE DEBUT DE LA LISTE DES FENETRES
     begin
-      while (W /= null) and then (W.all.all.O.PORT /= PC) loop					--| SI LA FIN DE LA LISTE OU LA FENETRE CHERCHEE EST RENCONTREE, TERMINER	
+      while WINS."/="( W, null ) and then (W.all.all.O.PORT /= PC) loop					--| SI LA FIN DE LA LISTE OU LA FENETRE CHERCHEE EST RENCONTREE, TERMINER
         W := W.all.all.NEXT;							--| SINON PASSER A LA FENETRE SUIVANTE	
       end loop;
       if W /= null then							--| ON A TROUVE LA FENETRE

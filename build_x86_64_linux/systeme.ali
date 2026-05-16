@@ -26,7 +26,7 @@ D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
 D asm_code.ads		20241012140059 bd98905a asm_code%s
 D finder_code.ads	20241012140059 dd256072 finder_code%s
 D interfac.ads		20240521074738 15f799c2 interfaces%s
-D memory.ads		20250120201058 8f948dc2 memory%s
+D memory.ads		20250121173626 8f948dc2 memory%s
 D system.ads		20240521074738 426dafb8 system%s
 D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
 D s-finmas.ads		20240521074738 bd688734 system.finalization_masters%s

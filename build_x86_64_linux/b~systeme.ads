@@ -448,7 +448,7 @@ package ada_main is
    pragma Export (C, u00203, "system__concat_5B");
    u00204 : constant Version_32 := 16#02f47e63#;
    pragma Export (C, u00204, "system__concat_5S");
-   u00205 : constant Version_32 := 16#9166e0d2#;
+   u00205 : constant Version_32 := 16#cceeae3f#;
    pragma Export (C, u00205, "kalindaB");
    u00206 : constant Version_32 := 16#35bc8da8#;
    pragma Export (C, u00206, "kalindaS");

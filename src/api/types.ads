@@ -37,7 +37,7 @@ with SYSTEM, UNCHECKED_CONVERSION;
   type UBYTE			is range 0 .. 255;				for UBYTE'SIZE  use 8;
   type USHORT			is range 0 .. 65535;			for USHORT'SIZE use 16;
   type ULONG			is range 0 .. 2**32-1;			for ULONG'SIZE  use 32;
-  type ULONG_LONG			is range 0 .. 2**64-1;			for ULONG_LONG'SIZE  use 64;
+  type ULONG_LONG			is range 0 .. 2**63-1;			for ULONG_LONG'SIZE  use 64;
 
   function UBYTE_OF			is new UNCHECKED_CONVERSION( BYTE,   UBYTE );
   function BYTE_OF			is new UNCHECKED_CONVERSION( UBYTE,  BYTE );

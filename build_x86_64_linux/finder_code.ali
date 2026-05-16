@@ -62,13 +62,13 @@ D calendar.ads		20240521074738 2cb525cd calendar%s
 D dependances_machine.ads  20241012140059 e635d53e dependances_machine%s
 D dispatch.ads		20250118210310 b1d12a75 dispatch%s
 D finder_code.ads	20241012140059 dd256072 finder_code%s
-D finder_code.adb	20250121083115 0cde5bb2 finder_code%b
+D finder_code.adb	20250121173626 0cde5bb2 finder_code%b
 D finder_code-cleanup_cmds.adb  20241012140059 f458af77 finder_code.cleanup_cmds
 D finder_code-copy.adb	20241012140059 90b022d9 finder_code.copy
-D finder_code-deskmenus.adb  20250121092300 329c1668 finder_code.deskmenus
+D finder_code-deskmenus.adb  20250121173626 329c1668 finder_code.deskmenus
 D finder_code-edit_cmds.adb  20241012140059 780384bb finder_code.edit_cmds
 D finder_code-icons.adb	20241012140059 2cbd29a6 finder_code.icons
-D finder_code-lists.adb	20250120201058 4f342643 finder_code.lists
+D finder_code-lists.adb	20250121173626 4f342643 finder_code.lists
 D finder_code-moves.adb	20241012140059 95164540 finder_code.moves
 D finder_code-scrollers.adb  20241012140059 b7f57d9b finder_code.scrollers
 D floppy_drvr.ads	20241012140059 6ec0d993 floppy_drvr%s
@@ -76,8 +76,8 @@ D globales.ads		20241012140059 cbac58f2 globales%s
 D interfac.ads		20240521074738 15f799c2 interfaces%s
 D i-cstrea.ads		20240521074738 e53d8b8e interfaces.c_streams%s
 D ioexcept.ads		20240521074738 f1137834 io_exceptions%s
-D kalinda.ads		20250121105254 e66924ee kalinda%s
-D memory.ads		20250120201058 8f948dc2 memory%s
+D kalinda.ads		20250121173626 e66924ee kalinda%s
+D memory.ads		20250121173626 8f948dc2 memory%s
 D memory.adb		20250118105425 62b12ed5 memory%b
 D memory-impl.adb	20250118105423 7e7b1f63 memory.impl
 D system.ads		20240521074738 426dafb8 system%s

@@ -15,7 +15,7 @@ use  TEXT_IO;
 
   is
   begin return B and BYTE_OF( U );
-  end	 "AND";	pragma INLINE( "AND" );
+  end	 "AND";		pragma INLINE( "AND" );
 
 
 
@@ -23,7 +23,7 @@ use  TEXT_IO;
 
   is
   begin return B or BYTE_OF( U );
-  end	 "OR";	pragma INLINE( "OR" );
+  end	 "OR";		pragma INLINE( "OR" );
 
 
   function		 COPY		( NAME :STRING )		return FILNAM

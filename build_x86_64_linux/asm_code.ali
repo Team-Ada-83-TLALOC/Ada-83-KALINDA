@@ -33,7 +33,7 @@ D asm_code.ads		20241012140059 bd98905a asm_code%s
 D asm_code.adb		20241012140059 f1f5e639 asm_code%b
 D interfac.ads		20240521074738 15f799c2 interfaces%s
 D machcode.ads		20240521074738 678d4680 machine_code%s
-D memory.ads		20250120201058 8f948dc2 memory%s
+D memory.ads		20250121173626 8f948dc2 memory%s
 D system.ads		20240521074738 426dafb8 system%s
 D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
 D s-finmas.ads		20240521074738 bd688734 system.finalization_masters%s

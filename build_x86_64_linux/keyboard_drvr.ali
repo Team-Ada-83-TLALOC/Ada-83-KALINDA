@@ -23,10 +23,10 @@ D a-tags.ads		20240521074738 9eaa38c6 ada.tags%s
 D a-unccon.ads		20240521074738 0e9b276f ada.unchecked_conversion%s
 D calendar.ads		20240521074738 2cb525cd calendar%s
 D interfac.ads		20240521074738 15f799c2 interfaces%s
-D kalinda.ads		20250121105254 e66924ee kalinda%s
+D kalinda.ads		20250121173626 e66924ee kalinda%s
 D keyboard_drvr.ads	20241012140059 94ed19f3 keyboard_drvr%s
 D keyboard_drvr.adb	20241012140059 06686f03 keyboard_drvr%b
-D memory.ads		20250120201058 8f948dc2 memory%s
+D memory.ads		20250121173626 8f948dc2 memory%s
 D system.ads		20240521074738 426dafb8 system%s
 D s-exctab.ads		20240521074738 91bef6ef system.exception_table%s
 D s-finmas.ads		20240521074738 bd688734 system.finalization_masters%s

@@ -80,8 +80,8 @@ D floppy_drvr.adb	20241012140059 c24f676c floppy_drvr%b
 D interfac.ads		20240521074738 15f799c2 interfaces%s
 D i-c.ads		20240521074738 5c5a6c17 interfaces.c%s
 D i-cstrea.ads		20240521074738 e53d8b8e interfaces.c_streams%s
-D kalinda.ads		20250121105254 e66924ee kalinda%s
-D memory.ads		20250120201058 8f948dc2 memory%s
+D kalinda.ads		20250121173626 e66924ee kalinda%s
+D memory.ads		20250121173626 8f948dc2 memory%s
 D system.ads		20240521074738 426dafb8 system%s
 D s-atacco.ads		20240521074738 903317eb system.address_to_access_conversions%s
 D s-c_time.ads		20240904144414 535885c5 system.c_time%s

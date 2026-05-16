@@ -61,7 +61,7 @@ D dispatch.ads		20250118210310 b1d12a75 dispatch%s
 D interfac.ads		20240521074738 15f799c2 interfaces%s
 D i-c.ads		20240521074738 5c5a6c17 interfaces.c%s
 D i-cstrea.ads		20240521074738 e53d8b8e interfaces.c_streams%s
-D memory.ads		20250120201058 8f948dc2 memory%s
+D memory.ads		20250121173626 8f948dc2 memory%s
 D memory.adb		20250118105425 62b12ed5 memory%b
 D memory-impl.adb	20250118105423 7e7b1f63 memory.impl
 D system.ads		20240521074738 426dafb8 system%s

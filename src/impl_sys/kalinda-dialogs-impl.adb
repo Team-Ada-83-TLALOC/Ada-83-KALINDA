@@ -9,7 +9,8 @@ separate( KALINDA.DIALOGS )
 		package body			IMPL			is
 
 --======================================================================================================================
-  use SYSTEM, TYPES, MEMORY, DRAW, FONTS, EVENTS, TOOL_UTILS, WINDOWS, CONTROLS, TEXT_EDIT;
+--  use SYSTEM, TYPES, MEMORY, DRAW, FONTS, EVENTS, TOOL_UTILS, WINDOWS, CONTROLS, TEXT_EDIT;
+  use SYSTEM, TYPES, MEMORY, DRAW, EVENTS, TOOL_UTILS, WINDOWS, CONTROLS, TEXT_EDIT;
 
 				-- INITIALIZATION
 
@@ -344,20 +345,21 @@ end;
 --|#################################################################################################
 --|	PROCEDURE DISPOSE_DIALOG
 procedure DISPOSE_DIALOG ( THE_DIALOG :in out DIALOG ) is
+  use TEXT_EDIT.TE_RECS;
   DREC	: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
 begin
-  DISPOSE_WINDOW ( DREC.WIN );				--| FERME LA FENETRE ET DETRUIT TOUS LES CONTROLES ATTACHES
+  DISPOSE_WINDOW( DREC.WIN );				--| FERME LA FENETRE ET DETRUIT TOUS LES CONTROLES ATTACHES
   declare
     TEH	: TE_HDL	:= DREC.TEXT_H;			--| S'OCCUPER D'UN EDITEUR DE TEXTE EVENTUEL
-begin
+  begin
     if TEH /= null then
-      TE_DISPOSE ( DREC.TEXT_H );
+      TE_DISPOSE( DREC.TEXT_H );
     end if;
-end;
+  end;
  
   declare					--| TRAITER LES EVENTUELLES CHAINES STATIQUES OU D'INITIALISATION D'EDITEUR
     ITEM_T	: DIALOGS_HDLS.TABLE_ELEMENTS	renames THE_DIALOG.all.all.T;	--| LA POIGNEE A REMPLIR AVEC LES HDL
-begin
+  begin
     for NI in 1..ITEM_NUM( ITEM_T'LENGTH ) loop			--| PARCOURS POUR FAIRE DESSINER LES CONTROLES ET VALIDER LEURS RECTANGLES
       declare
         ITEM	: ITEM_RECORD	renames ITEM_T(NI);
@@ -617,6 +619,7 @@ end	DIALOG_SELECT;
 --|#################################################################################################
 --|	PROCEDURE DLG_CUT
 procedure DLG_CUT ( THE_DIALOG :DIALOG ) is
+  use TEXT_EDIT.TE_RECS;
   D	: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
 begin
   if (D.TEXT_H /= null) and then (D.EDIT_FIELD /= 0) then
@@ -626,6 +629,7 @@ end DLG_CUT;
 --|#################################################################################################
 --|	PROCEDURE DLG_COPY
 procedure DLG_COPY ( THE_DIALOG :DIALOG ) is
+  use TEXT_EDIT.TE_RECS;
   D	: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
 begin
   if (D.TEXT_H /= null) and then (D.EDIT_FIELD /= 0) then
@@ -635,6 +639,7 @@ end DLG_COPY;
 --|#################################################################################################
 --|	PROCEDURE DLG_PASTE
 procedure DLG_PASTE ( THE_DIALOG :DIALOG ) is
+  use TEXT_EDIT.TE_RECS;
  D	: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
 begin
   if (D.TEXT_H /= null) and then (D.EDIT_FIELD /= 0) then
@@ -644,6 +649,7 @@ end;
 --|#################################################################################################
 --|	PROCEDURE DLG_DELETE
 procedure DLG_DELETE ( THE_DIALOG :DIALOG ) is
+  use TEXT_EDIT.TE_RECS;
   D	: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
 begin
   if (D.TEXT_H /= null) and then (D.EDIT_FIELD /= 0) then
@@ -653,6 +659,8 @@ end;
 --|#################################################################################################
 --|	PROCEDURE DRAW_DIALOG
 procedure DRAW_DIALOG ( THE_DIALOG :DIALOG ) is
+  use TEXT_EDIT.TE_RECS;
+  use TOOL_UTILS.STRS;
   T	: DIALOGS_HDLS.TABLE_ELEMENTS	renames  THE_DIALOG.all.all.T;
   D		: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
   TER		: TE_REC	renames D.TEXT_H.all.all.E;
@@ -667,39 +675,39 @@ begin
   if not WINDOWS.VISIBLE( D.WIN ) then 
     return;
   end if;
-  GET_CLIP ( SAVE_CLIP );				--| GARER LE CLIP DE DEPART
-  CONTROLS.DRAW_CONTROLS ( D.WIN );				--| COMMENCER PAR TOUS LES CONTROLES
+  GET_CLIP ( SAVE_CLIP );									--| GARER LE CLIP DE DEPART
+  CONTROLS.DRAW_CONTROLS ( D.WIN );								--| COMMENCER PAR TOUS LES CONTROLES
   
   for NI in T'range loop
     declare 
       BOX	: RECT	:= T(NI).BOUNDS;
     begin
-      RECT_RGN ( CLIP, BOX );				--| FABRIQUER UN CLIP AUTOUR DE LA ZONE D'ELEMENT
-      SECT_RGN ( SAVE_CLIP, CLIP, CLIP );			--| REDUIRE AU CLIP DE DEPART
-      SET_CLIP ( CLIP );				--| METTRE LE CLIP A CETTE INTERSECTION
-      DISPOSE_RGN ( CLIP );				--| PLUS BESOIN DE CETTE REGION DE CALCUL
+      RECT_RGN ( CLIP, BOX );									--| FABRIQUER UN CLIP AUTOUR DE LA ZONE D'ELEMENT
+      SECT_RGN ( SAVE_CLIP, CLIP, CLIP );							--| REDUIRE AU CLIP DE DEPART
+      SET_CLIP ( CLIP );									--| METTRE LE CLIP A CETTE INTERSECTION
+      DISPOSE_RGN ( CLIP );									--| PLUS BESOIN DE CETTE REGION DE CALCUL
 
       case T(NI).KIND is
-      when STATIC_TEXT..EDIT_TEXT =>				--| ITEM TEXTE
-        if D.EDIT_OPEN then				--| S'IL Y A UN ACTIF
-          TE_DEACTIVATE ( D.TEXT_H );				--| LE DESACTIVER (PLUS DE CARET NI D'HILITE)
+      when STATIC_TEXT..EDIT_TEXT =>								--| ITEM TEXTE
+        if D.EDIT_OPEN then									--| S'IL Y A UN ACTIF
+          TE_DEACTIVATE ( D.TEXT_H );								--| LE DESACTIVER (PLUS DE CARET NI D'HILITE)
         end if;
   
-        if D.EDIT_FIELD /= NI then				--| SI L'ITEM TRACE N'EST PAS CELUI ASSOCIE A L'EDITEUR
-          if SAVETEXT = null then				--| S'IL N'Y A PAS EU DE SAUVEGARDE DES PARAMETRES DU TEXTE ASSOCIE
-            SAVETEXT := TE_GET_TEXT ( D.TEXT_H );			--| GARER LE TEXTE DU TE_REC (IL SERT POUR TOUS LES CHAMPS ET ON VA L'UTILISER POUR UN AUTRE CHAMP)
-            SAVEVIEW := TER.VIEW_RECT;				--| GARER LES RECTANGLES CARACTERISTIQUES
+        if D.EDIT_FIELD /= NI then								--| SI L'ITEM TRACE N'EST PAS CELUI ASSOCIE A L'EDITEUR
+          if TOOL_UTILS.STRS."="( SAVETEXT, null ) then						--| S'IL N'Y A PAS EU DE SAUVEGARDE DES PARAMETRES DU TEXTE ASSOCIE
+            SAVETEXT := TE_GET_TEXT ( D.TEXT_H );							--| GARER LE TEXTE DU TE_REC (IL SERT POUR TOUS LES CHAMPS ET ON VA L'UTILISER POUR UN AUTRE CHAMP)
+            SAVEVIEW := TER.VIEW_RECT;								--| GARER LES RECTANGLES CARACTERISTIQUES
             SAVEDEST := TER.DEST_RECT;
             SAVE_SEL_START := TER.SEL_START;
             SAVE_SEL_END := TER.SEL_END;
           end if;
-          TE_SET_TEXT ( TO_STRING_HDL ( T(NI).H ), D.TEXT_H );		--| REMPLACER LE TEXTE DANS LE TE_REC
-          TER.VIEW_RECT := BOX;				--| REPLACER LES RECTANGLES CARACTERITIQUES
+          TE_SET_TEXT ( TO_STRING_HDL ( T(NI).H ), D.TEXT_H );					--| REMPLACER LE TEXTE DANS LE TE_REC
+          TER.VIEW_RECT := BOX;								--| REPLACER LES RECTANGLES CARACTERITIQUES
           TER.DEST_RECT := BOX;
-        else					--| L'ITEM TRACE EST CELUI EN ACTIVITE
+        else										--| L'ITEM TRACE EST CELUI EN ACTIVITE
           if SAVETEXT /= null then
-            TE_SET_TEXT ( SAVETEXT, D.TEXT_H );			--| REMETTRE LE TEXTE DU CHAMP ACTIF
-            TER.VIEW_RECT := SAVEVIEW;				--| REMETTRE LES RECTANGLES CARACTERITIQUES DU CHAMP ACTIF
+            TE_SET_TEXT ( SAVETEXT, D.TEXT_H );							--| REMETTRE LE TEXTE DU CHAMP ACTIF
+            TER.VIEW_RECT := SAVEVIEW;								--| REMETTRE LES RECTANGLES CARACTERITIQUES DU CHAMP ACTIF
             TER.DEST_RECT := SAVEDEST;
             TER.SEL_START := SAVE_SEL_START;
             TER.SEL_END := SAVE_SEL_END;
@@ -768,6 +776,7 @@ end;
 --|-------------------------------------------------------------------------------------------------
 --|	FUNCTION ALERT_ICON
 function ALERT_ICON ( ID :SHORT; FILTER :ADDRESS; THE_ICON :TOOL_UTILS.ICON_HDL := null ) return ITEM_ID is
+  use TOOL_UTILS.ICNS;
   HAT	: DLOGS.HDL	:= TO_DLOG_HDL ( RESOURCES.GET_RESOURCE ( ('D','L','O','G'), ID ) );
   A_T	: DIALOG_TEMPLATE		renames HAT.all.all.E;
 begin
