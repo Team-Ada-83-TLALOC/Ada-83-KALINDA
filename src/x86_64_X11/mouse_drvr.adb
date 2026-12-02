@@ -1,0 +1,31 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Version X11. L'interface MOUSE_DRVR reste identique.
+with SYSTEM, KALINDA, X11_INPUT;
+package body MOUSE_DRVR is
+  use KALINDA, KALINDA.DEVICES;
+
+  procedure MOUSE_OPEN (PIL : DRIVER) is
+    FLGS : DRVR_FLAGS := GET_FLAGS(PIL);
+  begin
+    FLGS(OPEN) := TRUE;
+    SET_FLAGS(OF_DRIVER => PIL, FLAGS => FLGS);
+    MOUSE_PERIPHERAL := NEW_PERIPHERAL(PIL);
+    DRAW.INIT_CURSOR;
+    X11_INPUT.ENABLE_MOUSE(TRUE);
+  end MOUSE_OPEN;
+
+  procedure MOUSE_CLOSE (PIL : DRIVER) is
+    FLGS : DRVR_FLAGS := GET_FLAGS(PIL);
+  begin
+    X11_INPUT.ENABLE_MOUSE(FALSE);
+    FLGS(OPEN) := FALSE;
+    SET_FLAGS(OF_DRIVER => PIL, FLAGS => FLGS);
+  end MOUSE_CLOSE;
+
+  procedure MOUSE_STATUS (P : PERIPHERAL; PARAM : SYSTEM.ADDRESS) is
+    PT : DRAW.POINT;
+    for PT use at PARAM;
+  begin
+    PT := X11_INPUT.MOUSE_POSITION;
+  end MOUSE_STATUS;
+end MOUSE_DRVR;

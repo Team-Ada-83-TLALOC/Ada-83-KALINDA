@@ -1,3 +1,8 @@
+------------------------------------------------------------------------------------------------------------------------
+-- SPDX-FileCopyrightText: 2026 VINCENT MORIN, UBO
+-- SPDX-License-Identifier: GPL-3.0-or-later
+------------------------------------------------------------------------------------------------------------------------
+--	1	2	3	4	5	6	7	8	9	0	1	2
 
 with SYSTEM, ASM_CODE;
 --======================================================================================================================
@@ -35,6 +40,7 @@ with SYSTEM, ASM_CODE;
     procedure INC_Y;										--| DESCENDRE A LA LIGNE SUIVANTE PARTANT DU X DE MOVETO PRECEDENT
     function  PIX_PEEK							return BOOLEAN;		--| RETOURNE VRAI SI LE PIXEL EST NOIR (ENCRE) N AVANCE PAS AU SUIVANT
     function  PIX_READ							return BOOLEAN;		--| RETOURNE VRAI SI LE PIXEL EST NOIR (ENCRE) ET AVANCE AU SUIVANT
+    procedure OP_OK_REFRESH;										--| PRESENTATION X11 APRES UNE OPERATION
 
 
   private
@@ -637,22 +643,27 @@ is
     or
       accept WRITE_LINES( FROM :BIT_MAP; SRC, DST :POINT; NV, NH :POSITIVE_SHORT; MODE :TRANSFER_MODE ) do
         SERV_WRITE_LINES( FROM, SRC, DST, NV, NH, MODE );
+        FRAME_BUFFER.OP_OK_REFRESH;
       end;
     or
       accept WRITE_MASKED_LINES( FROM :BIT_MAP; SRC, DST :POINT; NV, NH :POSITIVE_SHORT; MODE :TRANSFER_MODE; MASK :BIT_MAP ) do
         SERV_WRITE_MASKED_LINES( FROM, SRC, DST, NV, NH, MODE, MASK );
+        FRAME_BUFFER.OP_OK_REFRESH;
       end;
     or
       accept WRITE_PAT_LINES( P :PATTERN; DST :POINT; NV, NH :POSITIVE_SHORT; MODE :TRANSFER_MODE ) do
         SERV_WRITE_PAT_LINES( P, DST, NV, NH, MODE );
+        FRAME_BUFFER.OP_OK_REFRESH;
       end;
     or
       accept WRITE_MASKED_PAT_LINES( P :PATTERN; DST :POINT; NV, NH :POSITIVE_SHORT; MODE :TRANSFER_MODE; MASK :BIT_MAP ) do
         SERV_WRITE_MASKED_PAT_LINES( P, DST, NV, NH, MODE, MASK );
+        FRAME_BUFFER.OP_OK_REFRESH;
       end;
     or
       accept TRANSFER_LINES( SRC_LOC, DST_LOC :POINT; TRSF_HEI, TRSF_WID :POSITIVE_SHORT; MODE :TRANSFER_MODE ) do
         SERV_TRANSFER_LINES( SRC_LOC, DST_LOC, TRSF_HEI, TRSF_WID, MODE );
+        FRAME_BUFFER.OP_OK_REFRESH;
       end;
     end select;
       exit when not ASM_CODE.INTERRUPTIONS_ON and ASM_CODE.HALTED;
@@ -662,3 +673,6 @@ is
 
 --======================================================================================================================
 end	VIDEO_DRVR;
+
+------------------------------------------------------------------------------------------------------------------------
+--	1	2	3	4	5	6	7	8	9	0	1	2

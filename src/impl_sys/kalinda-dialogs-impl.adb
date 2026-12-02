@@ -348,19 +348,19 @@ procedure DISPOSE_DIALOG ( THE_DIALOG :in out DIALOG ) is
   use TEXT_EDIT.TE_RECS;
   DREC	: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
 begin
-  DISPOSE_WINDOW( DREC.WIN );				--| FERME LA FENETRE ET DETRUIT TOUS LES CONTROLES ATTACHES
+  DISPOSE_WINDOW( DREC.WIN );										--| FERME LA FENETRE ET DETRUIT TOUS LES CONTROLES ATTACHES
   declare
-    TEH	: TE_HDL	:= DREC.TEXT_H;			--| S'OCCUPER D'UN EDITEUR DE TEXTE EVENTUEL
+    TEH	: TE_HDL	:= DREC.TEXT_H;									--| S'OCCUPER D'UN EDITEUR DE TEXTE EVENTUEL
   begin
-    if TEH /= null then
+    if TE_RECS."/="( TEH, null ) then
       TE_DISPOSE( DREC.TEXT_H );
     end if;
   end;
  
-  declare					--| TRAITER LES EVENTUELLES CHAINES STATIQUES OU D'INITIALISATION D'EDITEUR
-    ITEM_T	: DIALOGS_HDLS.TABLE_ELEMENTS	renames THE_DIALOG.all.all.T;	--| LA POIGNEE A REMPLIR AVEC LES HDL
+  declare												--| TRAITER LES EVENTUELLES CHAINES STATIQUES OU D'INITIALISATION D'EDITEUR
+    ITEM_T	: DIALOGS_HDLS.TABLE_ELEMENTS	renames THE_DIALOG.all.all.T;					--| LA POIGNEE A REMPLIR AVEC LES HDL
   begin
-    for NI in 1..ITEM_NUM( ITEM_T'LENGTH ) loop			--| PARCOURS POUR FAIRE DESSINER LES CONTROLES ET VALIDER LEURS RECTANGLES
+    for NI in 1..ITEM_NUM( ITEM_T'LENGTH ) loop								--| PARCOURS POUR FAIRE DESSINER LES CONTROLES ET VALIDER LEURS RECTANGLES
       declare
         ITEM	: ITEM_RECORD	renames ITEM_T(NI);
         use STRS;
@@ -622,7 +622,7 @@ procedure DLG_CUT ( THE_DIALOG :DIALOG ) is
   use TEXT_EDIT.TE_RECS;
   D	: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
 begin
-  if (D.TEXT_H /= null) and then (D.EDIT_FIELD /= 0) then
+  if TE_RECS."/="( D.TEXT_H, null ) and then (D.EDIT_FIELD /= 0) then
     TE_CUT ( D.TEXT_H );
   end if;
 end DLG_CUT;
@@ -632,7 +632,7 @@ procedure DLG_COPY ( THE_DIALOG :DIALOG ) is
   use TEXT_EDIT.TE_RECS;
   D	: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
 begin
-  if (D.TEXT_H /= null) and then (D.EDIT_FIELD /= 0) then
+  if TE_RECS."/="( D.TEXT_H, null ) and then (D.EDIT_FIELD /= 0) then
     TE_COPY ( D.TEXT_H );
   end if;
 end DLG_COPY;
@@ -642,7 +642,7 @@ procedure DLG_PASTE ( THE_DIALOG :DIALOG ) is
   use TEXT_EDIT.TE_RECS;
  D	: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
 begin
-  if (D.TEXT_H /= null) and then (D.EDIT_FIELD /= 0) then
+  if TE_RECS."/="( D.TEXT_H, null ) and then (D.EDIT_FIELD /= 0) then
     TE_PASTE ( D.TEXT_H );
   end if;
 end;
@@ -652,7 +652,7 @@ procedure DLG_DELETE ( THE_DIALOG :DIALOG ) is
   use TEXT_EDIT.TE_RECS;
   D	: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
 begin
-  if (D.TEXT_H /= null) and then (D.EDIT_FIELD /= 0) then
+  if TE_RECS."/="( D.TEXT_H, null ) and then (D.EDIT_FIELD /= 0) then
     TE_DELETE ( D.TEXT_H );
   end if;
 end;
@@ -705,7 +705,7 @@ begin
           TER.VIEW_RECT := BOX;								--| REPLACER LES RECTANGLES CARACTERITIQUES
           TER.DEST_RECT := BOX;
         else										--| L'ITEM TRACE EST CELUI EN ACTIVITE
-          if SAVETEXT /= null then
+          if  STRS."/="( SAVETEXT, null )  then
             TE_SET_TEXT ( SAVETEXT, D.TEXT_H );							--| REMETTRE LE TEXTE DU CHAMP ACTIF
             TER.VIEW_RECT := SAVEVIEW;								--| REMETTRE LES RECTANGLES CARACTERITIQUES DU CHAMP ACTIF
             TER.DEST_RECT := SAVEDEST;
@@ -744,7 +744,7 @@ begin
     end;
   end loop;
   
-  if SAVETEXT /= null then				--| ON A DÛ GARER LE TEXTE D'UN CHAMP ACTIF
+  if  STRS."/="( SAVETEXT, null ) then				--| ON A DÛ GARER LE TEXTE D'UN CHAMP ACTIF
     TE_SET_TEXT ( SAVETEXT, D.TEXT_H );				--| LE REMETTRE DANS LE TE_REC
     TER.VIEW_RECT := SAVEVIEW;				--| AINSI QUE LES RECTANGLES CARACTERISTIQUES
     TER.DEST_RECT := SAVEDEST;
@@ -797,7 +797,7 @@ begin
       INUM	: ITEM_NUM;
       use TOOL_UTILS;
   begin
-      if THE_ICON /= null then
+      if ICNS."/="( THE_ICON, null ) then
         TOOL_UTILS.PLOT_ICON ( ((V=> 10, H=> 20) , (V=> 42, H=> 52)), THE_ICON );
       end if;
       INUM := MODAL_DIALOG ( D, FILTER );

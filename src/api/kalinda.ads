@@ -246,8 +246,8 @@ end				DEVICES;						pragma PAGE;
 
   use SYSTEM, TYPES, MEMORY;
 
-  SCREEN_HEIGHT			:constant SHORT := 480;
-  SCREEN_WIDTH			:constant SHORT := 640;
+  SCREEN_HEIGHT			:constant SHORT := 768;
+  SCREEN_WIDTH			:constant SHORT := 1024;
 
   type POINT			is record H, V :SHORT; end record;					--| ORDRE H V POUR UNE MACHINE LITTLE ENDIAN (I386) LA JUXTAPOSITION DONNE UN ENTIER 32 BITS
 
