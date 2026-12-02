@@ -2,6 +2,7 @@
 
   set -x
 
+mkdir -p $(dirname $0)/build_x86_64_linux_fb
 cd $(dirname $0)/build_x86_64_linux_fb
 
 KALINDA_SRCS="-aI../src  -aI../src/api  -aI../src/api_bdy  -aI../src/finder  -aI../src/impl_appl  -aI../src/impl_sys  -aI../src/hide  -aI../src/x86_64_linux  -aI../src/x86_64_linux_fb"

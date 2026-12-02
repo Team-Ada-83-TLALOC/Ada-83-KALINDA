@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------------------------------------------------------
 --	1	2	3	4	5	6	7	8	9	0	1	2
 
-with SYSTEM, ASM_CODE;
+with SYSTEM;
 --======================================================================================================================
 
 		package body			VIDEO_DRVR		is
@@ -620,11 +620,29 @@ end	TRANSFER_LINES;
 	procedure			SERV_TRANSFER_LINES			( SRC_LOC, DST_LOC	 :POINT;
 								  TRSF_HEI, TRSF_WID :POSITIVE_SHORT;
 								  MODE		 :TRANSFER_MODE )
-is
-
-  pragma INLINE( SERV_TRANSFER_LINES );									--| UTILISE UNE SEULE FOIS DANS L APPEL DE ACCEPT
+is												--| RECOPIER UN RECTANGLE DE L'ECRAN EN UN AUTRE LIEU DE L'ECRAN
+												--| (SCROLL_RECT, COPY_BITS ECRAN VERS ECRAN) ; SEUL SRC_COPY EST
+  pragma INLINE( SERV_TRANSFER_LINES );									--| EMPLOYE. C'ETAIT UN BOUCHON : RIEN NE DEFILAIT
+  LIGNE			: array ( 1 .. TRSF_WID ) of BOOLEAN;						--| UNE LIGNE SOURCE, LUE EN ENTIER AVANT D'ECRIRE
+  PREMIERE		: SHORT		:= 0;							--| (RECOUVREMENT HORIZONTAL)
+  PAS			: SHORT		:= 1;
+  L			: SHORT;
 begin
-  null;
+  if DST_LOC.V > SRC_LOC.V then									--| DESCENTE : LES LIGNES DU BAS D'ABORD, POUR NE PAS
+    PREMIERE := TRSF_HEI - 1;										--| LIRE UNE LIGNE DEJA RECOUVERTE (RECOUVREMENT VERTICAL)
+    PAS      := -1;
+  end if;
+  for N in 0 .. TRSF_HEI - 1 loop
+    L := PREMIERE + PAS * N;
+    MOVETO( SRC_LOC.V + L, SRC_LOC.H );
+    for K in LIGNE'RANGE loop
+      LIGNE( K ) := PIX_READ;
+    end loop;
+    MOVETO( DST_LOC.V + L, DST_LOC.H );
+    for K in LIGNE'RANGE loop
+      if LIGNE( K ) then PIX_NOIR; else PIX_BLANC; end if;
+    end loop;
+  end loop;
 
 end	SERV_TRANSFER_LINES;
 	-------------------
@@ -636,6 +654,7 @@ end	SERV_TRANSFER_LINES;
 is
   begin
     loop
+    begin												--| LE SERVEUR SURVIT AUX EXCEPTIONS DE SES CORPS D'ACCEPT
     select
       accept READ_LINES( TO :BIT_MAP; SRC, DST :POINT; NV, NH :POSITIVE_SHORT ) do
         SERV_READ_LINES( TO, SRC, DST, NV, NH );
@@ -665,8 +684,12 @@ is
         SERV_TRANSFER_LINES( SRC_LOC, DST_LOC, TRSF_HEI, TRSF_WID, MODE );
         FRAME_BUFFER.OP_OK_REFRESH;
       end;
+    or
+      terminate;											--| ARRET DU SYSTEME : PLUS AUCUN APPELANT POSSIBLE
     end select;
-      exit when not ASM_CODE.INTERRUPTIONS_ON and ASM_CODE.HALTED;
+    exception
+      when others => null;										--| L'EXCEPTION A AUSSI ETE TRANSMISE A L'APPELANT ; LE SERVEUR CONTINUE
+    end;
     end loop;
 
   end	SERVICE;

@@ -1,3 +1,17 @@
+#         REPERTOIRES DE CONSTRUCTION (OBJETS .O ET .ALI DE GNATMAKE)
 /build*
-FA
 
+#         EXECUTABLES PRODUITS PAR LES SCRIPTS make_*.sh (ON LES RECONSTRUIT)
+/systeme_x86_64_X11
+/systeme_x86_64_linux
+/systeme_x86_64_linux_fb
+/ide_x86_64_linux
+/go
+/systeme_rpi1Bplus_nu
+/test_kalinda
+
+#         VOLUME DE TRAVAIL : ON NE SUIT QUE SA REFERENCE COMPRESSEE FA.xz
+/FA
+
+#         SORTIES DU BANC D'ESSAI scripts/essai_x11.sh
+/essais/

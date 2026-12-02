@@ -73,34 +73,22 @@ separate ( KALINDA.FILES.IMPL )
 	procedure			GET_BT_NODE		( F	:FILE_TYPE;
 							  TR	:in out TREE;
 							  NN	:out NODENUM )
-   is												--| DONNE LE No D'UN NOEUD LIBRE (RECYCLE OU 
+   is												--| DONNE LE No D'UN NOEUD NEUF, PRIS APRES LA FIN LOGIQUE DU FICHIER ARBRE
     FC		: FCB		renames VCB( F.VOL ).HVOL.all.all.T( F.IDX );
-    ROOT_NODE	: NODE		:= NODE_INPUT( F, FLOB( TR.BTROOT ) );					--| PRENDRE LE NOEUD RACINE DONT LE CHAMP NEXT CONTIENT UN No DE BLOC LIBRE (LES LIBRES SONT CHAINES PAR CE CHAMP)
-    FREE_NODEPTR	: NODEPTR		:= ROOT_NODE.PREC;							--| CHAMP "PREC" DE LA RACINE UTILISE COMME DEBUT DE LISTE DES RECYCLES
 
-  begin
-    if FREE_NODEPTR /= 0 then										--| IL Y A UN NOEUD RECYCLE DISPONIBLE
+  begin												--| LES NOEUDS LIBERES NE SONT PAS RECYCLES (VOIR DEL_BT_NODE)
+    if TR.NBUSEDBLOCS >= TR.NBBLOCS then								--| IL NE RESTE PLUS DE BLOCS LIBRE
       declare
-        FN	: NODE	:= NODE_INPUT( F, FLOB( FREE_NODEPTR ) );					--| RAMENER LE BLOC RECYCLE
+        SIZE	: LONG	:= TYPES.DISK_BLOC'SIZE / STORAGE_UNIT;						--| TAILLE D'UN NOUVEAU BLOC
       begin
-        ROOT_NODE.PREC := FN.NEXT;									--| NUMERO DU SUIVANT RECYCLE (OU 0) DANS LE NEXT DE LA RACINE
-        TR.NBUSEDBLOCS := TR.NBUSEDBLOCS + 1;								--| UN AUTRE BLOC EST UTILISE
-        NN             := FREE_NODEPTR;									--| No DU BLOC PRIS
+        SYNC_ALLOCATE( F, POSITIVE( SIZE ) );								--| DEMANDE UN NOUVEAU BLOC
+        TR.NBBLOCS:= FLOB_OFS( FC.PEOF / SIZE );								--| CHANGEMENT DU NOMBRE TOTAL DE BLOCS
       end;
-    else												--| PAS DE NOEUD LIBERE, PRENDRE APRES LA FIN LOGIQUE
-      if TR.NBUSEDBLOCS >= TR.NBBLOCS then								--| IL NE RESTE PLUS DE BLOCS LIBRE
-        declare 
-          SIZE	: LONG	:= TYPES.DISK_BLOC'SIZE / STORAGE_UNIT;						--| TAILLE D'UN NOUVEAU BLOC
-        begin
-          SYNC_ALLOCATE( F, POSITIVE( SIZE ) );								--| DEMANDE UN NOUVEAU BLOC
-          TR.NBBLOCS:= FLOB_OFS( FC.PEOF / SIZE );							--| CHANGEMENT DU NOMBRE TOTAL DE BLOCS
-        end;
     end if;
 
     FC.LEOF        := FC.LEOF + TYPES.DISK_BLOC'LENGTH;							--| REPOSITIONNER LA FIN LOGIQUE
     TR.NBUSEDBLOCS := TR.NBUSEDBLOCS + 1;								--| UN NOUVEAU BLOC UTILISE
     NN             := NODENUM( TR.NBUSEDBLOCS );								--| CE DERNIER DONNE SON NUMERO
-    end if;
 
   end	GET_BT_NODE;
 
@@ -142,16 +130,11 @@ separate ( KALINDA.FILES.IMPL )
     end case;
 
     declare
-      ROOT_NODE		: NODE		:= NODE_INPUT( F, FLOB( TR.BTROOT ) );				--| PRENDRE LE NOEUD RACINE DONT LE CHAMP NEXT CONTIENT UN No DE BLOC LIBRE (LES LIBRES SONT CHAINES PAR CE CHAMP)
-      FREE_NODEPTR		: NODEPTR		:= ROOT_NODE.PREC;						--| CHAMP "NEXT" DE LA RACINE
       FN			: NODE( FREE );								--| UN NOEUD LIBRE PROPREMENT INITIALISE
     begin
-      FN.NEXT        := FREE_NODEPTR;									--| LE METTRE EN TETE DE LISTE DES RECYCLES
-      ROOT_NODE.PREC := NN;										--| LA RACINE POINTE LE RECYCLE
-      TR.NBUSEDBLOCS := TR.NBUSEDBLOCS - 1;								--| UN BLOC DE MOINS UTILISE
-      NODE_OUTPUT( F, FLOB( NN ), FN );									--| SORTIR LE BLOC RECYCLE
-      NODE_OUTPUT( F, FLOB( TR.BTROOT ), ROOT_NODE );							--| REECRIRE LA RACINE
-    end;
+      FN.NEXT := 0;
+      NODE_OUTPUT( F, FLOB( NN ), FN );									--| LE BLOC EST MARQUE LIBRE MAIS N'EST PAS RECYCLE : LES NUMEROS
+    end;												--| DE NOEUDS NEUFS SUIVENT NBUSEDBLOCS (VOIR GET_BT_NODE)
 
   end	DEL_BT_NODE;
 
@@ -169,7 +152,7 @@ separate ( KALINDA.FILES.IMPL )
 							  INSERTUP:out STEMELT )
   is
     N		: NODE		:= NODE_INPUT( TR.FIL, FLOB( NN ) );
-    ELTBEFORE	: LEAFELTNUM	:= NUMBERBEFOREEQUAL( N, FEUIL.KEY );					--| NE PEUT JAMAIS ETRE NUL (IL Y A UNE CLE MINIMALE DANS L'ARBRE)
+    ELTBEFORE	: ELTCOUNT	:= NUMBERBEFOREEQUAL( N, FEUIL.KEY );					--| 0 POSSIBLE DANS UNE FEUILLE DONT LA PREMIERE CLE A ETE SUPPRIMEE
   begin
     case N.KIND is
 
@@ -177,6 +160,7 @@ separate ( KALINDA.FILES.IMPL )
       declare
         INSERTTIGE	: STEMELT;									--| EVENTUELLE TIGE POUR UN BLOC AJOUTE (SUITE A UNE INSERTION DEBORDANTE CAUSE D'UNE PARTITION)
       begin
+        if ELTBEFORE = 0 then ELTBEFORE := 1; end if;							--| CLE INFERIEURE A TOUTES LES TIGES : PREMIER FILS
         DESCENTE_INSERTION( N.PTR( ELTBEFORE ).DAT, TR, FEUIL, INDIC, INSERTTIGE );				--| DESCENDRE DANS LA TIGE DE CE NIVEAU AU NIVEAU INFERIEUR
 
 --|------------ REMONTEE
@@ -201,6 +185,7 @@ separate ( KALINDA.FILES.IMPL )
               NEWN.PTR( 2 .. NCOPY+1 ) := N.PTR( ELTBEFORE+1 .. N.NUMELT );					--| RECOPIER LES RECS POST INSERTION DANS LE NOEUD SUIVANT
 
               N.NUMELT := N.NUMELT - NCOPY;								--| NOMBRE D'ELEMENTS DANS L'ANCIEN NOEUD
+              NODE_OUTPUT( TR.FIL, FLOB( NN ), N );							--| REECRIRE LE NOEUD TIGE SCINDE
               INSERTUP := ( FEUIL.KEY, NNEWN );								--| TIGE A INSERER EN REMONTANT
               NODE_OUTPUT( TR.FIL, FLOB( NNEWN ), NEWN );							--| ECRIRE LE NOEUD
             end;
@@ -223,16 +208,26 @@ separate ( KALINDA.FILES.IMPL )
           NCOPY	: ELTCOUNT		:= N.NUMELT - ELTBEFORE;					--| NOMBRE DE RECS A DEPLACER
         begin
           GET_BT_NODE ( TR.FIL, TR, NNEWN );								--| OBTENIR UN No DE BLOC FICHIER
-          NEWN.REC( 1 ) := FEUIL;									--| METTRE LA FEUILLE DANS LE NOUVEAU NOEUD
-          NEWN.REC( 2 .. NCOPY+1 ) := N.REC( ELTBEFORE+1 .. N.NUMELT );					--| RECOPIER LES RECS POST INSERTION DANS LE NOEUD SUIVANT
-          NEWN.NUMELT := NCOPY + 1;									--| NOMBRE D'ELEMENTS DANS LE NOUVEAU NOEUD
+          if ELTBEFORE = 0 then									--| LA CLE PRECEDE LA PREMIERE DE LA FEUILLE PLEINE (APRES SUPPRESSIONS) :
+            NCOPY := N.NUMELT - 1;									--| N GARDE FEUIL ET R1, LE NOUVEAU NOEUD RECOIT R2 .. RN
+            NEWN.REC( 1 .. NCOPY ) := N.REC( 2 .. N.NUMELT );
+            NEWN.NUMELT := NCOPY;
+            N.REC( 2 ) := N.REC( 1 );
+            N.REC( 1 ) := FEUIL;
+            N.NUMELT := 2;
+            INSERTUP := ( NEWN.REC( 1 ).KEY, NNEWN );							--| TIGE A INSERER EN REMONTANT
+          else
+            NEWN.REC( 1 ) := FEUIL;									--| METTRE LA FEUILLE DANS LE NOUVEAU NOEUD
+            NEWN.REC( 2 .. NCOPY+1 ) := N.REC( ELTBEFORE+1 .. N.NUMELT );					--| RECOPIER LES RECS POST INSERTION DANS LE NOEUD SUIVANT
+            NEWN.NUMELT := NCOPY + 1;									--| NOMBRE D'ELEMENTS DANS LE NOUVEAU NOEUD
+            N.NUMELT := N.NUMELT - NCOPY;								--| NOMBRE D'ELEMENTS DANS L'ANCIEN NOEUD
+            INSERTUP := ( FEUIL.KEY, NNEWN );								--| TIGE A INSERER EN REMONTANT
+          end if;
           NEWN.PREC   := NN;										--| CHAINER
           NEWN.NEXT   := N.NEXT;
-          NODE_OUTPUT( TR.FIL, FLOB( NNEWN ), NEWN );							--| ECRIRE LE NUVEAU NOEUD
+          NODE_OUTPUT( TR.FIL, FLOB( NNEWN ), NEWN );							--| ECRIRE LE NOUVEAU NOEUD
 
-          N.NUMELT := N.NUMELT - NCOPY;									--| NOMBRE D'ELEMENTS DANS L'ANCIEN NOEUD
           N.NEXT   := NNEWN;										--| CHAINER
-          INSERTUP := ( FEUIL.KEY, NNEWN );								--| TIGE A INSERER EN REMONTANT
           NODE_OUTPUT( TR.FIL, FLOB( NN ), N );								--| ECRIRE LE NOEUD NN (MODIFIE EN CHAINAGE)
         end;
       end if;
@@ -293,13 +288,21 @@ separate ( KALINDA.FILES.IMPL )
 
 STEM_DESCENT:
     while N.KIND = STEM loop										--| POUR TOUS LES NOEUDS TIGES (FAIRE LA DESCENTE)
+      declare
+        TROUVEE_TIGE	: BOOLEAN	:= FALSE;
+      begin
 SEARCH_INFEQ:
-      for NT in reverse 1..N.NUMELT loop								--| PARCOURIR LES ENREGISTREMENTS TIGES EN DESCENDANT LES CLES
-        if N.PTR( NT ).KEY <= KEY then									--| A LA PREMIERE CLE DE TIGE <= A LA CLE DE RECHERCHE, DESCENDRE
-          N := NODE_INPUT( T.FIL, FLOB( N.PTR( NT ).DAT ) );						--| POURSUIVRE LA RECHERCHE DANS CE NOEUD
-          exit SEARCH_INFEQ;
+        for NT in reverse 1..N.NUMELT loop								--| PARCOURIR LES ENREGISTREMENTS TIGES EN DESCENDANT LES CLES
+          if N.PTR( NT ).KEY <= KEY then								--| A LA PREMIERE CLE DE TIGE <= A LA CLE DE RECHERCHE, DESCENDRE
+            N := NODE_INPUT( T.FIL, FLOB( N.PTR( NT ).DAT ) );						--| POURSUIVRE LA RECHERCHE DANS CE NOEUD
+            TROUVEE_TIGE := TRUE;
+            exit SEARCH_INFEQ;
+          end if;
+        end loop SEARCH_INFEQ;
+        if not TROUVEE_TIGE then									--| CLE INFERIEURE A TOUTES : AUCUNE FEUILLE NE LA CONTIENT
+          raise LEAFNOTFOUND;										--| (LA DESCENTE BOUCLAIT SANS FIN)
         end if;
-      end loop SEARCH_INFEQ;
+      end;
     end loop STEM_DESCENT;										--| ON EST SUR UN NOEUD FEUILLE
 
 SEARCH_LEAF:
@@ -315,6 +318,44 @@ SEARCH_LEAF:
     raise LEAFNOTFOUND;										--| EXCEPTION SI L'ELEMENT EST INTROUVABLE
 
   end	BTFIND;
+
+	procedure			BTNEXT			( T	:TREE;
+							  KEY	:KEY_TYPE;
+							  TROUVEE :out KEY_TYPE;
+							  DATA	:out NODEDATA )
+  is												--| PLUS PETITE CLE STRICTEMENT SUPERIEURE A KEY, LEAFNOTFOUND S'IL N'Y EN A PAS
+    N		: NODE		:= NODE_INPUT( T.FIL, FLOB( T.BTROOT ) );				--| LE NOEUD RACINE
+    RACINE_FEUILLE	: constant BOOLEAN	:= N.KIND = LEAF;							--| ARBRE REDUIT A SA RACINE : PAS DE FEUILLE VOISINE
+    NT		: ELTCOUNT;
+  begin
+STEM_DESCENT:
+    while N.KIND = STEM loop										--| DESCENTE COMME POUR BTFIND
+      NT := 1;											--| A DEFAUT LA PREMIERE TIGE (CLE INFERIEURE A TOUTES)
+SEARCH_INFEQ:
+      for I in reverse 1..N.NUMELT loop
+        if N.PTR( I ).KEY <= KEY then									--| PREMIERE CLE DE TIGE <= A LA CLE DE RECHERCHE
+          NT := I;
+          exit SEARCH_INFEQ;
+        end if;
+      end loop SEARCH_INFEQ;
+      N := NODE_INPUT( T.FIL, FLOB( N.PTR( NT ).DAT ) );
+    end loop STEM_DESCENT;
+SEARCH_LEAVES:
+    loop												--| PARCOURS MONTANT DE LA FEUILLE, PUIS DES FEUILLES SUIVANTES
+      for I in 1..N.NUMELT loop
+        if not ( N.REC( I ).KEY <= KEY ) then								--| PREMIERE CLE STRICTEMENT SUPERIEURE
+          TROUVEE := N.REC( I ).KEY;
+          DATA    := N.REC( I ).DAT;
+          return;
+        end if;
+      end loop;
+      exit SEARCH_LEAVES when RACINE_FEUILLE or else N.NEXT = NONODE;
+      N := NODE_INPUT( T.FIL, FLOB( N.NEXT ) );								--| FEUILLE SUIVANTE (CHAINAGE NEXT DES FEUILLES)
+    end loop SEARCH_LEAVES;
+
+    raise LEAFNOTFOUND;										--| AUCUNE CLE SUPERIEURE DANS L'ARBRE
+
+  end	BTNEXT;
 										pragma PAGE;
 
 
@@ -325,7 +366,7 @@ SEARCH_LEAF:
 							  DATA	:NODEDATA	)
   is
     N	: NODE		:= NODE_INPUT( T.FIL, FLOB( T.BTROOT ) );					--| LE NOEUD RACINE
-    NN	: NODENUM;
+    NN	: NODENUM		:= T.BTROOT;								--| LA RACINE, SI ELLE EST ELLE-MEME LA FEUILLE (ETAIT NON INITIALISE)
   begin
 
 STEM_DESCENT:
@@ -365,16 +406,14 @@ SEARCH_MODIFY_LEAF:											--| ON EST SUR UN NOEUD FEUILLE
 							  return ELTCOUNT
   is
     NE		: ELTCOUNT	:= N.NUMELT;
-  begin												--| LES CLES SONT CROISSANTES EN MONTANT DANS LE TABLEAU ET ON CHERCHE LA PLUS GRANDE <= A CELLE DE RECHERCHE
+  begin												--| PLUS GRANDE CLE <= A CELLE DE RECHERCHE ; 0 SI AUCUNE
     if N.KIND = STEM then
-      loop											--| COMPTER LE NOMBRE DE TIGES DE CLES <= A CELLE DE RECHERCHE
-        exit when N.PTR( NE ).KEY <= KEY;
-        NE:= NE - 1;
+      while NE > 0 and then not ( N.PTR( NE ).KEY <= KEY ) loop
+        NE := NE - 1;
       end loop;
     else
-      loop											--| COMPTER LE NOMBRE DE TIGES DE CLES <= A CELLE DE RECHERCHE
-        exit when N.REC( NE ).KEY <= KEY;
-        NE:= NE - 1;
+      while NE > 0 and then not ( N.REC( NE ).KEY <= KEY ) loop						--| FEUILLE VIDE OU PREMIERE CLE SUPPRIMEE : 0
+        NE := NE - 1;
       end loop;
     end if;
     return NE;
@@ -385,235 +424,38 @@ SEARCH_MODIFY_LEAF:											--| ON EST SUR UN NOEUD FEUILLE
 
 	procedure			BTDELETE			( T	:in out TREE;
 							  KEY	:KEY_TYPE )
-  is
-  --|-----------------------------------------------------------------------------------------------
-
-    procedure DESCENTE_DELETION	( NN, NNA		:NODENUM;
-				  TR		:in out TREE;
-				  KEYD, KEYA	:in out KEY_TYPE;
-				  INDIC		:in out INDICATION;
-				  INDICA		:out INDICATION )
-    is
-      N		: NODE		:= NODE_INPUT( TR.FIL, FLOB ( NN ) );
-      ELTBEFORE	: LEAFELTNUM	:= NUMBERBEFOREEQUAL( N, KEY );
-      APPARIE	: LEAFELTNUM;
-    begin
-      case N.KIND is
-      when STEM =>											--| ON EST DESCENDU DANS UN NOEUD INTERMEDIAIRE
-        if ELTBEFORE < N.NUMELT then
-          APPARIE := ELTBEFORE + 1;
-        else
-          APPARIE := ELTBEFORE - 1;
-        end if;
-        DESCENTE_DELETION( N.PTR( ELTBEFORE ).DAT, N.PTR( APPARIE ).DAT, TR, KEYD, KEYA, INDIC, INDICA );		--| DESCENDRE DANS LA TIGE DE CE NIVEAU AU NIVEAU INFERIEUR
-
---|------------ REMONTEE
-        case INDICA is										--| S'OCCUPER D'ABORD DU PTR DE L'APPARIE AVANT QU'IL NE BOUGE EVENTUELLEMENT
-        when NEANT => null;
-        when MODIF =>  N.PTR( APPARIE ).KEY := KEYA;							--| REMPLACER SA CLE SI DEMANDE
-        when others => raise INTERNALEXCEPTION;								--| L'APPARIE NE PEUT QU'ETRE MODIFIE (JAMAIS DETRUIT)
-        end case;
-
-
-        case INDIC is										--| S'OCCUPER ENSUITE DU PTR DU DESCENDU
-        when NEANT => null;
-
-        when MODIF =>
-          N.PTR( ELTBEFORE ).KEY := KEYD;								--| MODIFIER LA CLE SI SEULE MODIF DEMANDEE
-          if ELTBEFORE > 1 then INDIC := NEANT; end if;
-
-        when DELETE =>										--| CAS OÙ LE DESCENDU A ETE DETRUIT PAR REGROUPEMENT
-          N.NUMELT := N.NUMELT - 1;
-          if N.NUMELT > N.PTR'LAST / 2 then								--| IL RESTE PLUS DE LA MOITIE DES PTR
-            N.PTR( ELTBEFORE .. N.NUMELT ) := N.PTR( ELTBEFORE+1 .. N.NUMELT+1 );				--| RECOPIER EN ECRASANT LE DETRUIT
-            if ELTBEFORE = 1 then
-              INDIC := MODIF;
-              KEYD:= N.PTR( 1 ).KEY;									--| LE PREMIER PTR A ETE ENLEVE (LA CLE AU DESSUS CHANGE)
-            else
-              INDIC := NEANT;
-            end if;
-          else											--| IL RESTE MOINS DE LA MOITIE DES PTR
-            declare
-              NA	: NODE	:= NODE_INPUT( TR.FIL, FLOB( NNA ) );
-            begin
-              if NA.NUMELT < N.PTR'LAST - N.NUMELT then							--| LE REGROUPEMENT EST POSSSIBLE
-                NA.PTR( 1 .. NA.NUMELT+N.NUMELT )
-		   := N.PTR(    1  .. ELTBEFORE-1 )
-		      & N.PTR(  ELTBEFORE+1 .. N.NUMELT+1 )
-		      & NA.PTR( 1 .. NA.NUMELT );
-                INDICA := MODIF;
-                KEYA   := NA.PTR(1).KEY;
-                INDIC  := DELETE;
-                DEL_BT_NODE( TR , NN );									--| LIBERER LE NN
-              else											--| IL FAUT REEQUILIBRER
-                N.PTR( 1 .. N.NUMELT ) := N.PTR( 1 .. ELTBEFORE-1 ) & N.PTR( ELTBEFORE+1 .. N.NUMELT+1 );
-                declare
-                  DEPLAC	: STEMELTCOUNT	:= (NA.NUMELT - N.NUMELT) / 2;
-                begin
-                  if DEPLAC > 0 then
-                    N.PTR ( N.NUMELT+1 .. N.NUMELT  + DEPLAC ) := NA.PTR( 1        .. DEPLAC );
-                    NA.PTR( 1          .. NA.NUMELT - DEPLAC ) := NA.PTR( 1+DEPLAC .. NA.NUMELT );
-                    N.NUMELT  := N.NUMELT  + DEPLAC;
-                    NA.NUMELT := NA.NUMELT - DEPLAC;
-                    INDICA    := MODIF;
-                    KEYA      := NA.PTR( 1 ).KEY;
-                  else
-                    INDICA := NEANT;
-                  end if;
-                end;
-                if ELTBEFORE = 1 then
-                  INDIC := MODIF;
-                  KEYD  := N.PTR( 1 ).KEY;
-                else
-                  INDIC := NEANT;
-                end if;
-              end if;
-            end;
+  is												--| SUPPRESSION SANS REEQUILIBRAGE : LA CLE EST RETIREE DE SA FEUILLE,
+    NN		: NODENUM		:= T.BTROOT;							--| QUI PEUT RESTER PEU REMPLIE, VOIRE VIDE (RECHERCHE EXACTE
+    N		: NODE		:= NODE_INPUT( T.FIL, FLOB( NN ) );					--| INCHANGEE ; LES TIGES NE SONT PAS MODIFIEES)
+  begin
+STEM_DESCENT:
+    while N.KIND = STEM loop										--| DESCENTE COMME POUR BTMODIFY
+      declare
+        NT	: ELTCOUNT	:= 1;
+      begin
+SEARCH_INFEQ:
+        for I in reverse 1..N.NUMELT loop
+          if N.PTR( I ).KEY <= KEY then
+            NT := I;
+            exit SEARCH_INFEQ;
           end if;
-
-        when others => raise INTERNALEXCEPTION;									--| PAS DE INSERT !
-        end case;
-
-      when LEAF =>											--| ON EST ARRIVE DANS UN NOEUD FEUILLE
+        end loop SEARCH_INFEQ;
+        NN := N.PTR( NT ).DAT;
+        N  := NODE_INPUT( T.FIL, FLOB( NN ) );
+      end;
+    end loop STEM_DESCENT;
+SEARCH_DELETE_LEAF:
+    for I in 1..N.NUMELT loop
+      if N.REC( I ).KEY = KEY then									--| LA CLE EXACTE
+        N.REC( I .. N.NUMELT-1 ) := N.REC( I+1 .. N.NUMELT );						--| TASSER LES SUIVANTES
         N.NUMELT := N.NUMELT - 1;
-        if N.NUMELT > N.REC'LAST / 2 then								--| IL RESTE PLUS DE LA MOITIE DES REC
-          N.REC( ELTBEFORE .. N.NUMELT ) := N.REC( ELTBEFORE+1 .. N.NUMELT+1 );					--| RECOPIER EN ECRASANT LE DETRUIT
-          if ELTBEFORE = 1 then
-            INDIC := MODIF;
-            KEYD  := N.REC( 1 ).KEY;									--| LE PREMIER PTR A ETE ENLEVE (LA CLE AU DESSUS CHANGE)
-          else
-            INDIC := NEANT;
-          end if;
-          INDICA := NEANT;
-        else											--| IL RESTE MOINS DE LA MOITIE DES PTR
-          declare
-            NA	:NODE	:= NODE_INPUT( TR.FIL, FLOB( NNA ) );
-          begin
-            if NA.NUMELT < N.REC'LAST - N.NUMELT then							--| LE REGROUPEMENT EST POSSIBLE
-              if N.NEXT = NNA then
-                NA.REC(1..NA.NUMELT+N.NUMELT)
-		   :=   N.REC( 1           .. ELTBEFORE-1 )
-		      & N.REC( ELTBEFORE+1 .. N.NUMELT+1  )
-		      & NA.REC( 1          .. NA.NUMELT   );
-                INDICA := MODIF;
-                KEYA   := NA.REC( 1 ).KEY;
-              else
-                NA.REC( NA.NUMELT+1            .. NA.NUMELT+N.NUMELT )
-		   :=   N.REC( 1           .. ELTBEFORE-1 )
-		      & N.REC( ELTBEFORE+1 .. N.NUMELT+1  );
-                INDICA := NEANT;
-              end if;
-              NA.NUMELT := NA.NUMELT + N.NUMELT;
-              INDIC     := DELETE;
-              DEL_BT_NODE( TR , NN );									--| LIBERER LE NN
-              NODE_OUTPUT( TR.FIL, FLOB( NNA ), NA );							--| ECRIRE LE NOEUD APPARIE
-            else											--| IL FAUT REEQUILIBRER
-              N.REC( 1 .. N.NUMELT ) := N.REC( 1 .. ELTBEFORE-1) & N.REC( ELTBEFORE+1 .. N.NUMELT+1 );
-              declare
-                DEPLAC	: LEAFELTCOUNT	:= (NA.NUMELT - N.NUMELT) / 2;
-              begin
-                if DEPLAC > 0 then									--| IL Y A UN DEPLACEMENT DE REEQUILIBRAGE
-                  if N.NEXT = NNA then									--| ON RAMENE DU DEBUT DE L'APPARIE SUIVANT
-                    N.REC(  N.NUMELT+1 .. N.NUMELT+DEPLAC ) := NA.REC( 1        .. DEPLAC    );
-                    NA.REC( 1          .. NA.NUMELT-DEPLAC) := NA.REC( 1+DEPLAC .. NA.NUMELT );
-                    INDICA := MODIF;
-                    KEYA := NA.REC( 1 ).KEY;								--| LA CLE 1 DE L'APPARIE EST MODIFIEE
-                    if ELTBEFORE = 1 then
-                      INDIC := MODIF;
-                      KEYD := N.REC( 1 ).KEY;								--| NE PAS OUBLIER LA MODIF EVENTUELLE DU DESCENDU
-                    else
-                      INDIC := NEANT;
-                    end if;
-                  else										--| ON AMENE DE LA FIN DE L'APPARIE AVANT
-                    N.REC( 1 .. N.NUMELT+DEPLAC )
-		       :=   NA.REC( NA.NUMELT-DEPLAC+1 .. NA.NUMELT )
-		          & N.REC(  1                  .. N.NUMELT  );
-                    INDIC  := MODIF;
-                    KEYD   := N.REC( 1 ).KEY;								--| LA CLE 1 DU DESCENDU EST MODIFIEE
-                    INDICA := NEANT;									--| LA CLE 1 DE L'APPARIE EST INCHANGEE
-                  end if;
-                  N.NUMELT  := N.NUMELT + DEPLAC;
-                  NA.NUMELT := NA.NUMELT - DEPLAC;
-                  NODE_OUTPUT( TR.FIL, FLOB( NNA ), NA );							--| ECRIRE LE NOEUD APPARIE
-                else
-                  INDICA := NEANT;									--| PAS DE DEPLACEMENT
-                  if ELTBEFORE = 1 then
-                    INDIC := MODIF;
-                    KEYD  := N.REC( 1 ).KEY;
-                  else
-                    INDIC := NEANT;
-                  end if;
-                end if;
-              end;
-            end if;
-          end;
-        end if;
-        NODE_OUTPUT( TR.FIL, FLOB( NN ), N );								--| ECRIRE LE NOEUD
+        NODE_OUTPUT( T.FIL, FLOB( NN ), N );								--| ECRIRE LA FEUILLE
+        return;
+      end if;
+    end loop SEARCH_DELETE_LEAF;
 
-      when others =>
-        raise INTERNALEXCEPTION;
-      end case;
-    end	DESCENTE_DELETION;
-										pragma PAGE;
+    raise LEAFNOTFOUND;										--| CLE ABSENTE
 
-  begin			-- BTDELETE
-    declare
-      N		: NODE		:= NODE_INPUT( T.FIL, FLOB( T.BTROOT ) );				--| AMENER LE NOEUD RACINE (QUI EST UN CAS PARTICULIER)
-      ELTBEFORE	: LEAFELTNUM	:= NUMBERBEFOREEQUAL( N, KEY );
-      APPARIE	: LEAFELTNUM;
-      INDIC	: INDICATION	:= DELETE;
-      INDICA	: INDICATION;
-      KEYD	: KEY_TYPE	:= KEY;
-      KEYA	: KEY_TYPE;
-      CHANGE	: BOOLEAN		:= FALSE;
-    begin
-      case N.KIND is
-      when STEM =>											--| LE NOEUD RACINE EST UN INTERMEDIAIRE
-        if ELTBEFORE < N.NUMELT then
-          APPARIE := ELTBEFORE + 1;
-        else
-          APPARIE := ELTBEFORE - 1;
-        end if;
-        DESCENTE_DELETION( N.PTR( ELTBEFORE ).DAT, N.PTR( APPARIE ).DAT, T, KEYD, KEYA, INDIC, INDICA );		--| DESCENDRE DANS LA TIGE DE CE NIVEAU AU NIVEAU INFERIEUR
-
---|------------ REMONTEE
-        case INDICA is										--| S'OCCUPER D'ABORD DU PTR DE L'APPARIE AVANT QU'IL NE BOUGE EVENTUELLEMENT
-        when NEANT => null;
-        when MODIF =>
-          N.PTR( APPARIE ).KEY := KEYA;
-          CHANGE := TRUE;										--| REMPLACER SA CLE SI DEMANDE
-        when others => raise INTERNALEXCEPTION;								--| L'APPARIE NE PEUT QU'ETRE MODIFIE (JAMAIS DETRUIT)
-        end case;
-
-        case INDIC is										--| S'OCCUPER ENSUITE DU PTR DU DESCENDU
-        when NEANT => null;
-        when MODIF =>										--| MODIFIER LA CLE SI SEULE MODIF DEMANDEE
-          N.PTR( ELTBEFORE ).KEY := KEYD;
-          CHANGE := TRUE;
-        when DELETE =>										--| CAS OU LE DESCENDU A ETE DETRUIT PAR REGROUPEMENT
-          if N.NUMELT > 2 then									--| IL Y A 3 OU PLUS PTR (IL EN RESTERA AU MOINS 2)
-            if ELTBEFORE < N.NUMELT then								--| LE PTR DE L'APPARIE EST APRES CELUI DU DESCENDU
-              N.PTR( ELTBEFORE .. N.NUMELT-1 ) := N.PTR( ELTBEFORE+1 .. N.NUMELT );				--| RECOPIER EN ECRASANT LE DETRUIT
-            end if;
-            N.NUMELT := N.NUMELT - 1;									--| UN ELEMENT DE MOINS
-            CHANGE   := TRUE;
-          else											--| IL Y A 2 PTR (IL EN RESTERAIT UN SEUL)
-            T.BTROOT := N.PTR( APPARIE ).DAT;								--| METTRE LA RACINE SUR L'APPARIE CONSERVE
-            DEL_BT_NODE( T , T.BTROOT );								--| LIBERER LA RACINE
-          end if;
-        when others => raise INTERNALEXCEPTION;								--| PAS DE INSERT !
-        end case;
-        if CHANGE then NODE_OUTPUT( T.FIL, FLOB( T.BTROOT ), N ); end if;					--| ECRIRE LE NOEUD
-
-      when LEAF =>											--| LE NOEUD RACINE EST UN NOEUD FEUILLE
-        N.REC( ELTBEFORE .. N.NUMELT-1 ) := N.REC( ELTBEFORE+1 .. N.NUMELT );					--| RECOPIER EN ECRASANT LE DETRUIT
-        N.NUMELT := N.NUMELT - 1;									--| UN ELEMENT DE MOINS
-        NODE_OUTPUT( T.FIL, FLOB( T.BTROOT ), N );							--| ECRIRE LE NOEUD
-        CHANGE := TRUE;
-
-      when others => raise INTERNALEXCEPTION;								--| PAS DE NOEUD LIBRE !
-      end case;
-    end;
   end	BTDELETE;
 
 

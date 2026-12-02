@@ -188,14 +188,14 @@ pragma INLINE( TEST_CONTROL );
 
 --|#################################################################################################
 --|		PROCEDURE MOVE_CONTROL		(13)
-procedure MOVE_CONTROL ( THE_CONTROL :CONTROL; LOCAL_VECTOR :POINT ) is
+procedure MOVE_CONTROL ( THE_CONTROL :CONTROL; NEW_TOP_LEFT :POINT ) is
 
   JMP_TBL	: CONTROLS_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_CONTROLS );
 
-  procedure JMP_MOVE_CONTROL ( THE_CONTROL :CONTROL; LOCAL_VECTOR :POINT );
+  procedure JMP_MOVE_CONTROL ( THE_CONTROL :CONTROL; NEW_TOP_LEFT :POINT );
   pragma INTERFACE ( ADA, JMP_MOVE_CONTROL ); for JMP_MOVE_CONTROL use at JMP_TBL( 13 );
 
-begin JMP_MOVE_CONTROL ( THE_CONTROL, LOCAL_VECTOR ); end MOVE_CONTROL;
+begin JMP_MOVE_CONTROL ( THE_CONTROL, NEW_TOP_LEFT ); end MOVE_CONTROL;
 pragma INLINE( MOVE_CONTROL );
 --|#################################################################################################
 --|		PROCEDURE DRAG_CONTROL		(14)

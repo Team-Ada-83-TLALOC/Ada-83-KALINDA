@@ -362,9 +362,13 @@ separate( KALINDA.FILES )
     BUSY	: BOOLEAN	:= FALSE;
   begin
     loop
-      if BUSY then accept FIN do BUSY := FALSE; end;
-      else accept ATT do BUSY := TRUE; end;
-      end if;
+      select
+        when not BUSY	=> accept ATT		do BUSY := TRUE; end;
+      or
+        when BUSY		=> accept FIN		do BUSY := FALSE; end;
+      or
+        terminate;											--| ARRET DU SYSTEME : PLUS AUCUN APPELANT POSSIBLE
+      end select;
     end loop;
   end;
 
@@ -388,6 +392,7 @@ separate( KALINDA.FILES )
     procedure SYNC_CLOSE		( FILE :in out FILE_TYPE );
     procedure SYNC_DELETE		( FOLD :FOLDER; NAM :FILNAM; ELT_TYPE :CAT_ELTTYPE );
     procedure SYNC_DELETE		( FILE :in out FILE_TYPE );
+    procedure SYNC_RENAME	( FOLD :FOLDER; NAM :FILNAM; NOUVEAU :FILNAM );					--| CHANGE LE NOM D'UN ELEMENT DU DOSSIER FOLD
     procedure SYNC_SET_INDEX		( FILE :FILE_TYPE; TO :POSITIVE );
     procedure SYNC_INPUT		( FILE :FILE_TYPE; SIZE :POSITIVE; A :ADDRESS );
     procedure SYNC_OUTPUT		( FILE :FILE_TYPE; SIZE :POSITIVE; A :ADDRESS );
@@ -422,6 +427,7 @@ separate( KALINDA.FILES )
     procedure BTADD		( T :in out TREE; KEY  :KEY_TYPE; DATA :NODEDATA );
     procedure BTMODIFY	( T :in out TREE; KEY :KEY_TYPE; DATA :NODEDATA );
     procedure BTFIND	( T :TREE; KEY :KEY_TYPE; TROUVEE :out KEY_TYPE; DATA :out NODEDATA );
+    procedure BTNEXT	( T :TREE; KEY :KEY_TYPE; TROUVEE :out KEY_TYPE; DATA :out NODEDATA );		--| PLUS PETITE CLE STRICTEMENT SUPERIEURE A KEY
     procedure BTDELETE	( T :in out TREE; KEY :KEY_TYPE );
 
     LEAFNOTFOUND,
@@ -805,7 +811,7 @@ begin
 						VALENCE		=> 1,
 						IFOL		=> 1,				--| FOLDER 1
 						WIN		=> NO_WINDOW,
-						WIN_PORT_RECT	=> ((300,50),(350,400)),
+						WIN_PORT_RECT	=> ( TOP_LEFT=> (H=> 60, V=> 80), BOT_RIGHT=> (H=> 460, V=> 330) ), --| POINT = (H, V)
 						SCROLL_POS	=> (0,0),
 						OPEN_CHAIN	=> 0
 						)
@@ -828,7 +834,7 @@ begin
 						VALENCE		=> 1,
 						IFOL		=> 2,				--| FOLDER 2
 						WIN		=> NO_WINDOW,
-						WIN_PORT_RECT	=> ((300,50),(350,400)),
+						WIN_PORT_RECT	=> ( TOP_LEFT=> (H=> 60, V=> 80), BOT_RIGHT=> (H=> 460, V=> 330) ), --| POINT = (H, V)
 						SCROLL_POS	=> (0,0),
 						OPEN_CHAIN	=> 0
 						)
@@ -902,7 +908,7 @@ begin
   VCB( VOL ).NEXT := LISTE_DES_VOLUMES;									--| CHAINER SUR LA LISTE DES VOLUMES
   LISTE_DES_VOLUMES := VOL;         
 --|	CREER LE SEMAPHORE DE SERIALISATION
-    VCB( VOL ) := (   NEXT		=> LISTE_DES_VOLUMES,						--| CHAINAGE DU VCB
+    VCB( VOL ) := (   NEXT		=> VCB( VOL ).NEXT,							--| CHAINAGE DU VCB : L'ANCIENNE TETE (ETAIT LISTE_DES_VOLUMES, SOIT VOL LUI-MEME)
 		  DSK_INFO	=> DVI,								--| LIRE LE DSKVOLINFO AU DEBUT DU BLOC 3
 		  HVOL		=> VOLS.NEW_HANDLE( 0 ),
 		  PERIPH		=> PER,
@@ -1233,6 +1239,21 @@ begin
           raise IO_EXCEPTIONS.NAME_ERROR;								--| ERREUR
         end if;
         FOLLOW.ID := 1;										--| ET L'ON DONNE LE REPERTOIRE RACINE DU VOLUME AINSI NOMME
+        if REMAINSTART = 0 then									--| CHEMIN "VOL:" SEUL : LE DOSSIER RACINE LUI-MEME,
+          declare											--| DESIGNE COMME ":" DEPUIS LA RACINE (NAME ETAIT INDEFINI)
+            KTL		: KTLEAF;
+            CLETROUVEE	: KTKEY;
+          begin
+            CATTREES.BTFIND(	T		=> VCB( FOLLOW.VOL ).DSK_INFO.CATTREE,
+				KEY		=> (KEY_TYPE=>UP_LNK, IOWNER=>1),			--| LIEN REMONTANT DE LA RACINE : SON NOM
+				TROUVEE	=> CLETROUVEE,
+				DATA		=> KTL
+				);
+            NAME     := KTL.NAM;
+            FOLLOW   := ( FOLLOW.VOL, KTL.IUP_OWNER );							--| ET LE DOSSIER QUI LA CONTIENT
+            ELT_TYPE := FOLDER_ELT;
+          end;
+        end if;
       else
          raise IO_EXCEPTIONS.NAME_ERROR;
       end if;
@@ -1311,8 +1332,20 @@ begin
     VOL	: constant VOLUME	:= FOLD.VOL;
   begin
     VCB( VOL ).VTSK.ATT;
+    declare
+      CLETROUVEE	: KTKEY;
+      CL_1		: KTLEAF;
+    begin
+      CATTREES.BTFIND( VCB( VOL ).DSK_INFO.CATTREE, (DESK_REC, FOLD.ID, NAM), CLETROUVEE, CL_1 );			--| CHERCHER UN ELEMENT DE CE NOM DANS LE DOSSIER
+      raise IO_EXCEPTIONS.USE_ERROR;									--| IL EXISTE DEJA : LE B-ARBRE NE DOIT PAS RECEVOIR DE CLE EN DOUBLE
+    exception
+      when CATTREES.LEAFNOTFOUND => null;								--| NOM LIBRE
+    end;
     SYNC_CREATE( FOLD, NAM, ELT_TYPE );
     VCB( VOL ).VTSK.FIN;
+  exception
+    when others => VCB( VOL ).VTSK.FIN;									--| NE JAMAIS GARDER LE VERROU DU VOLUME SUR EXCEPTION
+      raise;
   end;
 
 end	CREATE;
@@ -1636,8 +1669,26 @@ end	FILE_OUTPUT;
 									  FROM_FOLDER :FOLDER )
 									return FOLDER
 is
+  FOLD		: FOLDER;
+  NAM			: FILNAM;
+  ELT_TYPE		: CAT_ELTTYPE;
+  CLETROUVEE		: KTKEY;
+  CL_1		: KTLEAF;
 begin
-  return NO_FOLDER;
+  TRANSLATE( FROM_FOLDER, PATH_NAME, FOLD, NAM, ELT_TYPE );							--| DOSSIER CONTENANT L'ELEMENT DESIGNE, ET SON NOM
+  CATTREES.BTFIND(	T		=> VCB( FOLD.VOL ).DSK_INFO.CATTREE,					--| SON ENREGISTREMENT BUREAU
+			KEY		=> (DESK_REC, FOLD.ID, NAM),
+			TROUVEE	=> CLETROUVEE,
+			DATA		=> CL_1
+			);
+  if CL_1.DINFO.ELTYP /= FOLDER_ELT then								--| L'ELEMENT DESIGNE N'EST PAS UN DOSSIER
+    raise IO_EXCEPTIONS.NAME_ERROR;
+  end if;
+  return ( FOLD.VOL, CL_1.DINFO.IFOL );									--| LE DOSSIER LUI-MEME
+
+exception
+  when CATTREES.LEAFNOTFOUND =>									--| ELEMENT INEXISTANT
+    raise IO_EXCEPTIONS.NAME_ERROR;
 
 end	ACCESS_FOLDER;
 	--------------------------------------------------------------------------------------------------------------
@@ -1647,8 +1698,30 @@ end	ACCESS_FOLDER;
 	procedure				RENAME				( OLD_NAME, NEW_NAME :STRING;
 									  FROMFOLDER :FOLDER )
 is
+  FOLD		: FOLDER;
+  NAM			: FILNAM;
+  ELT_TYPE		: CAT_ELTTYPE;
 begin
-  null;
+  if NEW_NAME'LENGTH = 0 or NEW_NAME'LENGTH > 31 then							--| LONGUEUR D'UN FILNAM
+    raise IO_EXCEPTIONS.NAME_ERROR;
+  end if;
+  for I in NEW_NAME'RANGE loop
+    if NEW_NAME( I ) = ':' then									--| UN NOM SIMPLE NE CONTIENT PAS LE SEPARATEUR DE CHEMIN
+      raise IO_EXCEPTIONS.NAME_ERROR;
+    end if;
+  end loop;
+  TRANSLATE( FROMFOLDER, OLD_NAME, FOLD, NAM, ELT_TYPE );							--| DOSSIER CONTENANT L'ELEMENT ET SON NOM ACTUEL
+  declare
+    VOL		: constant VOLUME	:= FOLD.VOL;
+  begin
+    VCB( VOL ).VTSK.ATT;
+    SYNC_RENAME( FOLD, NAM, TYPES.COPY( NEW_NAME ) );
+    VCB( VOL ).VTSK.FIN;
+  exception
+    when others => VCB( VOL ).VTSK.FIN;									--| NE JAMAIS GARDER LE VERROU DU VOLUME SUR EXCEPTION
+      raise;
+  end;
+
 end	RENAME;
 	--------------------------------------------------------------------------------------------------------------
 
@@ -1760,6 +1833,9 @@ begin
     VCB( VOL ).VTSK.ATT;
     SYNC_GET_CAT_INFO( FOLD, NAM, ELT_TYPE, INDEX, THE_CATINFO );
     VCB( VOL ).VTSK.FIN;
+  exception
+    when others => VCB( VOL ).VTSK.FIN;									--| NE JAMAIS GARDER LE VERROU DU VOLUME SUR EXCEPTION
+      raise;
   end;
   return THE_CATINFO;
 

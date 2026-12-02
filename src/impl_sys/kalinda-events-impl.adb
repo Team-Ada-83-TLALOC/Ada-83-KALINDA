@@ -66,6 +66,7 @@ separate( KALINDA.EVENTS )
   TICKS				: CALENDAR.TIME		:= CALENDAR.CLOCK;				--| COMPTE DU NOMBRE DE 100 IEMES DE SECONDE
   DOUBLE_TIME			: DURATION		:= 0.3;
   CARET_INTERVAL			: DURATION		:= 0.3;
+  ATTENTE_AU_REPOS			: DURATION		:= 1.0 / 60.0;				--| ATTENTE MAXIMALE DE GET_NEXT_EVENT SUR FILE VIDE (UN TOP DU MAC PLUS)
   LIEU_DE_LA_SOURIS			: DRAW.POINT		:= (320, 240);
 
 
@@ -99,18 +100,29 @@ separate( KALINDA.EVENTS )
 						     KEY_DOWN   .. KEY_UP     => FALSE,
 						     DISK_EVENT .. NULL_EVENT => FALSE);
 
-  task EXCLUSIVITE is
-    entry DEBUT;
-    entry FIN;
+  task EXCLUSIVITE is										--| VERROU DE LA FILE DES EVENEMENTS ET SIGNAL DE POSTAGE
+    entry DEBUT;											--| PRENDRE LE VERROU
+    entry FIN;											--| RENDRE LE VERROU
+    entry FIN_POSTAGE;										--| RENDRE LE VERROU EN SIGNALANT UN EVENEMENT POSTE
+    entry ATTENDRE;											--| ACCEPTEE DES QU'UN EVENEMENT A ETE POSTE (APPEL TEMPORISE)
   end;
 
   task body EXCLUSIVITE is
-    BUSY	: BOOLEAN	:= FALSE;
+    BUSY	: BOOLEAN	:= FALSE;										--| VERROU PRIS
+    POSTE	: BOOLEAN	:= FALSE;										--| EVENEMENT POSTE DEPUIS LE DERNIER ATTENDRE ACCEPTE
   begin
     loop
-      if BUSY then accept FIN do BUSY := FALSE; end;
-      else accept DEBUT do BUSY := TRUE; end;
-      end if;
+      select
+        when not BUSY	=> accept DEBUT		do BUSY := TRUE; end;
+      or
+        when BUSY		=> accept FIN		do BUSY := FALSE; end;
+      or
+        when BUSY		=> accept FIN_POSTAGE	do BUSY := FALSE; POSTE := TRUE; end;
+      or
+        when POSTE		=> accept ATTENDRE		do POSTE := FALSE; end;
+      or
+        terminate;											--| ARRET DU SYSTEME : PLUS AUCUN APPELANT POSSIBLE
+      end select;
     end loop;
   end;
 --______________________________________________________________________________________________________________________
@@ -146,7 +158,8 @@ end	FREE_OLDEST;
 
   TMP	: EVT	:= ELT;
 begin
-  EVB( PREC ).NEXT := EVB( ELT ).NEXT; PREC := ELT;							--| CONTOURNER L'ELEMENT ET AVANCER PRECEDENT
+  EVB( PREC ).NEXT := EVB( ELT ).NEXT;									--| CONTOURNER L'ELEMENT ; PREC RESTE LE PRECEDENT DU SUIVANT
+  if RECENT = ELT then RECENT := PREC; end if;								--| L'ELEMENT RETIRE ETAIT LA FIN DE FILE
   ELT := EVB( ELT ).NEXT;										--| AVANCER LE PARCOURS AU SUIVANT
   EVB( TMP ).NEXT := FREE_EVT; FREE_EVT := TMP;								--| CHAINER LE RETIRE COMME PREMIER LIBRE
 
@@ -192,6 +205,11 @@ begin
 
 <<FIN>>
   EXCLUSIVITE.FIN;
+
+exception
+  when others =>											--| NE JAMAIS GARDER LE VERROU SUR EXCEPTION
+    EXCLUSIVITE.FIN;
+    raise;
 
 end	RETIRE_OU_DISPO_SYSTEME;
 	-----------------------
@@ -264,8 +282,13 @@ begin
 
     end;
 <<FIN>>
-    EXCLUSIVITE.FIN;
+    EXCLUSIVITE.FIN_POSTAGE;										--| RENDRE LE VERROU ET REVEILLER UN GET_NEXT_EVENT EN ATTENTE
   end if;
+
+exception
+  when others =>											--| NE JAMAIS GARDER LE VERROU SUR EXCEPTION
+    EXCLUSIVITE.FIN;
+    raise;
 
 end	POST_EVENT;
 
@@ -273,31 +296,39 @@ end	POST_EVENT;
 
 	procedure			FLUSH_EVENTS		( FLUSH_MASK, STOP_MASK :EVENT_MASK ) is
 
-  E	: EVT	:= OLDEST;
+  E	: EVT;
   PREC	: EVT	:= NO_EVT;
 begin
   EXCLUSIVITE.DEBUT;
+  E := OLDEST;											--| LECTURE DE LA FILE SOUS VERROU
 
 SUPPRESS_HEADS:
   loop												--| SUPPRESSIONS SUCCESSIVES EVENTUELLES DES PREMIERS PLUS ANCIENS
-    if (EVB( E ).EV.WHAT / STOP_MASK) or else (E = NO_EVT) then						--| SI LE MESSAGE EVENEMENT PARCOURU STOPPE, TERMINER TOUT
+    if (E = NO_EVT) or else (EVB( E ).EV.WHAT / STOP_MASK) then						--| FIN DE FILE OU MESSAGE QUI STOPPE : TERMINER TOUT
       goto FIN;
     end if;
     exit when not (EVB( E ).EV.WHAT / FLUSH_MASK);							--| SI LE MESSAGE N'EST PAS PURGEABLE SORTIR DE CETTE PREMIERE BOUCLE
     FREE_OLDEST;											--| LIBERER L'ELEMENT DE TETE
+    E := OLDEST;											--| ET REPRENDRE SUR LA NOUVELLE TETE
   end loop SUPPRESS_HEADS;
 
+  PREC := E; E := EVB( E ).NEXT;									--| LA TETE E EST CONSERVEE : PARCOURIR LA SUITE
 SUPPRESS_INSIDE:
-  loop
-    PREC := E; E := EVB( E ).NEXT;									--| AVANCER AU SUIVANT
-    exit when (EVB( E ).EV.WHAT / STOP_MASK) or else (E = NO_EVT);						--| SI LE MESSAGE EVENEMENT PARCOURU STOPPE OU SI L'ON PASSE LA FIN DE FILE, SORTIR
+  while (E /= NO_EVT) and then not (EVB( E ).EV.WHAT / STOP_MASK) loop					--| JUSQU'A LA FIN DE FILE OU A UN MESSAGE QUI STOPPE
     if EVB( E ).EV.WHAT / FLUSH_MASK then								--| SI LE MESSAGE EST A PURGER
-      FREE_NOT_OLDEST( PREC, E );									--| LIBERER L'ELEMENT DE LA FILE
+      FREE_NOT_OLDEST( PREC, E );									--| LE LIBERER : E PASSE AU SUIVANT, PREC NE BOUGE PAS
+    else
+      PREC := E; E := EVB( E ).NEXT;									--| SINON AVANCER
     end if;
   end loop SUPPRESS_INSIDE;
 
 <<FIN>>
   EXCLUSIVITE.FIN;
+
+exception
+  when others =>											--| NE JAMAIS GARDER LE VERROU SUR EXCEPTION
+    EXCLUSIVITE.FIN;
+    raise;
 
 end	FLUSH_EVENTS;
 
@@ -451,8 +482,17 @@ end	RETIRE_OU_DISPO_APPLICATION;
 												--| (1)
 	procedure		GET_NEXT_EVENT		( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD ) is
 
+  E	: EVENT_RECORD;										--| UN PARAMETRE OUT N'EST PAS LISIBLE EN ADA 83
 begin
-  RETIRE_OU_DISPO_APPLICATION( MASK, THE_EVENT, TRUE );
+  RETIRE_OU_DISPO_APPLICATION( MASK, E, TRUE );
+  if E.WHAT = NULL_EVENT then										--| RIEN A TRAITER :
+    select
+      EXCLUSIVITE.ATTENDRE;										--| ATTENDRE QU'UN EVENEMENT SOIT POSTE,
+    or
+      delay ATTENTE_AU_REPOS;										--| AU PLUS UN TOP (TACHES DE FOND DE L'APPLICATION : TE_IDLE ...)
+    end select;
+  end if;
+  THE_EVENT := E;
 
 end	GET_NEXT_EVENT;
 

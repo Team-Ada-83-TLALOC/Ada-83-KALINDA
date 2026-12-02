@@ -16,10 +16,12 @@ package body FRAME_BUFFER is
   Y_MIN : INTEGER := H;
   X_MAX, Y_MAX : INTEGER := -1;
 
-  function X_OPEN (WIDTH, HEIGHT : LONG) return LONG;
-  pragma IMPORT(C, X_OPEN, "kx11_open");
-  procedure X_PRESENT (A : SYSTEM.ADDRESS; X0, Y0, X1, Y1 : LONG);
-  pragma IMPORT(C, X_PRESENT, "kx11_present");
+  -- Ada 83 : pragma INTERFACE ; GNAT donne au sous-programme le nom externe
+  -- de son nom Ada en minuscules, ici kx11_open et kx11_present (kalinda_x11.c).
+  function KX11_OPEN (WIDTH, HEIGHT : LONG) return LONG;
+  pragma INTERFACE(C, KX11_OPEN);
+  procedure KX11_PRESENT (A : SYSTEM.ADDRESS; X0, Y0, X1, Y1 : LONG);
+  pragma INTERFACE(C, KX11_PRESENT);
 
   procedure MOVETO (V, H : NATURAL_SHORT) is
   begin
@@ -69,7 +71,7 @@ package body FRAME_BUFFER is
   procedure OP_OK_REFRESH is
   begin
     if X_MAX >= X_MIN and Y_MAX >= Y_MIN then
-      X_PRESENT(BUFFER'ADDRESS, LONG(X_MIN), LONG(Y_MIN),
+      KX11_PRESENT(BUFFER'ADDRESS, LONG(X_MIN), LONG(Y_MIN),
                 LONG(X_MAX), LONG(Y_MAX));
       X_MIN := W; Y_MIN := H; X_MAX := -1; Y_MAX := -1;
     end if;
@@ -79,7 +81,7 @@ begin
   if INTEGER(SCREEN_WIDTH) /= W or INTEGER(SCREEN_HEIGHT) /= H then
     raise PROGRAM_ERROR;
   end if;
-  if X_OPEN(LONG(W), LONG(H)) /= 0 then
+  if KX11_OPEN(LONG(W), LONG(H)) /= 0 then
     raise PROGRAM_ERROR;
   end if;
 end FRAME_BUFFER;

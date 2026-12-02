@@ -46,7 +46,7 @@ is
 
 		-- CONTROL MOVEMENT AND SIZING
 
-  procedure MOVE_CONTROL		( THE_CONTROL :CONTROL; LOCAL_VECTOR :POINT );				--| (13)
+  procedure MOVE_CONTROL		( THE_CONTROL :CONTROL; NEW_TOP_LEFT :POINT );				--| (13)
   procedure DRAG_CONTROL		( THE_CONTROL :CONTROL; START_PT :POINT;				--| (14)
 				  LIMIT_RECT, SLOP_RECT :RECT; AXE :CONSTRAINT );
   procedure SIZE_CONTROL		( THE_CONTROL :CONTROL; WIDTH, HEIGHT :SHORT );				--| (15)
@@ -244,6 +244,58 @@ is
 	LIMIT, SLOP	: RECT;
 	AXIS	: WINDOWS.CONSTRAINT;
 	end record;
+
+
+				-- GEOMETRIE DE LA BARRE DE DEFILEMENT STANDARD				--| COMMUNE AU TRACE, AU TEST, AU CALCUL DES REGIONS
+												--| ET AU TIRAGE DU CURSEUR
+				--								--| LE CURSEUR EST UN CARRE DE SCROLLER_WIDTH DONT LES TRAITS
+				--								--| DE BORD SE CONFONDENT AVEC CEUX DE LA BARRE ET DES FLECHES
+
+  function  VERTICALE		( CREC :CONTROL_REC )		return BOOLEAN is
+  begin
+    return CREC.BOUNDS.BOT_RIGHT.V - CREC.BOUNDS.TOP_LEFT.V > CREC.BOUNDS.BOT_RIGHT.H - CREC.BOUNDS.TOP_LEFT.H;
+  end VERTICALE;
+
+  function  COURSE		( CREC :CONTROL_REC )		return SHORT is				--| PIXELS DONT LE CURSEUR PEUT SE DEPLACER
+    D		: SHORT;
+  begin
+    if VERTICALE( CREC ) then
+      D := CREC.BOUNDS.BOT_RIGHT.V - CREC.BOUNDS.TOP_LEFT.V;
+    else
+      D := CREC.BOUNDS.BOT_RIGHT.H - CREC.BOUNDS.TOP_LEFT.H;
+    end if;
+    D := D - 3*SCROLLER_WIDTH + 2;									--| DEUX FLECHES ET LE CURSEUR, QUI PARTAGENT DEUX TRAITS
+    if D < 0 then D := 0; end if;
+    return D;
+  end COURSE;
+
+  function  POSITION_CURSEUR	( CREC :CONTROL_REC )		return SHORT is				--| DECALAGE DU CURSEUR DANS SA COURSE, SELON LA VALEUR
+    AMPLITUDE	: LONG	:= LONG( CREC.MAX ) - LONG( CREC.MIN );
+  begin
+    if AMPLITUDE <= 0 then return 0; end if;								--| PAS DE COURSE UTILE : LE CURSEUR RESTE EN TETE
+    return SHORT( ( LONG( CREC.VAL ) - LONG( CREC.MIN ) ) * LONG( COURSE( CREC ) ) / AMPLITUDE );
+  end POSITION_CURSEUR;
+
+  function  VALEUR_EN		( CREC :CONTROL_REC; P :SHORT )	return SHORT is			--| VALEUR CORRESPONDANT A UN DECALAGE DU CURSEUR (ARRONDI)
+    D		: LONG	:= LONG( COURSE( CREC ) );
+  begin
+    if D = 0 then return CREC.MIN; end if;
+    return SHORT( LONG( CREC.MIN ) + ( LONG( P ) * ( LONG( CREC.MAX ) - LONG( CREC.MIN ) ) + D / 2 ) / D );
+  end VALEUR_EN;
+
+  function  RECT_CURSEUR	( CREC :CONTROL_REC )		return RECT is				--| LE CURSEUR, EN COORDONNEES LOCALES DU PORT
+    P		: SHORT	:= CREC.BOUNDS.TOP_LEFT.V + SCROLLER_WIDTH - 1 + POSITION_CURSEUR( CREC );		--| SON TRAIT DE TETE, A LA POSITION 0 SUR CELUI DE LA FLECHE
+  begin
+    if VERTICALE( CREC ) then
+      return ( TOP_LEFT	=> ( V=> P,			H=> CREC.BOUNDS.TOP_LEFT.H ),
+	       BOT_RIGHT	=> ( V=> P + SCROLLER_WIDTH,	H=> CREC.BOUNDS.BOT_RIGHT.H ) );
+    else
+      P := CREC.BOUNDS.TOP_LEFT.H + SCROLLER_WIDTH - 1 + POSITION_CURSEUR( CREC );
+      return ( TOP_LEFT	=> ( V=> CREC.BOUNDS.TOP_LEFT.V,	H=> P ),
+	       BOT_RIGHT	=> ( V=> CREC.BOUNDS.BOT_RIGHT.V,	H=> P + SCROLLER_WIDTH ) );
+    end if;
+  end RECT_CURSEUR;
+
    
 --|-------------------------------------------------------------------------------------------------
 --|	PROCEDURE CALL_INIT
@@ -268,7 +320,11 @@ procedure CALL_DRAW ( C :CONTROL; CP :CONTROL_PART ) is
   procedure DRAW_PROC ( C :CONTROL; CP :CONTROL_PART );
   pragma INTERFACE ( ADA, DRAW_PROC );
   for DRAW_PROC use at OFFSET_ADDRESS(  OFS'ADDRESS, OFS( OP_DRAW ) );
-begin DRAW_PROC ( C, CP ); end;
+begin
+  if C.all.all.O.VISIBLE then										--| UN CONTROLE CACHE N'EST PAS DESSINE (SET_CTL_VALUE,
+    DRAW_PROC ( C, CP );										--| SET_CTL_MAX, HILITE_CONTROL ... SUR UN CONTROLE INVISIBLE)
+  end if;
+end;
 --|-------------------------------------------------------------------------------------------------
 --|	FUNCTION CALL_TEST
 function CALL_TEST ( C :CONTROL; PT :POINT ) return CONTROL_PART is
@@ -304,9 +360,9 @@ procedure CALL_POSITION ( C :CONTROL; OFFSET :POINT ) is
 begin POSITION_PROC ( C, OFFSET ); end;
 --|-------------------------------------------------------------------------------------------------
 --|	PROCEDURE CALL_THUMB
-procedure CALL_THUMB ( C :CONTROL; STARTPT :POINT; TC :THUMBCONSTRAINTS ) is
+procedure CALL_THUMB ( C :CONTROL; STARTPT :POINT; TC :in out THUMBCONSTRAINTS ) is
   OFS	: OFFSETS renames C.all.all.O.DEF_PROC.all.all.E;
-  procedure THUMB_PROC ( C :CONTROL; STARTPT :POINT; TC :THUMBCONSTRAINTS );
+  procedure THUMB_PROC ( C :CONTROL; STARTPT :POINT; TC :in out THUMBCONSTRAINTS );				--| LE CDEF REND LES LIMITES DU TIRAGE (thumbCntl)
   pragma INTERFACE ( ADA, THUMB_PROC );
   for THUMB_PROC use at OFFSET_ADDRESS( OFS'ADDRESS, OFS( OP_THUMB ) );
 begin THUMB_PROC ( C, STARTPT, TC ); end;
@@ -320,11 +376,10 @@ procedure CALL_TRACK ( C :CONTROL; CP :CONTROL_PART ) is
 begin TRACK_PROC ( C, CP ); end;
 --|-------------------------------------------------------------------------------------------------
 --|	PROCEDURE CALL_ACTION
-procedure CALL_ACTION ( C :CONTROL; CP :CONTROL_PART ) is
-  CREC	: CONTROL_REC renames C.all.all.O;
+procedure CALL_ACTION ( C :CONTROL; CP :CONTROL_PART; ACTION :ADDRESS ) is					--| L'ACTION DONNEE A TRACK_CONTROL, OU CELLE DU CONTROLE
   procedure ACTION_PROC ( C :CONTROL; CP :CONTROL_PART );
   pragma INTERFACE ( ADA, ACTION_PROC );
-  for ACTION_PROC use at CREC.ACTION;
+  for ACTION_PROC use at ACTION;
 begin ACTION_PROC ( C, CP ); end;
 
 				-------------
@@ -333,29 +388,12 @@ begin ACTION_PROC ( C, CP ); end;
 is
   CTL		: CONTROL_REC	renames C.all.all.O;
 begin
-  if CTL.VAR_CODE = SCROLL_BAR then								--| CAS DE "CDEF.STANDARD/SCROLLBAR"
+  if CTL.VAR_CODE = SCROLL_BAR then									--| CAS DE "CDEF.STANDARD/SCROLLBAR"
     declare
       THUMBRGN	: RGN_HDL	:= NEW_RGN;
-      AMPLITUDE	: SHORT	:= CTL.MAX - CTL.MIN;					--| TOUJOURS POSITIVE (CONTROLE PAR LES ROUTINES MIN ET MAX
-      HAUTLARG	: POINT	:= CTL.BOUNDS.BOT_RIGHT - CTL.BOUNDS.TOP_LEFT;				--| LARGEUR ET HAUTEUR POUR SAVOIR SI LA BARRE EST VERTICALE
-      POSTHUMB	: SHORT;
-      DYNAMIQUEPIX	: SHORT;
-
     begin
-      if HAUTLARG.V > HAUTLARG.H then							--| BARRE VERTICALE
-        DYNAMIQUEPIX := CTL.BOUNDS.BOT_RIGHT.V - CTL.BOUNDS.TOP_LEFT.V - 3*SCROLLER_WIDTH;
-        POSTHUMB := SCROLLER_WIDTH + CTL.VAL * DYNAMIQUEPIX / AMPLITUDE;					--| POSITION DU COTE HAUT DU CURSEUR EN PROPORTION
-        RECT_RGN ( THUMBRGN,
- 	( (V=> POSTHUMB, H=> 1), (V=> POSTHUMB+SCROLLER_WIDTH, H=> SCROLLER_WIDTH-1) )				--| RGN_HDL RECTANGULAIRE DU CURSEUR
-	);
-      else								--| BARRE HORIZONTALE
-        DYNAMIQUEPIX := CTL.BOUNDS.BOT_RIGHT.H - CTL.BOUNDS.TOP_LEFT.H - 3*SCROLLER_WIDTH;				--| LIMITES GAUCHE ET DROITE POUR LE COTE GAUCHE DU CURSEUR	}
-        POSTHUMB:= SCROLLER_WIDTH + CTL.VAL * DYNAMIQUEPIX / AMPLITUDE;					--| POSITION DU COTE GAUCHE DU CURSEUR
-        RECT_RGN ( THUMBRGN,
-	( (V=> 1, H=> POSTHUMB), (V=> SCROLLER_WIDTH-1, H=> POSTHUMB+SCROLLER_WIDTH) )				--| RGN_HDL RECTANGULAIRE DU CURSEUR
-                      );
-      end if;
-      CTL.DATA := RGNS.TO_HDL( THUMBRGN );
+      RECT_RGN( THUMBRGN, RECT_CURSEUR( CTL ) );								--| REGION DU CURSEUR, TENUE A JOUR PAR LE TRACE
+      CTL.DATA := RGNS.TO_HDL( THUMBRGN );								--| (LE CALCUL DIVISAIT PAR MAX - MIN, NUL POSSIBLE)
     end;
   end if;
 
@@ -394,6 +432,7 @@ begin
   GET_CLIP ( SAVE_CLIP );
   SET_PORT ( PORT_OF ( CREC.OWNER ) );
   if CREC.VAR_CODE = SCROLL_BAR then
+    DISPOSE_RGN( SAVE_CLIP );										--| LA BARRE NE TOUCHE PAS A LA DECOUPE (LA COPIE ETAIT PERDUE)
 SCROLL_BAR_DRAWING:
     declare
       DVDH		: POINT			:= CREC.BOUNDS.BOT_RIGHT - CREC.BOUNDS.TOP_LEFT;		--| LARGEUR ET HAUTEUR DU CONTROLE POUR SAVOIR SI C'EST UNE BARRE HORIZONTALE OU VERTICALE
@@ -510,58 +549,21 @@ SCROLL_BAR_DRAWING:
             TRACE_FLECHE ( RIGHT_ARROW_BITS'ADDRESS, PTFLECHE );						--| TRACER LA FLECHE DE DROITE
           end if;
         end if;
-        FRAME_RECT( SLIDERRECT );									--| ENCADREMENT DE LA GLISSERE
-            --|	EFFACEMENT DE LA GLISSIERE
-        if HILITED = INACTIVE then									--| SI LA BARRE EST INACTIVE, PAS DE GRISE NI DE CURSEUR	}
-          OFFSET_RECT( SLIDERRECT, (1,1) );								--| RENTRER LE CONTOUR POUR FAIRE LE CONTENU DE GLISSIERE	}
-          ERASE_RECT ( SLIDERRECT );									--| EFFACER LA GLISSIERE
-          goto FIN;											--| TERMINER		
-        end if;
+        FRAME_RECT( SLIDERRECT );									--| ENCADREMENT DE LA GLISSIERE
       end if;
-         --|	TRACE DU FOND DE GLISSIERE ET DU CURSEUR
-      INSET_RECT( SLIDERRECT, (1,1) );									--| RENTRER LE CONTOUR POUR FAIRE LE CONTENU
-      FILL_RECT ( SLIDERRECT, PAT_LTGRAY );								--| FOND GRIS DE LA BARRE DE DEFILEMENT
-      declare
-        CURSRGN	: RGN_HDL	:= RGNS.TO_HDL( CREC.DATA );							--| POINTER LA REGION CURSEUR
-        begin
-          if DVDH.V > DVDH.H then									--| BARRE VERTICALE
-            RECT_RGN ( CURSRGN,( (V=> SCROLLER_WIDTH, H=> 1),
-	(V=> 2*SCROLLER_WIDTH, H=> SCROLLER_WIDTH) ) );							--| REMETTRE LA REGION RECTANGULAIRE DU CURSEUR A SON ZERO
-          else
-            RECT_RGN( CURSRGN,( (V=> 1, H=> SCROLLER_WIDTH),
-			(V=> SCROLLER_WIDTH, H=> 2*SCROLLER_WIDTH) ) );					--| REMETTRE LA REGION RECTANGULAIRE DU CURSEUR A SON ZERO
-          end if;
-        end;
-       declare
-         AMPLITUDE			: SHORT		:= CREC.MAX - CREC.MIN;
-         DYNAMIQUEPIX		: SHORT;
-       begin
-        if AMPLITUDE /= 0 then
-          if DVDH.V > DVDH.H then									--| BARRE VERTICALE
-            DYNAMIQUEPIX := CREC.BOUNDS.BOT_RIGHT.V - CREC.BOUNDS.TOP_LEFT.V
-	- 3*SCROLLER_WIDTH;
-	OFFSET_RGN ( CURSRGN,									--| REPLACER LA REGION CURSEUR QUI EST STOCKEE RELATIVEMENT AU TOPLEFT DU CONTROLRECT
-	  (V=>SHORT( LONG(DYNAMIQUEPIX) * LONG(CREC.VAL) / LONG(AMPLITUDE) ), H=>0)
-	  );
-          else											--| BARRE HORIZONTALE
-            DYNAMIQUEPIX := CREC.BOUNDS.BOT_RIGHT.H - CREC.BOUNDS.TOP_LEFT.H
-			- 3*SCROLLER_WIDTH;
-	OFFSET_RGN ( CURSRGN,									--| REPLACER LA REGION CURSEUR QUI EST STOCKEE RELATIVEMENT AU TOPLEFT DU CONTROLRECT
-	  (V=> 0, H=> SHORT( LONG(DYNAMIQUEPIX) * LONG(CREC.VAL) / LONG(AMPLITUDE) ) )
-	  );
-          end if;
-        end if;
-        OFFSET_RGN( CURSRGN, CREC.BOUNDS.TOP_LEFT );							--| METTRE EN COORDONNEES LOCALES
+      INSET_RECT( SLIDERRECT, (1,1) );									--| LE CONTENU DE LA GLISSIERE
+      if HILITED = INACTIVE then									--| BARRE INACTIVE, Y COMPRIS POUR LE TRACE DU SEUL CURSEUR :
+        ERASE_RECT( SLIDERRECT );									--| GLISSIERE BLANCHE, SANS CURSEUR
+      else
+        FILL_RECT ( SLIDERRECT, PAT_LTGRAY );								--| FOND GRIS DE LA GLISSIERE
+        CURSRGN := RGNS.TO_HDL( CREC.DATA );								--| REGION DU CURSEUR, TENUE PAR LE CDEF
+        RECT_RGN  ( CURSRGN, RECT_CURSEUR( CREC ) );							--| A LA PLACE QUE DONNE LA VALEUR, ENTRE MIN ET MAX
         ERASE_RGN ( CURSRGN ); FRAME_RGN( CURSRGN );							--| TRACER LE CURSEUR
-        OFFSET_RGN( CURSRGN, -CREC.BOUNDS.TOP_LEFT );							--| REMETTRE EN COORDONNEES RELATIVES AU TOPLEFT DU CONTROLRECT
-      end;
-               
-      if  HILITED = UP_ARROW  then  HILITE_UP_BUTTON;							--| SI LA FLECHE HAUTE/GAUCHE EST ALLUMEE, L'ETEINDRE
-        return;
-      end if;
-      if  HILITED = DOWN_ARROW  then  HILITE_DOWN_BUTTON;							--| SI LA FLECHE BASSE/DROITE EST ALLUMEE, L'ETEINDRE
-        return;
-      end if;
+        if CP /= THUMB then										--| TRACE COMPLET : LA FLECHE ALLUMEE EN DERNIER
+          if HILITED = UP_ARROW then HILITE_UP_BUTTON; end if;
+          if HILITED = DOWN_ARROW then HILITE_DOWN_BUTTON; end if;
+        end if;
+      end if;											--| (LES return FINAUX SAUTAIENT LA RESTAURATION DU PORT)
     end	SCROLL_BAR_DRAWING;
 	------------------
  
@@ -706,43 +708,22 @@ begin
     end if;
                  
     declare
-      HAUTLARG : POINT	:= CREC.BOUNDS.BOT_RIGHT - CREC.BOUNDS.TOP_LEFT;					--| LARGEUR ET HAUTEUR DE LA BARRE
-      DIVISION : SHORT;
+      CURSEUR	: RECT		:= RECT_CURSEUR( CREC );
+      BORNES	: RECT		renames CREC.BOUNDS;
     begin
-      if HAUTLARG.V > HAUTLARG.H then									--| BARRE VERTICALE
-        DIVISION := CREC.BOUNDS.TOP_LEFT.V + SCROLLER_WIDTH;						--| SEPARATION ENTRE LA FLECHE HAUTE ET LE PAGE UP
-        if PT.V < DIVISION then									--| AU DESSUS DE LA SEPARATION RENDRE ENFLECHEMONTE
-          return UP_ARROW;
-        end if;
-        DIVISION := CREC.BOUNDS.TOP_LEFT.V + RGNS.TO_HDL( CREC.DATA ).all.all.E.TOP_LEFT.V;			--| SEPARATION SUR LE BAS DU PAGE UP
-        if PT.V < DIVISION then									--| AU DESSUS DE LA SEPARATION RENDRE ENPAGEMONTE
-          return PAGE_UP;
-        end if;
-        DIVISION := DIVISION + SCROLLER_WIDTH - 2;							--| SEPARATION SUR LE BAS DU CURSEUR
-        if PT.V < DIVISION then 
-          return THUMB;
-        end if;											--| AU DESSUS DE LA SEPARATION RENDRE INTHUMB
-        DIVISION := CREC.BOUNDS.BOT_RIGHT.V - SCROLLER_WIDTH;						--| SEPARATION ENTRE LA FLECHE BASSE ET LE PAGE DOWN
-        if PT.V < DIVISION then									--| AU DESSUS DE LA SEPARATION RENDRE ENPAGEDESCEND
-          return PAGE_DOWN;
-        else 
-          return DOWN_ARROW;										--| AU DESSOUS RENDRE ENFLECHEDESCEND
+      if VERTICALE( CREC ) then									--| BARRE VERTICALE
+        if    PT.V < BORNES.TOP_LEFT.V + SCROLLER_WIDTH	then return UP_ARROW;
+        elsif PT.V < CURSEUR.TOP_LEFT.V			then return PAGE_UP;
+        elsif PT.V < CURSEUR.BOT_RIGHT.V			then return THUMB;
+        elsif PT.V < BORNES.BOT_RIGHT.V - SCROLLER_WIDTH	then return PAGE_DOWN;
+        else						       return DOWN_ARROW;
         end if;
       else											--| BARRE HORIZONTALE
-        DIVISION := CREC.BOUNDS.TOP_LEFT.H + SCROLLER_WIDTH;						--| SEPARATION ENTRE LA FLECHE GAUCHE ET LE PAGE UP
-        if PT.H < DIVISION then 
-          return UP_ARROW; end if;									--| AU DESSUS DE LA SEPARATION RENDRE ENFLECHEMONTE
-        DIVISION := CREC.BOUNDS.TOP_LEFT.H + RGNS.TO_HDL( CREC.DATA ).all.all.E.TOP_LEFT.H;			--| SEPARATION SUR LE BAS DU PAGE UP
-        if PT.H < DIVISION then 
-          return PAGE_UP;  end if;									--| AU DESSUS DE LA SEPARATION RENDRE ENPAGEMONTE
-        DIVISION:= DIVISION + SCROLLER_WIDTH - 2;								--| SEPARATION SUR LE BAS DU CURSEUR
-        if PT.H < DIVISION then 
-          return THUMB; end if;									--| AU DESSUS DE LA SEPARATION RENDRE INTHUMB
-        DIVISION:= CREC.BOUNDS.BOT_RIGHT.H - SCROLLER_WIDTH;						--| SEPARATION ENTRE LA FLECHE BASSE ET LE PAGE DOWN
-        if PT.H < DIVISION then 
-          return PAGE_DOWN;										--| AU DESSUS DE LA SEPARATION RENDRE ENPAGEDESCEND
-        else 
-          return DOWN_ARROW;										--| AU DESSOUS RENDRE ENFLECHEDESCEND
+        if    PT.H < BORNES.TOP_LEFT.H + SCROLLER_WIDTH	then return UP_ARROW;
+        elsif PT.H < CURSEUR.TOP_LEFT.H			then return PAGE_UP;
+        elsif PT.H < CURSEUR.BOT_RIGHT.H			then return THUMB;
+        elsif PT.H < BORNES.BOT_RIGHT.H - SCROLLER_WIDTH	then return PAGE_DOWN;
+        else						       return DOWN_ARROW;
         end if;
       end if;
     end;
@@ -766,31 +747,100 @@ begin
 	-------------
 
 
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE STD_CALC_PROC
-procedure STD_CALC_PROC ( C :CONTROL; CP :CONTROL_PART; RG :in out RGN_HDL ) is
-begin null;
-end;
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE STD_DRAG_PROC
-procedure STD_DRAG_PROC ( C :CONTROL; CP :CONTROL_PART ) is
-begin null;
-end;
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE STD_POSITION_PROC
-procedure STD_POSITION_PROC ( C :CONTROL; OFFSET :POINT ) is
-begin null;
-end;
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE STD_THUMB_PROC
-procedure STD_THUMB_PROC ( C :CONTROL; STARTPT :POINT; TC :THUMBCONSTRAINTS ) is
-begin null;
-end;
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE STD_TRACK_PROC
-procedure STD_TRACK_PROC ( C :CONTROL; CP :CONTROL_PART ) is
-begin null;
-end;
+				-------------
+	procedure			STD_CALC_PROC		( C	:CONTROL;
+							  CP	:CONTROL_PART;
+							  RG	:in out RGN_HDL )
+				-------------
+  is												--| MESSAGE calcCRgns : REGION DU CONTROLE OU DU SEUL CURSEUR
+    CREC	: CONTROL_REC	renames C.all.all.O;
+  begin
+    if CREC.VAR_CODE = SCROLL_BAR and CP = THUMB then
+      RECT_RGN( RG, RECT_CURSEUR( CREC ) );
+    else
+      RECT_RGN( RG, CREC.BOUNDS );									--| SERT A HIDE_CONTROL POUR EFFACER ET INVALIDER
+    end if;
+
+  end	STD_CALC_PROC;
+	-------------
+
+
+				-------------
+	procedure			STD_DRAG_PROC		( C	:CONTROL;
+							  CP	:CONTROL_PART )
+				-------------
+  is												--| MESSAGE dragCntl : RIEN, LE TIRAGE STANDARD DU CONTROL MANAGER
+  begin												--| CONVIENT (COMME LE CDEF STANDARD QUI REND 0)
+    null;
+
+  end	STD_DRAG_PROC;
+	-------------
+
+
+				-----------------
+	procedure			STD_POSITION_PROC		( C	:CONTROL;
+							  OFFSET	:POINT )
+				-----------------
+  is												--| MESSAGE posCntl : APRES LE TIRAGE DU CURSEUR, EN DEDUIRE
+    CREC	: CONTROL_REC	renames C.all.all.O;							--| LA NOUVELLE VALEUR ET REDESSINER LE CURSEUR
+    P		: SHORT;
+  begin
+    if CREC.VAR_CODE /= SCROLL_BAR then return; end if;
+    if VERTICALE( CREC ) then
+      P := POSITION_CURSEUR( CREC ) + OFFSET.V;
+    else
+      P := POSITION_CURSEUR( CREC ) + OFFSET.H;
+    end if;
+    if P < 0 then P := 0; end if;									--| RESTER DANS LA COURSE
+    if P > COURSE( CREC ) then P := COURSE( CREC ); end if;
+    CREC.VAL := VALEUR_EN( CREC, P );
+    CALL_DRAW( C, THUMB );
+
+  end	STD_POSITION_PROC;
+	-----------------
+
+
+				--------------
+	procedure			STD_THUMB_PROC		( C	:CONTROL;
+							  STARTPT	:POINT;
+							  TC	:in out THUMBCONSTRAINTS )
+				--------------
+  is												--| MESSAGE thumbCntl : LIMITES DU TIRAGE DU CURSEUR
+    CREC	: CONTROL_REC	renames C.all.all.O;							--| LIMIT : LE POINTEUR, DONC LE CURSEUR, RESTE DANS LA COURSE
+    AVANT	: SHORT		:= POSITION_CURSEUR( CREC );							--| SLOP  : HORS DE CE CADRE LE TIRAGE EST ABANDONNE ; IL
+    APRES	: SHORT		:= COURSE( CREC ) - AVANT;							--| DEBORDE DE DEUX LARGEURS SUR LES COTES, SANS LIMITE
+    ECART	: constant SHORT	:= 2*SCROLLER_WIDTH;							--| DANS LE SENS DE LA BARRE
+    LOIN	: constant SHORT	:= 16384;
+    B		: RECT		renames CREC.BOUNDS;
+  begin
+    if VERTICALE( CREC ) then
+      TC.LIMIT := ( TOP_LEFT	=> ( V=> STARTPT.V - AVANT,	H=> B.TOP_LEFT.H ),
+		    BOT_RIGHT	=> ( V=> STARTPT.V + APRES + 1,	H=> B.BOT_RIGHT.H ) );
+      TC.SLOP  := ( TOP_LEFT	=> ( V=> -LOIN,		H=> B.TOP_LEFT.H - ECART ),
+		    BOT_RIGHT	=> ( V=> LOIN,			H=> B.BOT_RIGHT.H + ECART ) );
+      TC.AXIS  := V_AXIS_ONLY;
+    else
+      TC.LIMIT := ( TOP_LEFT	=> ( V=> B.TOP_LEFT.V,		H=> STARTPT.H - AVANT ),
+		    BOT_RIGHT	=> ( V=> B.BOT_RIGHT.V,		H=> STARTPT.H + APRES + 1 ) );
+      TC.SLOP  := ( TOP_LEFT	=> ( V=> B.TOP_LEFT.V - ECART,	H=> -LOIN ),
+		    BOT_RIGHT	=> ( V=> B.BOT_RIGHT.V + ECART,	H=> LOIN ) );
+      TC.AXIS  := H_AXIS_ONLY;
+    end if;
+
+  end	STD_THUMB_PROC;
+	--------------
+
+
+				--------------
+	procedure			STD_TRACK_PROC		( C	:CONTROL;
+							  CP	:CONTROL_PART )
+				--------------
+  is												--| ACTION PROPRE AU CDEF (autoTrack) : LE CDEF STANDARD
+  begin												--| N'EN A PAS ; LE SUIVI EST FAIT PAR TRACK_CONTROL
+    null;
+
+  end	STD_TRACK_PROC;
+	--------------
    
    
 
@@ -1015,151 +1065,89 @@ begin
   end loop;
   PART := NOTHING; WHICH_CONTROL := null;
 end;
---|#################################################################################################
---|	FUNCTION TRACK_CONTROL
-function TRACK_CONTROL ( THE_CONTROL :CONTROL; START_PT : POINT; ACTION_PROC :ADDRESS := NULL_ADDRESS ) return CONTROL_PART is
-  CREC		: CONTROL_REC	renames THE_CONTROL.all.all.O;
-  CODEPARTIEINITIAL	: CONTROL_PART	:= NOTHING;
-  CODEPARTIECOURANT	: CONTROL_PART;
-  HOT_POINT		: POINT	:= START_PT;
-  ALLUME		: BOOLEAN	:= FALSE;
-begin 
-  if CREC.HILITE = INACTIVE then							--| NE RIEN FAIRE SI LE CONTROLE EST INACTIF
-    return INACTIVE;
-  end if;
-         
-  CODEPARTIEINITIAL := CALL_TEST ( THE_CONTROL, HOT_POINT );					--| AU CAS OÙ L'ON APPELLERAIT EN ETANT HORS DU CONTROL, TERMINER
-  if CODEPARTIEINITIAL = NOTHING then 
-    return NOTHING;
-  end if;
-      
-  if CODEPARTIEINITIAL /= THUMB then							--| ON NE TIRE PAS L'INDICATEUR
-    loop
-      if CREC.ACTION /= NULL_ADDRESS then						--| S'IL Y A UNE ACTION
-        CALL_ACTION ( THE_CONTROL, CODEPARTIEINITIAL );						--| LA POSER
-      end if;
-      if ALLUME = FALSE then							--| SI LA PARTIE INITIALE EST ETEINTE
-        HILITE_CONTROL ( THE_CONTROL, CODEPARTIEINITIAL );						--| L'ALLUMER
-        ALLUME := TRUE;							--| CONSERVER UN INDICATEUR DE CET ETAT
-      end if;
- <<TEST_IF_DOWN>>
-      exit when not EVENTS.WAIT_MOUSE_UP;						--| SORTIR AU RELACHE DE SOURIS
-      HOT_POINT := EVENTS.GET_MOUSE;							--| LIEU DE LA SOURIS
-      HOT_POINT := GLOBAL_TO_LOCAL ( HOT_POINT );						--| LE METTRE EN COORDONNEES LOCALES
-      CODEPARTIECOURANT := CALL_TEST ( THE_CONTROL, HOT_POINT );					--| DEMANDER LA ZONE TOUCHEE
-      if CODEPARTIECOURANT /= CODEPARTIEINITIAL then						--| SI L'ON EST SUR UNE AUTRE PARTIE QUE CELLE INITIALE
-        if ALLUME = TRUE then							--|   SI LA PARTIE INITIALE EST ALLUMEE
-          HILITE_CONTROL ( THE_CONTROL, NOTHING );						--|     ETEINDRE TOUTE PARTIE DU CONTROL
-          ALLUME := FALSE;							--|     CONSERVER UN INDICATEUR DE CET ETAT
-        end if;
-        goto TEST_IF_DOWN;							--| RETOURNER AU TEST DU RELACHE
-      end if;
-    end loop;
-    if CODEPARTIECOURANT /= CODEPARTIEINITIAL then						--| SI L'ON EST DANS UNE AUTRE PARTIE QUE LA PARTIE INITIALE
-      CODEPARTIEINITIAL := NOTHING;							--| LE CODE "NOTHING" SERA RENDU
+				-------------
+	function			TRACK_CONTROL		( THE_CONTROL	:CONTROL;
+							  START_PT	:POINT;
+							  ACTION_PROC	:ADDRESS := NULL_ADDRESS )
+							return CONTROL_PART
+				-------------
+  is
+    CREC		: CONTROL_REC	renames THE_CONTROL.all.all.O;
+    SAVE_PORT		: GRAF_PORT	:= GET_PORT;
+    ACTION		: ADDRESS	:= ACTION_PROC;							--| ACTION DONNEE A L'APPEL, A DEFAUT CELLE DU CONTROLE
+    PARTIE		: CONTROL_PART;								--| PARTIE TOUCHEE AU DEPART
+    RESULTAT		: CONTROL_PART	:= NOTHING;						--| PARTIE RENDUE : CELLE DU DEPART SI LE BOUTON Y EST RELACHE
+    CADENCE		: constant DURATION := 1.0 / 30.0;						--| INTERVALLE ENTRE DEUX ACTIONS (FLECHES, PAGES)
+  begin
+    if CREC.HILITE = INACTIVE then									--| NE RIEN FAIRE SI LE CONTROLE EST INACTIF
+      return INACTIVE;
     end if;
-    if ALLUME = TRUE then
-      HILITE_CONTROL ( THE_CONTROL, NOTHING );						--| ETEINDRE LA PARTIE ALLUMEE
+    SET_PORT( PORT_OF( CREC.OWNER ) );									--| POINTS EN COORDONNEES LOCALES DE LA FENETRE DU CONTROLE
+    if ACTION = NULL_ADDRESS then									--| (ACTION_PROC ETAIT IGNORE : L'ACTION PASSEE PAR LE FINDER
+      ACTION := CREC.ACTION;										--| N'ETAIT JAMAIS APPELEE)
     end if;
-    return CODEPARTIEINITIAL;							--| OK C'EST FINI
-         
-  else								--| CAS DU CURSEUR
-    declare
-      CREC		: CONTROL_REC	renames THE_CONTROL.all.all.O;
-      CURS_RGN		: RGN_HDL		:= RGNS.TO_HDL ( CREC.DATA );
-      CURS_DRAG		: RGN_HDL		:= null;
-      CRECT		: RECT		renames CREC.BOUNDS;
-      WID			: SHORT		:= CRECT.BOT_RIGHT.H - CRECT.TOP_LEFT.H;
-      HEI 		: SHORT		:= CRECT.BOT_RIGHT.V - CRECT.TOP_LEFT.V;			--| LARGEUR ET HAUTEUR DE LA BARRE POUR SAVOIR SI ELLE EST VERTICALE OU HORIZONTALE
-      AXIS		: CONSTRAINT;
-      DECALDANSCURS		: POINT;
-      SAVE_CLIP		: RGN_HDL;
-      OFFS		: POINT;
-      LIMIT_RECT, SLOP_RECT	: RECT;
-    begin
-      COPY_RGN ( CURS_RGN, CURS_DRAG );									--| COPIER LA REGION DU CURSEUR EN COORDONNEES RELATIVES AU TOPLEFT DU CONTROLRECT
-      OFFSET_RGN ( CURS_DRAG, CREC.BOUNDS.TOP_LEFT );						--| METTRE LA REGION DU CURSEUR EN COORDONNEES LOCALES DU PORT
-      DECALDANSCURS := HOT_POINT - (	H=> CURS_DRAG.all.all.E.TOP_LEFT.H,					--| POSITION DU POINTE DANS LE CURSEUR
-                  			V=> CURS_DRAG.all.all.E.TOP_LEFT.V );
-      if HEI > WID then							--| BARRE VERTICALE
-        LIMIT_RECT := (							--| REDUIRE LE RECTANGLE DE TIRE
-	TOP_LEFT=> (	V=> CRECT.TOP_LEFT.V + SCROLLER_WIDTH + DECALDANSCURS.V,				--| EN HAUT POUR EVITER DE TIRER LE CURSEUR AU DELA DE LA GLISSIERE
-		H=> CRECT.TOP_LEFT.H
-                     	),
-	BOT_RIGHT=> (	V=> CRECT.TOP_LEFT.V - 2*SCROLLER_WIDTH + DECALDANSCURS.V +1,			--| ET EN BAS POUR LA MEME RAISON
-		H=> CRECT.BOT_RIGHT.H
-		)
-	);
-        SLOP_RECT := (
-	TOP_LEFT=> (	V=> LIMIT_RECT.TOP_LEFT.V - 8*SCROLLER_WIDTH,
-		H=> LIMIT_RECT.TOP_LEFT.H - 2*SCROLLER_WIDTH
-                     	),
-	BOT_RIGHT=> (	V=> LIMIT_RECT.BOT_RIGHT.V + 8*SCROLLER_WIDTH,
-		H=> LIMIT_RECT.BOT_RIGHT.H + 2*SCROLLER_WIDTH
-                     	)
-	);
-        AXIS := V_AXIS_ONLY;
-      else								--| BARRE HORIZONTALE
-        LIMIT_RECT := (							--| REDUIRE LE RECTANGLE DE TIRE
-	TOP_LEFT=> (	V=> CRECT.TOP_LEFT.V,
-		H=> CRECT.TOP_LEFT.H + SCROLLER_WIDTH + DECALDANSCURS.H				--| A GAUCHE POUR EVITER DE TIRER LE CURSEUR AU DELA DE LA GLISSIERE
-                     	),
-	BOT_RIGHT=> (	V=> CRECT.TOP_LEFT.V,
-		H=> CRECT.BOT_RIGHT.H - 2*SCROLLER_WIDTH + DECALDANSCURS.H +1			--| ET A DROITE POUR LA MEME RAISON
-                     	)
-                     );
-        SLOP_RECT := (
-	TOP_LEFT=> (	V=> LIMIT_RECT.TOP_LEFT.V - 2*SCROLLER_WIDTH,
-		H=> LIMIT_RECT.TOP_LEFT.H - 8*SCROLLER_WIDTH
-                     	),
-	BOT_RIGHT=> (	V=> LIMIT_RECT.BOT_RIGHT.V + 2*SCROLLER_WIDTH,
-                     	H=> LIMIT_RECT.BOT_RIGHT.H + 8*SCROLLER_WIDTH
-		)
-	);
-        AXIS := H_AXIS_ONLY;
-      end if;
-            
-      GET_CLIP ( SAVE_CLIP );							--| CONSERVER LA DECOUPE ACTUELLE
-      SET_CLIP ( NEW_RGN );
-      CLIP_RECT ( CRECT );							--| LA REMPLACER PAR UNE DECOUPE SUR LE CONTROL RECT
-      GLOBALES.DRAG_PATTERN := PAT_LTGRAY;
-      OFFS := WINDOWS.DRAG_GRAY_RGN ( CURS_DRAG, HOT_POINT, LIMIT_RECT, SLOP_RECT, AXIS, NULL_ADDRESS );			--| TIRER LA REGION DU CURSEUR
-      GLOBALES.DRAG_PATTERN := PAT_GRAY;
-            
-      declare
-        DYNAMIQUE_PIXELS, POS_THUMB: SHORT;
+    PARTIE := CALL_TEST( THE_CONTROL, START_PT );
+
+    if PARTIE = THUMB then										--| TIRER LE CURSEUR : thumbCntl, calcCRgns, DRAG_GRAY_RGN,
+      declare											--| PUIS posCntl QUI FIXE LA VALEUR
+        TC		: THUMBCONSTRAINTS;
+        RG		: RGN_HDL	:= NEW_RGN;
+        SAVE_CLIP	: RGN_HDL	:= NEW_RGN;
+        SAVE_PAT	: PATTERN	:= GLOBALES.DRAG_PATTERN;
+        DECALAGE	: POINT;
       begin
-        if OFFS /= (-32768,-32768) then							--| S'IL Y A EU DEPLACEMENT
-          if HEI > WID then							--| BARRE VERTICALE
-            DYNAMIQUE_PIXELS := CRECT.BOT_RIGHT.V - CRECT.TOP_LEFT.V - 3*SCROLLER_WIDTH;				--| NOMBRE DE PIXELS POUR LA DYNAMIQUE DE BARRE
-            POS_THUMB := CURS_RGN.all.all.E.TOP_LEFT.V + OFFS.V;					--| HAUT DE L'INDICATEUR RELATIVEMENT AU TOPLEFT DU CONTROLRECT
-          else
-            DYNAMIQUE_PIXELS := CRECT.BOT_RIGHT.H - CRECT.TOP_LEFT.H - 3*SCROLLER_WIDTH;				--| NOMBRE DE PIXELS POUR LA DYNAMIQUE DE BARRE
-            POS_THUMB := CURS_RGN.all.all.E.TOP_LEFT.H + OFFS.H;					--| GAUCHE DE L'INDICATEUR RELATIVEMENT AU TOPLEFT DU CONTROLRECT
+        CALL_THUMB( THE_CONTROL, START_PT, TC );
+        CALL_CALC ( THE_CONTROL, THUMB, RG );
+        GET_CLIP  ( SAVE_CLIP );
+        CLIP_RECT ( CREC.BOUNDS );									--| LE CONTOUR GRIS RESTE DANS LA BARRE
+        GLOBALES.DRAG_PATTERN := PAT_LTGRAY;
+        DECALAGE := WINDOWS.DRAG_GRAY_RGN( RG, START_PT, TC.LIMIT, TC.SLOP, TC.AXIS, NULL_ADDRESS );
+        GLOBALES.DRAG_PATTERN := SAVE_PAT;
+        SET_CLIP   ( SAVE_CLIP );
+        DISPOSE_RGN( SAVE_CLIP );
+        DISPOSE_RGN( RG );
+        if DECALAGE /= ( H=> -32768, V=> -32768 ) then							--| RELACHE DANS LE CADRE SLOP
+          if DECALAGE /= ( H=> 0, V=> 0 ) then
+            CALL_POSITION( THE_CONTROL, DECALAGE );
           end if;
-          POS_THUMB := POS_THUMB - SCROLLER_WIDTH;						--| METTRE EN RELATIF A LA GLISSIERE
-          if POS_THUMB < 0 then							--| LIMITER L'EXCURSION DUE A L'OFFSET VERS LE BAS
-            POS_THUMB := 0;
-          end if;
-          if POS_THUMB > DYNAMIQUE_PIXELS then						--| LIMITER L'EXCURSION DUE A L'OFFSET VERS LE HAUT
-            POS_THUMB := DYNAMIQUE_PIXELS;
-          end if;
-          SET_CTL_VALUE ( THE_CONTROL, SHORT( LONG(CREC.MAX - CREC.MIN) * LONG(POS_THUMB) / LONG(DYNAMIQUE_PIXELS)) );			--| AJUSTER LE CONTROL
-        else CODEPARTIEINITIAL := NOTHING;						--| IL N'Y A PAS EU DEPLACEMENT OU BIEN ON A TERMINE LOIN DU CURSEUR
+          RESULTAT := THUMB;
         end if;
       end;
-      declare
-        TMP	: RGN_HDL;
+
+    elsif PARTIE /= NOTHING and PARTIE /= INACTIVE then							--| FLECHE OU PAGE : ALLUMER, AGIR TANT QUE LE POINTEUR
+      declare											--| RESTE SUR LA PARTIE ET QUE LE BOUTON EST ENFONCE
+        PT		: POINT;
+        DEDANS	: BOOLEAN	:= TRUE;									--| LE POINTEUR EST SUR LA PARTIE DE DEPART
       begin
-        GET_CLIP ( TMP );
-        DISPOSE_RGN ( TMP );
-        SET_CLIP ( SAVE_CLIP );							--| RESTAURER LA DECOUPE ANTERIEURE
+        HILITE_CONTROL( THE_CONTROL, PARTIE );
+        loop
+          if DEDANS and ACTION /= NULL_ADDRESS then
+            CALL_ACTION( THE_CONTROL, PARTIE, ACTION );							--| L'ACTION PEUT DEFILER : L'ORIGINE DU PORT CHANGE
+          end if;
+          delay CADENCE;
+          exit when not EVENTS.WAIT_MOUSE_UP;								--| SORTIR AU RELACHE DU BOUTON
+          PT := GLOBAL_TO_LOCAL( EVENTS.GET_MOUSE );
+          if ( CALL_TEST( THE_CONTROL, PT ) = PARTIE ) /= DEDANS then						--| ENTREE OU SORTIE DE LA PARTIE
+            DEDANS := not DEDANS;
+            if DEDANS then
+              HILITE_CONTROL( THE_CONTROL, PARTIE );
+            else
+              HILITE_CONTROL( THE_CONTROL, NOTHING );
+            end if;
+          end if;
+        end loop;
+        if DEDANS then										--| (LA PARTIE COURANTE ETAIT LUE SANS AVOIR ETE
+          HILITE_CONTROL( THE_CONTROL, NOTHING );								--| AFFECTEE QUAND LE RELACHE ETAIT IMMEDIAT)
+          RESULTAT := PARTIE;
+        end if;
       end;
-      DISPOSE_RGN ( CURS_DRAG );							--| LIBERER LA COPIE DE REGION DU CURSEUR
-    end;
-  end if;
-  return CODEPARTIEINITIAL;
-end TRACK_CONTROL;
+    end if;
+
+    SET_PORT( SAVE_PORT );
+    return RESULTAT;
+
+  end	TRACK_CONTROL;
+	-------------
 --|#################################################################################################
 --|	FUNCTION TEST_CONTROL
 function TEST_CONTROL ( THE_CONTROL :CONTROL; LOCAL_POINT :POINT ) return CONTROL_PART is
@@ -1167,10 +1155,9 @@ function TEST_CONTROL ( THE_CONTROL :CONTROL; LOCAL_POINT :POINT ) return CONTRO
   ZC	: CONTROL_PART	:= NOTHING;
 begin 
   if PT_IN_RECT ( LOCAL_POINT, CREC.BOUNDS ) then							--| LE POINT DOIT D'ABORD ETRE DANS LE RECTANGLE DU CONTROL
-    if CREC.HILITE = NOTHING then ZC := NOTHING;							--| SI LE CONTROL EST INACTIF, RENDRE NONACTIVE
-    elsif CREC.VISIBLE then									--| SI LE CONTROL EST VISIBLE
-      ZC := CALL_TEST ( THE_CONTROL, LOCAL_POINT );
-    end if;
+    if CREC.VISIBLE then										--| SEUL UN CONTROLE VISIBLE PEUT ETRE TOUCHE ; LE CDEF REND
+      ZC := CALL_TEST ( THE_CONTROL, LOCAL_POINT );							--| INACTIVE POUR UN CONTROLE INACTIF (LE TEST ECARTAIT TOUT
+    end if;											--| CONTROLE ACTIF NON ALLUME : HILITE = NOTHING)
   end if;
   return ZC;
 end;
@@ -1183,12 +1170,12 @@ end;
 
 --|#################################################################################################
 --|	FUNCTION MOVE_CONTROL
-procedure MOVE_CONTROL ( THE_CONTROL :CONTROL; LOCAL_VECTOR :POINT ) is
-  CREC	: CONTROL_REC	renames THE_CONTROL.all.all.O;
-  VISIBLE	: BOOLEAN	:= CREC.VISIBLE;
+procedure MOVE_CONTROL ( THE_CONTROL :CONTROL; NEW_TOP_LEFT :POINT ) is					--| COMME MoveControl : LE COIN HAUT GAUCHE EST AMENE EN
+  CREC	: CONTROL_REC	renames THE_CONTROL.all.all.O;						--| NEW_TOP_LEFT (LE DECALAGE RELATIF CONTREDISAIT RETAILLE
+  VISIBLE	: BOOLEAN := CREC.VISIBLE;									--| ET DRAG_CONTROL, QUI DONNENT UNE POSITION)
 begin
-  if VISIBLE then HIDE_CONTROL ( THE_CONTROL ); end if;						--| SI LE CONTROL EST VISIBLE, ON LE CACHE
-  OFFSET_RECT ( CREC.BOUNDS, LOCAL_VECTOR );							--| ON CHANGE SON EMPLACEMENT
+  if VISIBLE then HIDE_CONTROL ( THE_CONTROL ); end if;							--| SI LE CONTROL EST VISIBLE, ON LE CACHE
+  OFFSET_RECT ( CREC.BOUNDS, NEW_TOP_LEFT - CREC.BOUNDS.TOP_LEFT );						--| ON CHANGE SON EMPLACEMENT
   if VISIBLE then SHOW_CONTROL ( THE_CONTROL ); end if;						--| SI LE CONTROL ETAIT VISIBLE, ON LE RETRACE
 end;
 --|#################################################################################################
@@ -1208,7 +1195,7 @@ begin
       declare
         OLDPOS :POINT	renames THE_CONTROL.all.all.O.BOUNDS.TOP_LEFT;				--| ANCIENNE POSITION
       begin
-        if OFFSET /= (-32768,-32768) and then ((OFFSET.H /= 0) and (OFFSET.V /= 0)) then
+        if OFFSET /= (-32768,-32768) and then ((OFFSET.H /= 0) or (OFFSET.V /= 0)) then				--| UN DEPLACEMENT SUR UN SEUL AXE COMPTE AUSSI
           MOVE_CONTROL ( THE_CONTROL, OLDPOS+OFFSET );						--| DEPLACER LE CONTROL
         end if;
       end;
@@ -1238,8 +1225,11 @@ procedure SET_CTL_VALUE ( OF_CONTROL :CONTROL; TO :SHORT ) is
   CREC	: CONTROL_REC	renames OF_CONTROL.all.all.O;
   VAL	: SHORT	renames TO;
 begin
-  if VAL /= CREC.VAL then							--| SI CHANGEMENT
-    CREC.VAL := VAL; CALL_DRAW ( OF_CONTROL, THUMB );						--| CHANGER LE VAL ET PEINDRE L'INDICATEUR DU CONTROLE
+  if VAL /= CREC.VAL then
+    CREC.VAL := VAL;										--| CHANGER LA VALEUR, BORNEE A MIN .. MAX COMME SetCtlValue
+    if CREC.VAL > CREC.MAX then CREC.VAL := CREC.MAX; end if;
+    if CREC.VAL < CREC.MIN then CREC.VAL := CREC.MIN; end if;
+    CALL_DRAW ( OF_CONTROL, THUMB );									--| PEINDRE L'INDICATEUR DU CONTROLE
   end if;
 end;
 --|#################################################################################################
@@ -1303,7 +1293,7 @@ end	GET_CTL_MAX;
 	procedure			SET_C_REF_CON	( THE_CONTROL :CONTROL; DATA :MEMORY.HDL )
 				-------------
   is
-  begin  THE_CONTROL.all.all.O.DATA := DATA;
+  begin  THE_CONTROL.all.all.O.REF_CON := DATA;								--| LE REFCON (DATA EST LA REGION DU CURSEUR, PROPRE AU CDEF)
 
   end	SET_C_REF_CON;
 	-------------
@@ -1313,7 +1303,7 @@ end	GET_CTL_MAX;
 	function			GET_C_REF_CON	( THE_CONTROL :CONTROL ) return MEMORY.HDL
 				-------------
   is
-  begin  return THE_CONTROL.all.all.O.DATA;
+  begin  return THE_CONTROL.all.all.O.REF_CON;								--| LE REFCON
 
   end	GET_C_REF_CON;
 	-------------

@@ -3,7 +3,7 @@
 -- COPYRIGHT 2023	|      VINCENT.MORIN@UNIV-BREST.FR	|      GPL V3  HTTP://WWW.GNU.ORG/LICENCES/		|
 with text_io; use text_io;
 
-with ASM_CODE, UNCHECKED_CONVERSION, VIDEO_DRVR, GLOBALES;
+with UNCHECKED_CONVERSION, VIDEO_DRVR, GLOBALES;
 use  GLOBALES;
 
 separate ( KALINDA.DRAW )
@@ -617,8 +617,9 @@ begin
       when FREE	=> accept LOCK do FREE := FALSE; end;							--| SI LIBRE METTRE LE VERROU EN PLACE
     or
       when not FREE => accept UNLOCK do FREE := TRUE; end;							--| SI VERROUILLE, DEVERROUILLER
+    or
+      terminate;											--| ARRET DU SYSTEME : PLUS AUCUN APPELANT POSSIBLE
     end select;
-    exit when not ASM_CODE.INTERRUPTIONS_ON and ASM_CODE.HALTED;						--| FIN DE TACHE A L ARRET MACHINE
   end loop;
 end CURSOR_ACCESS;
 --______________________________________________________________________________________________________________________
@@ -666,6 +667,11 @@ begin
     CURSOR_VISIBLE := FALSE;										--| LE CURSEUR EST CACHE
   end if;
   CURSOR_ACCESS.UNLOCK;										--| CURSEUR LIBERE
+
+exception
+  when others =>											--| NE JAMAIS GARDER LE VERROU SUR EXCEPTION
+    CURSOR_ACCESS.UNLOCK;
+    raise;
 
 end	OBSCURCIR_OU_HIDE_CURSOR;
 
@@ -721,6 +727,11 @@ begin
     end if;
   end if;
   CURSOR_ACCESS.UNLOCK;										--| CURSEUR LIBERE
+
+exception
+  when others =>											--| NE JAMAIS GARDER LE VERROU SUR EXCEPTION
+    CURSOR_ACCESS.UNLOCK;
+    raise;
 
 end	SHOW_CURSOR;
 
@@ -1348,13 +1359,15 @@ end;
 --|#################################################################################################
 --|	PROCEDURE OFFSET_RGN
 procedure OFFSET_RGN ( RGN :in out RGN_HDL; DH_DV : POINT ) is
-  O	: RGNS.OBJET	renames RGN.all.all;
   use RGNS;
 begin
-  if RGN = null then							--| EN CAS DE POIGNEE NIL, ON NE FAIT RIEN
+  if RGN = null then										--| EN CAS DE POIGNEE NIL, ON NE FAIT RIEN
     return;
   end if;
-  OFFSET_RECT ( O.E, DH_DV );							--| TRANSLATER LE CADRE
+  declare
+    O	: RGNS.OBJET	renames RGN.all.all;							--| RENOMME APRES LE TEST, COMME DANS INSET_RGN
+  begin
+  OFFSET_RECT ( O.E, DH_DV );										--| TRANSLATER LE CADRE
   if O.T'LENGTH = 0 then							--| SI LA REGION EST RECTANGULAIRE C'EST TOUT
     return;
   end if;
@@ -1377,6 +1390,7 @@ HH:
       end loop HH;
       IQ:= IQ + 1;								--| PASSER LA MARQUE DE FIN DE LIGNE
     end loop V;
+  end;
   end;
 end;
 --|#################################################################################################
@@ -1727,8 +1741,8 @@ end TRANSFERT_RGN_MASQUE_NON_PROTEGE;
 procedure DEPLACE_RECT_NON_PROTEGE ( R :RECT; DH, DV :SHORT ) is
 begin
   VIDEO_DRVR.TRANSFER_LINES ( SRC_LOC => R.TOP_LEFT, DST_LOC => R.TOP_LEFT + (DH,DV),
-	TRSF_HEI => R.BOT_RIGHT.H - R.TOP_LEFT.H,
-	TRSF_WID => R.BOT_RIGHT.V - R.TOP_LEFT.V,
+	TRSF_HEI => R.BOT_RIGHT.V - R.TOP_LEFT.V,							--| HAUTEUR : ECART VERTICAL (HAUTEUR ET LARGEUR
+	TRSF_WID => R.BOT_RIGHT.H - R.TOP_LEFT.H,							--| ETAIENT INVERSEES)
 	MODE => SRC_COPY );
 end DEPLACE_RECT_NON_PROTEGE;
 --|-------------------------------------------------------------------------------------------

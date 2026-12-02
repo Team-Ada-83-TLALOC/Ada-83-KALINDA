@@ -208,6 +208,14 @@ begin
                -- SHOW ( WINDOW(D) );
                -- REPONSE:= MODALDIALOG;				--| DIALOGUE DE REDEMARRAGE
             -- END;
+  declare
+    V		: FILES.VOLUME	:= FILES.FIRST_VOLUME;
+  begin
+    while V /= FILES.NO_VOLUME loop									--| ECRIRE LES TAMPONS DE TOUS LES VOLUMES MONTES :
+      FILES.FLUSH_VOL( V );										--| LE CATALOGUE EST MODIFIE EN CACHE (SET_F_INFO ...)
+      V := FILES.NEXT_VOL( V );
+    end loop;
+  end;
   ASM_CODE.SLIT;
   ASM_CODE.HALTED := TRUE;
 end;

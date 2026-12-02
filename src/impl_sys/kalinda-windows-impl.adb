@@ -224,7 +224,7 @@ procedure STD_DRAW_PROC ( FE :WINDOW; ZF :WIN_ZONE ) is
   --|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   --|	PROCEDURE STD_DRAW_GROW_ICON
   procedure STD_DRAW_GROW_ICON is
-    HGG_CA	: POINT	:= RPG.BOT_RIGHT - (SCROLLER_WIDTH, SCROLLER_WIDTH);				--| ANGLE GAUCHE HAUT GLOBAL DE LA CASE D'AGRANDISSEMENT
+    HGG_CA	: POINT	:= RPG.BOT_RIGHT - (SCROLLER_WIDTH -1, SCROLLER_WIDTH -1);				--| COIN DE LA CASE, SUR LES TRAITS DES BARRES (UN POINT PLUS HAUT A GAUCHE, LE TRAIT DOUBLAIT CELUI DES BARRES)
     RG		: RECT	:= ( HGG_CA + (3,3), HGG_CA + (SCROLLER_WIDTH -3, SCROLLER_WIDTH -3) );		--| CALCULER LE PREMIER RECTANGLE DU SYMBOLE DE RETAILLE
   begin HIDE_CURSOR;
     if  (VAR_CODE  = DOCUMENT)  then									--| SI L'ON A UNE FENETRE DOCUMENT AVEC BARRES DE DEFILEMENT	
@@ -430,26 +430,18 @@ begin
         end if;
         return IN_DRAG;							--| SINON DANS LA BARRE DE TRACTION
 
-      else								--| LE POINTE EST AU DESSOUS DE LA BARRE DE TIRAGE
-        declare
-          SAVE_PORT		: GRAF_PORT	:= GET_PORT;
-          P		: POINT	:= PT;
-        begin
-          SET_PORT ( WPORT );
-          P := GLOBAL_TO_LOCAL ( P );	
-          if  PT_IN_RGN ( PT, WPORT.all.all.O.VIS_RGN )  then					--| LE POINTE EST DANS LA ZONE DE CONTENU, LE RESULTAT SERA SANS DOUTE INCONTENT
-            return IN_CONTENT;
-          end if;	
-          if  (VAR_CODE  = DOCUMENT)  then
-            declare D	: POINT	:= SRECT.BOT_RIGHT - PT;
-            begin
-              if  (D.V < (SCROLLER_WIDTH -1))  and  (D.H < (SCROLLER_WIDTH -1))  then 
-                return IN_GROW;
-              end if;
-            end;
-          end if;
-          SET_PORT ( SAVE_PORT );
-        end;
+      else											--| LE POINTE EST AU DESSOUS DE LA BARRE DE TIRAGE
+        if  (VAR_CODE  = DOCUMENT)  then
+          declare D	: POINT	:= SRECT.BOT_RIGHT - PT;							--| LA CASE DE RETAILLE D'ABORD : ELLE EST DANS LE CONTENU
+          begin
+            if  (D.V <= (SCROLLER_WIDTH +1))  and  (D.H <= (SCROLLER_WIDTH +1))  then				--| LES 16 x 16 POINTS DU COIN, TRAITS COMPRIS
+              return IN_GROW;
+            end if;
+          end;
+        end if;
+        if  PT_IN_RGN ( PT, WREC.CONT_RGN )  then								--| REGION DE CONTENU, GLOBALE COMME PT (LE POINT GLOBAL ETAIT
+          return IN_CONTENT;										--| TESTE CONTRE LA VIS_RGN LOCALE, CE QUI NE TOMBAIT JUSTE QUE
+        end if;											--| PRES DU COIN HAUT GAUCHE ; LE PORT N'ETAIT PAS RESTAURE)
       end if;
     end;
 
@@ -1207,8 +1199,12 @@ begin
   end if;
   SAVE_OLD     ( THE_WINDOW );							--| CONSERVER LA STRUCTURE ET LE CONTENU AVANT DEPLACEMENT	
   SET_PORT     ( WREC.PORT );							--| PASSER AU PORT FENETRE
-  MOVE_PORT_TO ( PT_GLOBAL );							--| POUR DEPLACER CE PORT A SON NOUVEAU GLOBAL	
-  SET_ORIGIN   ( (0,0) );							--| REAJUSTER L'ORIGINE
+  declare
+    ORIGINE	: POINT	:= WREC.PORT.all.all.O.PORT_RECT.TOP_LEFT;					--| ORIGINE LOCALE, QUI PORTE LE DEFILEMENT DU CONTENU
+  begin
+    MOVE_PORT_TO ( PT_GLOBAL );									--| POUR DEPLACER CE PORT A SON NOUVEAU GLOBAL
+    SET_ORIGIN   ( ORIGINE );										--| LA RETABLIR (ELLE ETAIT REMISE A (0,0) : UNE FENETRE
+  end;												--| DEFILEE PERDAIT SA POSITION EN ETANT DEPLACEE)
   CALL_CALC    ( THE_WINDOW  );							--| (RE)CALCULER LES REGIONS DE LA FENETRE PAR RAPPORT AU CADREPORT	
   declare
     CLOBBERED	: RGN_HDL	:= NEW_RGN;
@@ -1619,8 +1615,10 @@ begin
   if RGNON then FRAME_RGN ( RG ); RGNON := FALSE; end if;						--| EFFACER LE CONTOUR S'IL ETAIT TRACE	
   if OUTSLOP then DECALAGE := (-32768, -32768);
   else
-    DECALAGE := HOTPOINT - START_PT;
-  end if;  
+    DECALAGE := OLDPINPOINT - PIN_RECT ( LIMIT_RECT, START_PT );						--| DEPLACEMENT DU CONTOUR, CONTRAINT PAR LIMIT_RECT ET
+    if AXIS = H_AXIS_ONLY then DECALAGE.V := 0; end if;							--| PAR L'AXE, COMME DragGrayRgn (C'ETAIT LE DEPLACEMENT
+    if AXIS = V_AXIS_ONLY then DECALAGE.H := 0; end if;							--| BRUT DU POINTEUR)
+  end if;
   SET_PEN_STATE ( PENS );							--| RESTAURER L'ETAT DE PLUME DU PORT COURANT	
   DISPOSE_RGN   ( RG );
   return DECALAGE;

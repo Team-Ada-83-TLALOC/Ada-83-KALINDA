@@ -3,8 +3,9 @@ with SYSTEM, TYPES, KALINDA, ASM_CODE;
 package body X11_INPUT is
   use TYPES, KALINDA, KALINDA.DRAW, KALINDA.EVENTS;
 
-  function NEXT_EVENT (X, Y, KEY, CH, MODS : SYSTEM.ADDRESS) return LONG;
-  pragma IMPORT(C, NEXT_EVENT, "kx11_next");
+  -- Ada 83 : pragma INTERFACE, nom externe kx11_next (kalinda_x11.c).
+  function KX11_NEXT (X, Y, KEY, CH, MODS : SYSTEM.ADDRESS) return LONG;
+  pragma INTERFACE(C, KX11_NEXT);
 
   -- Les lecteurs peuvent etre appeles par POST_EVENT lui-meme :
   -- pas de rendez-vous avec la tache LISTEN dans ces accesseurs.
@@ -161,7 +162,7 @@ package body X11_INPUT is
       -- Une seule tache consomme les evenements, dans l'ordre X11.
       -- Pas d'appel KALINDA tant que le verrou Xlib est detenu.
       for N in 1..64 loop
-        KIND := NEXT_EVENT(X'ADDRESS, Y'ADDRESS, KEY'ADDRESS, CH'ADDRESS, MODS'ADDRESS);
+        KIND := KX11_NEXT(X'ADDRESS, Y'ADDRESS, KEY'ADDRESS, CH'ADDRESS, MODS'ADDRESS);
         exit when KIND = 0;
         if KIND >= 1 and KIND <= 5 then MOD_STATE := MODS; end if;
         case KIND is

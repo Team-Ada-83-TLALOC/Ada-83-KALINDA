@@ -2,6 +2,7 @@
 
   set -x
 
+mkdir -p $(dirname $0)/build_x86_64_X11
 cd $(dirname $0)/build_x86_64_X11
 
 gcc -std=c11 -O2 -Wall -Wextra -pthread -c ../src/x86_64_X11/kalinda_x11.c -o kalinda_x11.o
