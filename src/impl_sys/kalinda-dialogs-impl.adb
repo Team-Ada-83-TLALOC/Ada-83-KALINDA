@@ -409,9 +409,9 @@ begin
       C	:CONTROL	:= TO_CONTROL ( H );
     begin
       HILITE_CONTROL ( C, CONTROLS.BUTTON_OR_BOX );		--| ALLUMER LE BOUTON
-      while EVENTS.WAIT_MOUSE_UP loop
-null; --        DELAY ( 0.1 );				--| ATTENDRE UN DIXIEME DE SECONDE ENVIRON
-      end loop;
+      delay 0.13;											--| 8 TOPS COMME LE MACINTOSH (LA BOUCLE SUR WAIT_MOUSE_UP NE
+												--| SE TERMINAIT PAS POUR UN RETOUR AU CLAVIER : L'ALERTE
+												--| RESTAIT BLOQUEE, LE BOUTON OK ALLUME)
       HILITE_CONTROL ( C, CONTROLS.NOTHING );			--| ETEINDRE LE BOUTON
     end;
   end if;
@@ -438,16 +438,23 @@ function MODAL_DIALOG ( D :DIALOG; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) ret
 begin
   loop
     GET_NEXT_EVENT ( EVERY_EVENT - KEY_UP - DISK_EVENT, EVT );						--| PRENDRE UN EVENEMENT
-    if EVT.WHAT /= NULL_EVENT then
+    if EVT.WHAT = NULL_EVENT then									--| RIEN : LE TRAIT D'INSERTION DU CHAMP DE SAISIE CLIGNOTE
+      if D.all.all.E.EDIT_OPEN then
+        TE_IDLE( D.all.all.E.TEXT_H );
+      end if;
+    else
       declare
         procedure MY_FILTER ( THE_DIALOG :DIALOG; THE_EVENT :out EVENT_RECORD; ITEM_HIT :out ITEM_ID; GOT :out BOOLEAN );
         pragma INTERFACE ( ADA, MY_FILTER );
         for MY_FILTER use at FILTER;
-        GOT, HIT	: BOOLEAN;
+        GOT	: BOOLEAN;
+        HIT	: BOOLEAN			:= FALSE;							--| ETAIT LU SANS VALEUR QUAND LE FILTRE TRAITAIT L'EVENEMENT
       begin
         MY_FILTER ( D, EVT, I_HIT, GOT );								--| APPELER LE FILTRE
-        if not GOT then										--| SI L'EVENEMENT N'A PAS ETE TRAITE
-          DIALOG_SELECT ( EVT, D, I_HIT, HIT );								--| CONTINUER LE TRAITEMENT STANDARD
+        if GOT then											--| LE FILTRE A TRAITE L'EVENEMENT (RETOUR : OK) : C'EST LA
+          HIT := TRUE;										--| REPONSE (INSIDE MACINTOSH, ModalDialog)
+        else											--| SINON LE TRAITEMENT STANDARD
+          DIALOG_SELECT ( EVT, D, I_HIT, HIT );
         end if;
         exit when HIT;										--| SORTIE SEULEMENT QUAND ON A QUELQUE CHOSE DECLARE TOUCHE
       end;
@@ -991,116 +998,9 @@ begin
   ASTAGE := -1;
 end;
 
--- --|	ATTENTION !! SPECIFIQUE GNAT POUR POUVOIR UTILISER LES EXCEPTIONS
--- 
---   procedure RAISE_EXCEPTION	( AEXC_DATA :ADDRESS; MESSAGE :STRING :="" ); pragma EXPORT (C, RAISE_EXCEPTION, "__gnat_raise_exception");	--| POUR QUE LE COMPILATEUR PUISSE FAIRE LES "RAISE"
---   procedure SUIVRE_EXCEPTION	( AEXC_DATA :ADDRESS );	      pragma EXPORT (C, SUIVRE_EXCEPTION, "__gnat_raise_nodefer_with_msg");	--| POUR QUE LE COMPILATEUR PUISSE FAIRE REMONTER UN RAISE NON TRAITE
--- 
--- 
---   EXCEPTION_COURANTE	: ADDRESS;		      pragma EXPORT (ADA, EXCEPTION_COURANTE, "DIALOGS_EXCEPTION_COURANTE" );
---   ADRESSE_BLOC_SAUT		: ADDRESS	:= NULL_ADDRESS;	      pragma EXPORT (ADA, ADRESSE_BLOC_SAUT, "DIALOGS_ADRESSE_BLOC_SAUT" );
-  		
-
-			
--- --|#################################################################################################
--- --|  	PROCEDURE RAISE_EXCEPTION
--- procedure RAISE_EXCEPTION ( AEXC_DATA :ADDRESS; MESSAGE :STRING :="" ) is
---   type EXCEPTION_DATA is record							--| VERSION MINIMALE DE LA STRUCTURE GNAT JUSTE POUR AVOIR LA CHAINE EXCEPTION
--- 	  NOT_HANDLED_BY_OTHERS	: BOOLEAN;					--| RIEN A FAIRE
--- 	  LANG		: CHARACTER;					--| PAREIL
--- 	  NAME_LENGTH		: NATURAL;					--| LONGUEUR DE LA CHAINE
--- 	  FULL_NAME		: ADDRESS;					--| ADRESSE DES CARACTERES AVEC NULL CAR EN FIN (CHAINE C)
--- 	end record;
--- begin								--| A FAIRE : FENETRE BOMBE AVEC LA CHAINE "SOURCE LOCATION" EN CONVENTION C (NULL EN FIN) ET LE NUM DE LIGNE
--- 
---   if ADRESSE_BLOC_SAUT /= NULL_ADDRESS then						--| IL Y A UN TRAITEUR D'EXCEPTION
---     EXCEPTION_COURANTE := AEXC_DATA;							--| INDIQUER L EXCEPTION COURANTE
---     ASM(								--| REMONTER LES CADRES ET SAUTER AU TRAITEUR D EXCEPTION
--- 		"MOV  8(%%EAX) ,  %%ECX"	& ASCII.LF &				--| ADRESSE ESP DANS LE CODE APPELANT AU NIVEAU DU TRAITEUR
--- 	"REMONTE:"			& ASCII.LF &
--- 		"MOV    %%EBP  ,  %%EAX"	& ASCII.LF &				--| CONSERVER LE EBP ACTUEL
--- 		"MOV   (%%EBP) ,  %%EBP"	& ASCII.LF &				--| REMONTER EBP A L ADRESSE DU CADRE SUPERIEUR
--- 		"CMP    %%ECX  ,  %%EBP"	& ASCII.LF &				--| COMPARER L ADRESSE CADRE SUPERIEURE A L ESP LIMITE
--- 		"JL   REMONTE"		& ASCII.LF &				--| SI INFERIEURE REMONTER ENCORE
--- 								--| LE EBP EST DEVENU SUPERIEUR OU EGAL A L ESP LIMITE EAX POINTE A CADRE INFERIEUR
--- 		"LEAL  8(%%EAX),  %%ESP"	& ASCII.LF &				--| REPOSITIONNER ESP DEUX MOTS AU DESSUS DE EAX (MANGE LE EBP ET L ADRESSE RETOUR DU CALL)
--- 		"MOV   4(%%EAX),  %%EAX"	& ASCII.LF &				--| AMENER L ADRESSE ENTREE TRAITEUR DANS EAX
--- 		"JMP    *%%EAX"		,				--| SAUTER
--- 
--- 	INPUTS =>	ADDRESS'ASM_INPUT ("a", ADRESSE_BLOC_SAUT),				--| INTERFACAGE DE L'ASM, ADRESSE DE BLOC DANS EAX
--- 	VOLATILE => TRUE							--| NO OPTIMISATION
---     );
---   else								--| PAS DE TRAITEUR D'EXCEPTION, "BOMBE"
---     declare
---       EXC_DAT	: EXCEPTION_DATA;		for EXC_DAT'ADDRESS use AEXC_DATA;				--| POINTER LE BLOC IDENTIFICATION
---       EXC_STR	: STRING (1 .. EXC_DAT.NAME_LENGTH-1);	for EXC_STR'ADDRESS use EXC_DAT.FULL_NAME;			--| CARACTERES SITUANT L EXCEPTION (SAUF NULL DE FIN)
---     begin
---       PARAM_TEXT ( EXC_STR );							--| METTRE LE NOM COMPLET D'EXCEPTION EN PARAMETRE DE L'ALERTE
---       declare
---         DLG	: DIALOG	:= GET_NEW_DIALOG ( -1 );					--| DIALOGUE
---       begin
---         DRAW_DIALOG ( DLG );							--| DESSINER LE DIALOGUE
---         ASM_CODE.SLIT; ASM_CODE.PROC_WAIT;						--| COUPER LES INTERRUPTIONS ET STOPPER LE PROCESSEUR
---         loop null; end loop;							--| NORMALEMENT INUTILE ON EST EN HLT
---       end;
---     end;
---   end if;
--- end RAISE_EXCEPTION;
--- --|#################################################################################################
--- --|  	PROCEDURE SUIVRE_EXCEPTION						--| SI UN TRAITEUR N A PAS D ALTERNATIVE TRAITANTE IL RENVOIE AU TRAITEUR DU DESSUS
--- procedure SUIVRE_EXCEPTION ( AEXC_DATA :ADDRESS ) is
--- begin
---   RAISE_EXCEPTION ( AEXC_DATA );							--| ON  RELANCE AVEC ADRESSE_BLOC_SAUT MIS A JOUR PAR LE CODE PRODUIT PAR LE COMPILATEUR
--- end SUIVRE_EXCEPTION;
--- --|#################################################################################################
--- 
--- procedure ACCESS_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER);		pragma EXPORT (ADA, ACCESS_EXCEPTION, "__gnat_rcheck_CE_Access_Check");
--- procedure ACCESS_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER) is
--- begin
---   stop_excep;
--- end ACCESS_EXCEPTION;
--- 
--- procedure OVERFLOW_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER);		pragma EXPORT (ADA, OVERFLOW_EXCEPTION, "__gnat_rcheck_CE_Overflow_Check");
--- procedure OVERFLOW_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER) is
--- begin
---   stop_excep;
--- end OVERFLOW_EXCEPTION;
--- 
--- procedure RANGE_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER);		pragma EXPORT (ADA, RANGE_EXCEPTION, "__gnat_rcheck_CE_Range_Check");
--- procedure RANGE_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER) is
--- begin
---   stop_excep;
--- end RANGE_EXCEPTION;
--- 
--- procedure INDEX_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER);		pragma EXPORT (ADA, INDEX_EXCEPTION, "__gnat_rcheck_CE_Index_Check");
--- procedure INDEX_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER) is
--- begin
---   stop_excep;
--- end INDEX_EXCEPTION;
--- 
--- procedure LENGTH_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER);		pragma EXPORT (ADA, LENGTH_EXCEPTION, "__gnat_rcheck_CE_Length_Check");
--- procedure LENGTH_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER) is
--- begin
---   stop_excep;
--- end LENGTH_EXCEPTION;
--- 
--- procedure DISCRIMINANT_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER);		pragma EXPORT (ADA, DISCRIMINANT_EXCEPTION, "__gnat_rcheck_CE_Discriminant_Check");
--- procedure DISCRIMINANT_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER) is
--- begin
---   stop_excep;
--- end DISCRIMINANT_EXCEPTION;
--- 
--- procedure INVAL_DATA_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER);		pragma EXPORT (ADA, INVAL_DATA_EXCEPTION, "__gnat_rcheck_CE_Invalid_Data");
--- procedure INVAL_DATA_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER) is
--- begin
---   stop_excep;
--- end INVAL_DATA_EXCEPTION;
--- 
--- procedure DIV_ZERO_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER);		pragma EXPORT (ADA, DIV_ZERO_EXCEPTION, "__gnat_rcheck_CE_Divide_By_Zero");
--- procedure DIV_ZERO_EXCEPTION ( FILE :ADDRESS; LINE :INTEGER) is
--- begin
---   stop_excep;
--- end DIV_ZERO_EXCEPTION;
+--|	LE DETOURNEMENT DES __gnat_rcheck_* ET DE __gnat_raise_exception (PROPRE A GNAT, EN
+--|	ASSEMBLEUR, DESACTIVE) EST RETIRE : LE FINDER TRAITE LUI-MEME LES EXCEPTIONS DE SA BOUCLE
+--|	D'EVENEMENTS PAR UNE ALERTE (LOT 3D, FINDER_CODE.REPRISE), EN ADA 83.
 
 
 begin

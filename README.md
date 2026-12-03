@@ -14,8 +14,9 @@ xz -dk FA.xz                         # once: working floppy volume FA from its c
 
 The X11 window shows the Kalinda screen; the shell window keeps the prompt, traces and `gdb`.
 
-Headless test bench (packages `xvfb xdotool imagemagick`): `scripts/essai_x11.sh [bureau|menus|ouvrir|double_clic|fenetre|dossier|renommer|volume|position|retaille|defilement|corbeille|arret]`,
+Headless test bench (packages `xvfb xdotool imagemagick`): `scripts/essai_x11.sh [bureau|menus|ouvrir|double_clic|fenetre|dossier|renommer|volume|position|retaille|defilement|icones|edition|depots|dupliquer|deux_volumes|infos|ranger|copie_fb|clignotement|initialiser|illisible|corbeille|arret]`,
 screenshots and traces go to `essais/`.
+File system test without the Finder (catalogue B-tree, deletion, file growth, two sessions on one volume): `scripts/essai_catalogue.sh`.
 
 See also [doc/KALINDA_STRUCTURE.md](doc/KALINDA_STRUCTURE.md) (dispatch mechanism) and
 [doc/KALINDA_TREE.md](doc/KALINDA_TREE.md) (source tree).

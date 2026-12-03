@@ -12,160 +12,187 @@ separate( FINDER_CODE )
 
 --|#################################################################################################
 --|	PROCEDURE TRAITE_CMD_VIDE_CORBEILLE
-procedure TRAITE_CMD_VIDE_CORBEILLE is
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE DELTREE			
-  procedure DELTREE ( FOLD :FOLDER; VALENCE :UBYTE ) is
-  begin
-    null;
--- FOR INDEX IN 1..VALENCE LOOP			--| BOUCLE DE DESTRUCTION
--- BEGIN
- -- DELETE( ":", FOLD, INDEX );				--| FAIRE LA DESTRUCTION
-  -- EXCEPTION
- -- WHEN DIRNOTEMPTY =>				--| SI LA DESTRUCTION ACHOPPE SUR UN REPERTOIRE NON VIDE
-    -- DECLARE
-       -- CI	: CATINFO	:= GETCATINFO( ":", FOLD, INDEX );
-     -- BEGIN
-     -- DELTREE( CI.FOLD, CI.VALENCE );			--| DETRUIRE LES SOUS ELEMENTS
-      -- DELETE( ":", FOLD );				--| DETRUIRE LE REPERTOIRE
-      -- END;
-    -- END;
-    -- END LOOP;  
-  end;
-      
+procedure TRAITE_CMD_VIDE_CORBEILLE is									--| DETRUIRE LE CONTENU DES CORBEILLES DE TOUS LES VOLUMES
+  V		: VOLUME	:= FIRST_VOLUME;								--| MONTES ; UN ELEMENT QUI NE PEUT L'ETRE (FICHIER OUVERT) EST
+  RESTE	: BOOLEAN	:= FALSE;										--| LAISSE. PUIS RETIRER DE LA FENETRE CORBEILLE, SI ELLE EST
+												--| OUVERTE, LES ELEMENTS DETRUITS
+  procedure VIDE ( F :FOLDER ) is									--| DETRUIRE LE CONTENU D'UN DOSSIER EN PROFONDEUR (C'ETAIT
+    I		: POSITIVE	:= 1;								--| DELTREE, EN COMMENTAIRE) : TOUJOURS LE I-EME ELEMENT, I NE
+  begin												--| CROISSANT QUE POUR SAUTER UN ELEMENT INDESTRUCTIBLE
+    loop
+      declare
+        CI	: CATINFO;
+        D	: FOLDER		:= F;
+      begin
+        begin
+          CI := GET_CAT_INFO( ":", F, I );
+        exception
+          when IO_EXCEPTIONS.END_ERROR => exit;
+        end;
+        declare
+          NOM	: constant STRING	:= ":" & CI.NAME.S( 1 .. NATURAL( CI.NAME.LEN ) );
+        begin
+          if CI.ELTTYPE = FOLDER_ELT then
+            VIDE( ACCESS_FOLDER( NOM, F ) );
+          end if;
+          CAT_DELETE( NOM, D );
+        end;
+      exception
+        when IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.NAME_ERROR =>
+          I := I + 1;
+          RESTE := TRUE;
+      end;
+    end loop;
+  end VIDE;
+
 begin
-         -- DECLARE
-            -- STRHDL	: UNBOUNDED_STRING	:= UTILS.GETSTRING( "WANTEMPTYTRASH" );		--| PRENDRE LA RESSOURCE "STR_" (CHAÎNE "VOULEZ VOUS VIDER LA CORBEILLE")
-            -- ITEMHIT	: ITEMNUM;
-            -- D	: DIALOG;	
-         -- BEGIN
-            -- PARAMTEXT( TO_STRING(STRHDL), "", "", "" );			--| LA METTRE EN PARAMÈTRE ^0
-            -- D:= GETDIALOG( "WANTEMPTYTRASH", BEHIND=> ECRAN);			--| DIALOGUE DE CONFIRMATION
-            -- ITEMHIT:= MODALDIALOG;				--| GERER LE DIALOGUE
-            -- DISPOSE( D );					--| ENLEVER LE DIALOGUE
-         -- --    RELEASE( HANDLE(STRHDL) );				--| LIBERER LA CHAÎNE
-            -- IF ITEMHIT = CANCEL THEN 
-               -- RETURN; END IF;			--| ANNULATION
-         -- END;
-      -- 
-         -- DECLARE
-            -- SL	: SECTION	:= DESKTOPLIST.SEC;			--| PREMIER VOLUME DE LA LISTE BUREAU
-         -- BEGIN
-            -- WHILE SL.FOLD /= NOFOLDER LOOP				--| TANT QUE L'ON A DES VOLUMES (AVANT LA PARTIE CORBEILLE)
-               -- DECLARE
-                  -- VOL	: VOLUME	:= PARVOL( SL.FOLD );
-                  -- TRASHFOLDER	: FOLDER	:= FOLDERNAMED( TRASHSTR, FOLDERBASE=> ROOTFOLDER( VOL ) ); 
-                  -- CI	: CATINFO	:= GETCATINFO( ":", TRASHFOLDER );
-               -- BEGIN
-                  -- FOR INDEX IN 1..CI.VALENCE LOOP				--| BOUCLE DE DESTRUCTION
-                     -- BEGIN DELETE( ":", TRASHFOLDER, INDEX );			--| FAIRE LA DESTRUCTION
-                         -- EXCEPTION 
-                           -- WHEN DIRNOTEMPTY =>				--| SI LA DESTRUCTION ACHOPPE SUR UN REPERTOIRE NON VIDE
-                              -- CI:= GETCATINFO( ":", TRASHFOLDER, INDEX ); DELTREE( CI.FOLD, CI.VALENCE );	--| DETRUIRE LES SOUS ELEMENTS
-                     -- END;
-                  -- END LOOP;
-                  -- FLUSH( VOL );				--| METTRE À JOUR LE VOLUME POUR CES MODIFICATIONS
-               -- END;
-               -- SL:= SL.NEXT;					--| POINTER LE SUIVANT
-            -- END LOOP;
-         -- END;
-      -- 
-         -- IF TRASHLIST /= NODESKLIST THEN				--| IL Y A UNE LISTE, DONC UNE FENÊTRE OUVERTE POUR LA CORBEILLE
-            -- DECLARE SAVEPORT	: GRAFPORT	:= GETPORT;
-            -- BEGIN
-               -- SETPORT( TRASHLIST.DRAWPORT );				--| PASSER À CE PORT POUR LES EFFACEMENTS
-               -- DECLARE
-                   -- PROCEDURE FREE IS NEW UNCHECKED_DEALLOCATION( SECTIONRECORD, SECTION );
-                  -- SEC	: SECTION	:= TRASHLIST.SEC;
-                  -- NEXTSEC	: SECTION;
-               -- BEGIN
-                  -- WHILE SEC /= NULL LOOP				--| TANT QU'IL Y A DES MORCEAUX
-                     -- NEXTSEC:= SEC.NEXT;				--| CONSERVER UN POINTEUR SUR LE MORCEAU SUIVANT EVENTUEL À DETRUIRE
-                     -- DISPOSHANDLE( HANDLE(SEC.DFOLD) );			--| METTRE LE PREMIER MORCEAU À SA TAILLE MINIMALE
-                     -- FREE( SEC );
-                     -- SEC:= NEXTSEC;				--| POINTER LE SUIVANT
-                  -- END LOOP;
-               -- END;
-               -- TRASHLIST.SEC:= NULL;				--| PLUS DE MORCEAU
-               -- INVAL( PORTRECT( TRASHLIST.DRAWPORT ) );			--| INVALIDER LE RECTANGLE DU PORT CORBEILLE
-               -- SETPORT( SAVEPORT );				--| RESTITUER LE PORT
-            -- END;
-         -- END IF;
-  DISABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS ( VIDE_CORBEILLE ) );		--| ON NE PEUT PLUS VIDER LA CORBEILLE, C'EST FAIT
+  while V /= NO_VOLUME loop
+    begin
+      VIDE( CORBEILLE_DE( V ) );
+      FLUSH_VOL( V );
+    exception
+      when IO_EXCEPTIONS.NAME_ERROR => null;								--| VOLUME SANS CORBEILLE
+    end;
+    V := NEXT_VOL( V );
+  end loop;
+
+  declare
+    LC		: constant FLIST	:= LISTE_OUVERTE( (DESKTOP_LIST, FELT_IDX'FIRST) );			--| LA CORBEILLE EST LE PREMIER ELEMENT DU BUREAU
+    SAVE_PORT	: GRAF_PORT	:= GET_PORT;
+  begin
+    if LC /= null then
+      for NELT in LC.all.all.T'RANGE loop
+        declare
+          CI	: CATINFO;
+        begin
+          CI := GET_CAT_INFO( ":" & LC.all.all.T( NELT ).NAME.S( 1 .. NATURAL( LC.all.all.T( NELT ).NAME.LEN ) ), LC.all.all.E.FOLD );
+        exception
+          when IO_EXCEPTIONS.NAME_ERROR =>								--| DETRUIT : RETIRE DE LA FENETRE
+            LC.all.all.T( NELT ).INFO.FLAGS( SELECTED )  := FALSE;
+            LC.all.all.T( NELT ).INFO.FLAGS( INVISIBLE ) := TRUE;
+        end;
+      end loop;
+      SET_PORT( LC.all.all.E.DRAW_PORT );
+      INVAL_RECT( ZONE_ICONES( LC.all.all.E.DRAW_PORT.all.all.O.PORT_RECT ) );
+      SET_PORT( SAVE_PORT );
+      CALC_BOX( LC );
+      ACTIVATE_SCROLLERS( DESKTOP_LIST.all.all.T( FELT_IDX'FIRST ).INFO.WIN );
+    end if;
+  end;
+  if not RESTE then
+    DISABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS ( VIDE_CORBEILLE ) );					--| PLUS RIEN A VIDER
+  end if;
 end TRAITE_CMD_VIDE_CORBEILLE;
 --|#################################################################################################
 --|	PROCEDURE TRAITE_CMD_EJECTER
-procedure TRAITE_CMD_EJECTER is
--- FW	: WINDOW	:= FRONTWINDOW; 
-begin null;
-      --|	EJECTION DU VOLUME DE LA FENÊTRE FRONTALE
-         -- IF FW /= NO_WINDOW AND THEN HILITED(FW) AND THEN TYPEOF( FW ) = FOLDERWIN THEN		--| S'IL Y A UNE FRONTALE ACTIVE POUR UN REPERTOIRE
-            -- MOVES.EJECTTHROWVOLUME( PARVOL( LISTOF( FW ).SEC.FOLD ), EJECT=> TRUE, UNMOUNT=> FALSE );	--| EJECTER, SANS LE DEMONTER, LE VOLUME ASSOCIE À LA FENÊTRE
-         -- END IF;
-      --|	EJECTION DES VOLUMES SELECTIONNES SUR LE BUREAU
-         -- DECLARE
-            -- SL	: SECTION	:= DESKTOPLIST.SEC;			--| POINTER LES MORCEAUX DE LA LISTE BUREAU
-         -- BEGIN
-            -- WHILE SL.FOLD /= NOFOLDER LOOP				--| PARCOURIR TOUS LES VOLUMES MONTES (QUI ONT LEUR PROPRE MORCEAU)
-               -- IF SL.DFOLD.O.T(1).DI.FLAGS(SELECTED) THEN			--| S'IL EST SELECTIONNE
-                  -- MOVES.EJECTTHROWVOLUME( PARVOL( SL.FOLD ), EJECT=> TRUE, UNMOUNT=> FALSE );	--| SIMPLEMENT EJECTER LE VOLUME
-               -- END IF;
-               -- SL:= SL.NEXT;					--| PASSER AU MORCEAU SUIVANT
-            -- END LOOP;
-         -- END;
+procedure TRAITE_CMD_EJECTER is									--| EJECT (MENU RANGEMENT) : LE VOLUME DE LA FENETRE FRONTALE S'IL
+  FW		: WINDOW	:= FRONT_WINDOW;								--| Y EN A UNE ACTIVE, SINON LES VOLUMES SELECTIONNES SUR LE
+begin												--| BUREAU ; ILS RESTENT SUR LE BUREAU, GRISES (VERSION PASCAL,
+  if FW /= NO_WINDOW and then HILITED( FW ) and then TYPE_OF( FW ) = FOLDER_WIN					--| QUI ETAIT EN COMMENTAIRE)
+     and then LIST_OF( FW ).all.all.E.FOLD /= NO_FOLDER then
+    MOVES.EJECT_THROW_VOLUME( PARVOL( LIST_OF( FW ).all.all.E.FOLD ), EJECT => TRUE, UNMOUNT => FALSE );
+  else
+    for NELT in DESKTOP_LIST.all.all.T'RANGE loop
+      declare
+        FI	: FINFO		renames DESKTOP_LIST.all.all.T( NELT ).INFO;
+      begin
+        if FI.FLAGS( SELECTED ) and then not FI.FLAGS( INVISIBLE ) and then not FI.FLAGS( IS_OFF_LINE )
+           and then FI.ICON_ID /= TOOL_UTILS.TRASH_ICON_ID then
+          MOVES.EJECT_THROW_VOLUME( VOLUMES_DU_BUREAU( NELT ), EJECT => TRUE, UNMOUNT => FALSE );
+        end if;
+      end;
+    end loop;
+  end if;
+  DISABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS ( EJECTER ) );						--| PLUS RIEN A EJECTER DANS LA SELECTION
 end TRAITE_CMD_EJECTER;
 
 
---______________________________________________________________________________________________________________________
-
-	procedure			FORMATTAGE			(VOL: VOLUME) is
-
-  ATTN_EFFACE_STR		: constant STRING	:= "Toutes les donnees seront effacees, voulez vous initialiser ?";	--| MESSAGE
-  DLG			: DIALOG;									--| POUR LES DIALOGUES
-  ITEM_HIT		: ITEM_NUM	:= CANCEL;
-  ICN_DSK			: ICON_HDL	:= GET_ICON ( TOOL_UTILS.DISK_ICON_ID );
+procedure TRAITE_CMD_RANGER is
+  F		: constant WINDOW		:= FRONT_WINDOW;						--| RANGER (CLEAN UP) LA FENETRE DOSSIER DE PREMIER PLAN
 begin
-
-  PARAM_TEXT( ATTN_EFFACE_STR );									--| CHAINE MESSAGE
-  DLG := GET_NEW_DIALOG( -2 );									--| DIALOGUE TEXTE EDIT OK
-  DRAW_DIALOG( DLG );										--| DESSINER LE DIALOGUE
-  PLOT_ICON  ( ( (H=> 20, V=> 10) , (H=> 52, V=> 42) ), ICN_DSK );						--| AJOUTER L ICONE DISQUE
-  ITEM_HIT := MODAL_DIALOG( DLG );									--| PISTER LA REPONSE
-  DISPOSE_DIALOG      ( DLG );									--| FINI AVEC CE DIALOGUE
-  ICNS.DISPOS_HANDLE  ( ICN_DSK );									--| FINI AVEC L ICONE
-
-  if ITEM_HIT = CANCEL then return; end if;
-
-
---  PARAM_TEXT( STR_HDL.all.all.T, "", "", "" );								--| LA METTRE EN PARAMÈTRE ^0
---  D := GET_NEW_DIALOG( "CAUTIONFORMAT" );			--| DIALOGUE DE CONFIRMATION
---  ITEM_HIT := MODAL_DIALOG;										--| GERER LE DIALOGUE
---  DISPOSE_DIALOG( D );					--| ENLEVER LE DIALOGUE
-         -- IF ITEM_HIT = OK THEN				--| ANNULATION
-            -- IF VOL /= NOVOLUME THEN MOVES.EJECTTHROWVOLUME( VOL, EJECT =>FALSE, UNMOUNT =>TRUE ); END IF;	--| SI LE VOLUME ETAIT DEJÀ MONTE, DEMONTER SANS EJECTION
-            -- PACKS.DISKINIT.DIZERO( STREAMFILEACCESS( VOLPERIPHERAL( VOL ) ) );
-            -- POSTMOUNT( VOL );
-         -- END IF;
-end;
+  if F /= NO_WINDOW and then TYPE_OF( F ) = FOLDER_WIN then
+    MOVES.RANGE_FENETRE( F );
+  end if;
+end TRAITE_CMD_RANGER;
 
 
 --______________________________________________________________________________________________________________________
 
-	procedure			TRAITE_CMD_INITIALISER			is
-
-  FL	: FLIST	:= DESKTOP_LIST;
+	procedure			FORMATTAGE			( VOL :VOLUME )
+is												--| INITIALISER UN VOLUME MONTE (INITIALIZE) : CONFIRMATION, PUIS
+  P		: constant PERIPHERAL	:= PERIPHERIQUES( VOL );					--| NOM ; LE VOLUME EST ALORS DEMONTE (SES FENETRES FERMEES), LE
+  NOM_VOL		: FILNAM;										--| DISQUE INITIALISE PAR DISK_INIT, PUIS REMONTE
+  DLG		: DIALOG;
+  ITEM_HIT	: ITEM_NUM;
+  ICN_DSK		: ICON_HDL		:= GET_ICON( TOOL_UTILS.DISK_ICON_ID );				--| UNE RESSOURCE PARTAGEE : NE PAS LA DETRUIRE
+  NOUVEAU		: STR255;
 begin
-  while PARVOL( FL.all.all.E.FOLD ) /= NO_VOLUME loop								--| PARCOURIR TOUS LES VOLUMES MONTES (QUI ONT LEUR PROPRE MORCEAU)
+  if P = NO_PERIPHERAL then
+    return;
+  end if;
+  NAME_OF_VOL( VOL, NOM_VOL );
+  PARAM_TEXT( "Toutes les donnees du volume """ & NOM_VOL.S( 1 .. NATURAL( NOM_VOL.LEN ) )
+              & """ seront effacees. Voulez-vous l'initialiser ?" );
+  DLG := GET_NEW_DIALOG( -2 );									--| TEXTE, OK, ANNULER
+  DRAW_DIALOG( DLG );
+  PLOT_ICON( ( (H=> 20, V=> 10), (H=> 52, V=> 42) ), ICN_DSK );						--| L'ICONE DU DISQUE
+  ITEM_HIT := MODAL_DIALOG( DLG );
+  DISPOSE_DIALOG( DLG );
+  if ITEM_HIT /= OK then
+    return;
+  end if;
+
+  PARAM_TEXT( "Nom du volume initialise :" );
+  DLG := GET_NEW_DIALOG( -3 );									--| ICONE, TEXTE, CHAMP DE SAISIE, OK
+  DRAW_DIALOG( DLG );
+  ITEM_HIT := MODAL_DIALOG( DLG );
+  declare
+    TYP		: ITEM_TYPE;
+    ACTIF		: BOOLEAN;
+    H		: MEMORY.HDL;
+    BOITE		: RECT;
+  begin
+    GET_D_ITEM( DLG, 2, TYP, ACTIF, H, BOITE );								--| LE CHAMP DE SAISIE
+    GET_I_TEXT( H, NOUVEAU );
+  end;
+  DISPOSE_DIALOG( DLG );
+  if NOUVEAU.LEN = 0 then										--| UN NOM VIDE : LE NOM PAR DEFAUT
+    NOUVEAU.S( 1 .. 10 ) := "Sans titre";
+    NOUVEAU.LEN := 10;
+  elsif NOUVEAU.LEN > 27 then										--| 27 CARACTERES POUR UN VOLUME (INSIDE MACINTOSH)
+    NOUVEAU.LEN := 27;
+  end if;
+
+  MOVES.EJECT_THROW_VOLUME( VOL, EJECT => FALSE, UNMOUNT => TRUE );						--| FENETRES FERMEES, Desktop FERME, VOLUME DEMONTE (LE DISQUE
+  DISK_INIT.DI_ZERO( P, NOUVEAU.S( 1 .. NATURAL( NOUVEAU.LEN ) ) );						--| RESTE DANS LE LECTEUR), PUIS INITIALISE
+  declare
+    V		: constant VOLUME		:= MOUNT( P );
+  begin
+    if V /= NO_VOLUME then
+      PERIPHERIQUES( V ) := P;
+      POST_MOUNT( V );
+    end if;
+  end;
+
+end	FORMATTAGE;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			TRAITE_CMD_INITIALISER
+is												--| LES VOLUMES SELECTIONNES DU BUREAU, SAUF CELUI DE DEMARRAGE
+begin												--| (LE REMONTAGE AJOUTE UN ELEMENT AU BUREAU, HORS DE LA BOUCLE)
+  for NELT in DESKTOP_LIST.all.all.T'RANGE loop
     declare
-      FI		: FINFO;
+      V		: constant VOLUME		:= VOLUMES_DU_BUREAU( NELT );
     begin
-      GET_F_INFO( "", FL.all.all.E.FOLD, FI );
-      if FI.FLAGS( SELECTED ) then
-        FORMATTAGE( PARVOL( FL.all.all.E.FOLD ) );								--| S'IL EST SELECTIONNE, DEMANDER SI L'ON VEUT FORMATTER LE VOLUME
+      if V /= NO_VOLUME and then V /= BOOT_VOL
+         and then DESKTOP_LIST.all.all.T( NELT ).INFO.FLAGS( SELECTED )
+         and then not DESKTOP_LIST.all.all.T( NELT ).INFO.FLAGS( IS_OFF_LINE ) then
+        FORMATTAGE( V );
       end if;
     end;
-    FL:= FL.all.all.NEXT;											--| PASSER AU MORCEAU SUIVANT
-   end loop;
+  end loop;
 
 end	TRAITE_CMD_INITIALISER;
 

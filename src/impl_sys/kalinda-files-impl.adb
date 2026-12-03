@@ -242,6 +242,7 @@ separate( KALINDA.FILES )
     procedure OUTPUT		( FIL :FILE_TYPE; POS :FLOB; B :BLOC );
 
     procedure FLUSH			( CACHE :BLOC_CACHE; FIL :FILE_TYPE := (0,1) );				--| ECRITURE DE TOUTES LES PAGES MODIFIEES
+    procedure OUBLIE		( CACHE :BLOC_CACHE; FIL :FILE_TYPE );					--| INVALIDATION DES PAGES D'UN FICHIER FERME
     procedure DESTROY		( CACHE :in out BLOC_CACHE );
 
   --|-------------------------------------------------------------------------------------------------------------------
@@ -358,6 +359,9 @@ separate( KALINDA.FILES )
   type NODEKIND			is ( FREE, STEM, LEAF );						--| INDICATEUR DE NOEUD TIGE OU FEUILLE	
   type ELTCOUNT			is range 0 .. 255;			for ELTCOUNT'SIZE use 1*STORAGE_UNIT;
 
+  ID_ARBRE_EXTENSIONS		: constant FIL_ID	:= 3;						--| IDENTIFICATEURS DES DEUX FICHIERS ARBRES, COMME HFS (ILS
+  ID_ARBRE_CATALOGUE		: constant FIL_ID	:= 4;						--| PARTAGEAIENT L'ID 1 : LEURS EXTENSIONS SE CONFONDAIENT)
+
   task body SEMAPHORE is
     BUSY	: BOOLEAN	:= FALSE;
   begin
@@ -393,6 +397,7 @@ separate( KALINDA.FILES )
     procedure SYNC_DELETE		( FOLD :FOLDER; NAM :FILNAM; ELT_TYPE :CAT_ELTTYPE );
     procedure SYNC_DELETE		( FILE :in out FILE_TYPE );
     procedure SYNC_RENAME	( FOLD :FOLDER; NAM :FILNAM; NOUVEAU :FILNAM );					--| CHANGE LE NOM D'UN ELEMENT DU DOSSIER FOLD
+    procedure SYNC_CAT_MOVE	( FOLD :FOLDER; NAM :FILNAM; VERS :FOLDER );					--| DEPLACE L'ELEMENT NAM DE FOLD DANS LE DOSSIER VERS
     procedure SYNC_SET_INDEX		( FILE :FILE_TYPE; TO :POSITIVE );
     procedure SYNC_INPUT		( FILE :FILE_TYPE; SIZE :POSITIVE; A :ADDRESS );
     procedure SYNC_OUTPUT		( FILE :FILE_TYPE; SIZE :POSITIVE; A :ADDRESS );
@@ -410,6 +415,7 @@ separate( KALINDA.FILES )
     type KEY_TYPE		is private;								--| TYPE CLE DE RECHERCHE ET DE CLASSEMENT
     type NODEDATA		is private;
     EXACTFIND		: BOOLEAN;
+    ID_FICHIER		: FIL_ID;									--| IDENTIFICATEUR DU FICHIER QUI PORTE L'ARBRE
     with function "<="	( K1, K2 :KEY_TYPE ) return BOOLEAN is <>;					--| COMPARAISON <= DE CLES
     with function "="	( K1, K2 :KEY_TYPE ) return BOOLEAN is <>;					--| EGALITE DE CLES
   --|-------------------------------------------------------------------------------------------------------------------
@@ -649,13 +655,12 @@ end	"=";
 									return BOOLEAN
 is
 begin
-  if (K1.DATAFORK and not K2.DATAFORK)
-  or else K1.IFIL > K2.IFIL
-  or else K1.XT0_STARTALBF > K2.XT0_STARTALBF
-  then
-    return FALSE;
+  if K1.DATAFORK /= K2.DATAFORK then									--| ORDRE LEXICOGRAPHIQUE : PARTIE (RESSOURCE AVANT DONNEES),
+    return K2.DATAFORK;										--| PUIS FICHIER, PUIS BLOC DE DEPART. C'ETAIT L'ORDRE PRODUIT
+  elsif K1.IFIL /= K2.IFIL then									--| (CHAQUE COMPOSANTE <=), QUI N'EST PAS TOTAL : DEUX CLES
+    return K1.IFIL < K2.IFIL;										--| POUVAIENT N'ETRE NI <= NI >= L'UNE A L'AUTRE
   else
-    return TRUE;
+    return K1.XT0_STARTALBF <= K2.XT0_STARTALBF;
   end if;
 end	"<=";
 	--------------------------------------------------------------------------------------------------------------
@@ -678,13 +683,15 @@ end	"=";
 		package			XTTREES			is new BTREES(
  								KEY_TYPE	=> XTKEY,
  								NODEDATA	=> XTTRIPLE,
- 								EXACTFIND	=> FALSE
+								EXACTFIND	=> FALSE,
+								ID_FICHIER	=> ID_ARBRE_EXTENSIONS
  								);
 					--------
 		package			CATTREES			is new BTREES(
  								KEY_TYPE	=> KTKEY,
  								NODEDATA	=> KTLEAF,
- 								EXACTFIND	=> TRUE
+								EXACTFIND	=> TRUE,
+								ID_FICHIER	=> ID_ARBRE_CATALOGUE
  								);
 
 
@@ -881,6 +888,25 @@ is
   function DSK_VOL_INFO_INPUT	is new DEVICES.INPUT ( DSK_VOL_INFO );
   DVI		: DSK_VOL_INFO		:= DSK_VOL_INFO_INPUT ( PER, 3 ); 				--| LIRE LE DSKVOLINFO AU BLOC 3
   VOL		: VOLUME;
+
+  procedure REMET_EN_LIGNE ( V :VOLUME ) is								--| UN VOLUME EJECTE (HORS LIGNE) EST REINSERE, PEUT-ETRE DANS
+    subtype BMAP is BLOKMAP( 1 .. VCB( V ).DSK_INFO.INFO.NBOFALB );						--| L'AUTRE LECTEUR : RELIRE SA CARTOGRAPHIE, ROUVRIR SES ARBRES,
+    function MAP_INPUT is new DEVICES.INPUT( BMAP );							--| REPARTIR D'UN CACHE NEUF (SES PAGES SONT REPEREES PAR DES
+  begin												--| FCB QUE D'AUTRES FICHIERS ONT PU REPRENDRE)
+    VCB( V ).PERIPH                 := PER;
+    VCB( V ).HVOL.all.all.E.PERIPH  := PER;
+    CACHES.DESTROY( VCB( V ).HVOL.all.all.E.CACHE );
+    VCB( V ).HVOL.all.all.E.CACHE   := CACHES.NEWCACHE( V );
+    VCB( V ).HVOL.all.all.E.AMAP    := MEMORY.NEW_PTR( BMAP'SIZE );
+    declare
+      MAP	: BMAP;	for MAP use at VCB( V ).HVOL.all.all.E.AMAP;
+    begin
+      MAP := MAP_INPUT( PER, 4 );
+    end;
+    CATTREES.BTOPEN( VCB( V ).DSK_INFO.CATTREE, V );
+    XTTREES.BTOPEN ( VCB( V ).DSK_INFO.XTTREE, V );
+    VCB( V ).HVOL.all.all.E.FLAGS( IS_OFFLINE ) := FALSE;
+  end REMET_EN_LIGNE;
 begin
   if DVI.RECTYPE /= 16#564D# then return NO_VOLUME; end if;							--| SI LE TYPE DE VOLUME EST INCORRECT TERMINER TOUT DE SUITE
             
@@ -893,7 +919,15 @@ begin
       if VCB( V_PARCOURS ).DSK_INFO.INFO.CREATION_DATE = DVI.INFO.CREATION_DATE					--| SI MEME DATE DE CREATION
          and VCB( V_PARCOURS ).DSK_INFO.NOM = DVI.NOM							--| ET MEME NOM
       then 
-        return V_PARCOURS;										--| RETOURNER LE VOLUME TROUVE
+        if VCB( V_PARCOURS ).HVOL.all.all.E.FLAGS( IS_OFFLINE ) then						--| VOLUME EJECTE QUE L'ON REINSERE : IL ETAIT RENDU TEL QUEL,
+          REMET_EN_LIGNE( V_PARCOURS );									--| ARBRES FERMES ET CARTOGRAPHIE RENDUE
+          return V_PARCOURS;
+        elsif DEVICES."="( VCB( V_PARCOURS ).PERIPH, PER ) then						--| LE MEME DISQUE, DEJA MONTE DANS CE LECTEUR
+          return V_PARCOURS;
+        end if;											--| EN LIGNE DANS L'AUTRE LECTEUR : C'EST UNE COPIE DU DISQUE
+												--| (MEME NOM, MEME DATE), MONTEE COMME UN AUTRE VOLUME ; ELLE
+												--| ETAIT CONFONDUE AVEC L'ORIGINAL, DONT L'ICONE ETAIT AJOUTEE
+												--| UNE SECONDE FOIS AU BUREAU
       end if;
       V_PARCOURS := NEXT_VOL ( TO_VOLUME=> V_PARCOURS );							--| CONTINUER LE PARCOURS SI PAS TROUVE
     end loop;
@@ -1233,6 +1267,8 @@ begin
     case PARTTYPE is
 
     when VOLPART =>											--| SECTION MACHIN: QUI DESIGNE UN VOLUME
+      FOLLOW := NO_FOLDER;										--| CHEMIN COMPLET : LE DOSSIER DE DEPART EST IGNORE, COMME DANS
+												--| INSIDE MACINTOSH (IL FAISAIT REFUSER LE CHEMIN : NAME_ERROR)
       if FOLLOW.VOL = NO_VOLUME then									--| IL NE DEVRAIT PAS Y AVOIR DEJA UNE INDICATION DE VOLUME (DANS BASE)
         FOLLOW.VOL := VOLNAMED( PATH_NAME( PARTSTART .. PARTEND ) );						--| CHERCHER LE VOLUME INDIQUE
         if FOLLOW.VOL = NO_VOLUME then									--| SI PAS DE TEL VOLUME
@@ -1731,8 +1767,25 @@ end	RENAME;
 									  FROMFOLDER :FOLDER;
 									  TOFOLDER   :FOLDER )
 is
+  FOLD		: FOLDER;
+  NAM		: FILNAM;
+  ELT_TYPE	: CAT_ELTTYPE;
 begin
-  null;
+  TRANSLATE( FROMFOLDER, NOM, FOLD, NAM, ELT_TYPE );							--| DOSSIER CONTENANT L'ELEMENT ET SON NOM
+  if TOFOLDER.VOL /= FOLD.VOL then									--| LE DEPLACEMENT SE FAIT DANS UN MEME VOLUME (badMovErr) :
+    raise IO_EXCEPTIONS.USE_ERROR;									--| ENTRE VOLUMES, C'EST UNE COPIE
+  end if;
+  declare
+    VOL	: constant VOLUME := FOLD.VOL;
+  begin
+    VCB( VOL ).VTSK.ATT;
+    SYNC_CAT_MOVE( FOLD, NAM, TOFOLDER );
+    VCB( VOL ).VTSK.FIN;
+  exception
+    when others => VCB( VOL ).VTSK.FIN;									--| NE JAMAIS GARDER LE VERROU DU VOLUME SUR EXCEPTION
+      raise;
+  end;
+
 end	CAT_MOVE;
 	--------------------------------------------------------------------------------------------------------------
 

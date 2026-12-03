@@ -1613,7 +1613,8 @@ separate( KALINDA.RESOURCES )
                		VISIBLE	=> TRUE,							--| VISIBLE
                		GO_AWAY	=> FALSE,							--| PAS DE FERMETURE
       		STAGES	=> (
-      			0=> (TRUE, FALSE, 1),
+      			0=> (TRUE, TRUE, 1),							--| LA BOITE DES LA PREMIERE FOIS (AU STADE 0, L'ALERTE NE FAISAIT
+												--| QUE BIPER : "CE NOM EST DEJA PRIS" RESTAIT MUET)
       			1=> (TRUE, TRUE, 1),
       			2=> (TRUE, TRUE, 1),
       			3=> (TRUE, TRUE, 1)
@@ -2028,6 +2029,10 @@ end;
       begin
         INPUT_RES_MAP( FILE, HMAP.all.all );								--| LIRE LA CARTO
       end LECTURE_CARTO;
+      HMAP.all.all.E.R_FILE := FILE;									--| LE FICHIER OUVERT (LE CHAMP LU SUR LE DISQUE EST CELUI DE LA
+												--| CREATION : SUR UNE COPIE DU VOLUME OU APRES UN REMONTAGE, IL
+												--| DESIGNAIT UN AUTRE FICHIER, ET CLOSE_RES_FILE NE TROUVAIT PAS
+												--| LA CARTOGRAPHIE)
 
       HMAP.all.all.NEXT := AGLOBS.all.RES_GLOBS.TOP_MAP;							--| CHAINER LA CARTOGRAPHIE TOP
       AGLOBS.all.RES_GLOBS.TOP_MAP := HMAP;								--| METTRE A JOUR LA TOP A CELLE JUSTE OUVERTE

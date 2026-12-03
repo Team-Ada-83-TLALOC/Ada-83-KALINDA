@@ -9,12 +9,14 @@ use  SYSTEM, TYPES, KALINDA;
   use DEVICES;
    
   CMD_FORMAT			: constant	:= 16#4D#;					--| COMMANDE FORMATTAGE
+  CMD_EJECT			: constant	:= 7;						--| COMMANDE D'EJECTION (csCode 7 D'INSIDE MACINTOSH)
    
   type STATUS_BLOC			is record
 				  POSITION	: LONG;
 				end record;
    
-  FLOPPY_A			: DEVICES.PERIPHERAL;						--| LECTEUR FLOPPY
+  FLOPPY_A			: DEVICES.PERIPHERAL;						--| LECTEUR INTERNE
+  FLOPPY_B			: DEVICES.PERIPHERAL;						--| LECTEUR EXTERNE (LE MAC PLUS EN A DEUX)
    
   procedure FLOPPY_OPEN		( PIL :DRIVER );
   procedure FLOPPY_CLOSE		( PIL :DRIVER );

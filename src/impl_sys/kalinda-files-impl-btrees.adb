@@ -11,6 +11,32 @@ separate ( KALINDA.FILES.IMPL )
   procedure NODE_OUTPUT	is new CACHES.OUTPUT( NODE );
 
 
+	procedure			REPARE_PREC		( T	:TREE )
+  is												--| RETABLIR LE CHAINAGE ARRIERE (PREC) DES FEUILLES D'APRES LE
+    NN		: NODEPTR	:= T.BTROOT;								--| CHAINAGE AVANT (NEXT) : AVANT LE LOT 2D, UNE SCISSION NE
+    N		: NODE		:= NODE_INPUT( T.FIL, FLOB( T.BTROOT ) );				--| METTAIT PAS A JOUR LE PREC DU SUIVANT. N'ECRIT QUE LES
+    PREC	: NODEPTR	:= NONODE;									--| FEUILLES A CORRIGER
+    COMPTE	: FLOB_SIZ	:= 0;								--| GARDE CONTRE UN CHAINAGE QUI BOUCLERAIT
+  begin
+    while N.KIND = STEM and then N.NUMELT > 0 loop							--| DESCENDRE A LA FEUILLE LA PLUS A GAUCHE
+      NN := N.PTR( 1 ).DAT;
+      N  := NODE_INPUT( T.FIL, FLOB( NN ) );
+    end loop;
+    while N.KIND = LEAF loop										--| PUIS SUIVRE LES FEUILLES
+      if N.PREC /= PREC then
+        N.PREC := PREC;
+        NODE_OUTPUT( T.FIL, FLOB( NN ), N );
+      end if;
+      COMPTE := COMPTE + 1;
+      exit when N.NEXT = NONODE or COMPTE > T.NBUSEDBLOCS;
+      PREC := NN;
+      NN   := N.NEXT;
+      N    := NODE_INPUT( T.FIL, FLOB( NN ) );
+    end loop;
+
+  end	REPARE_PREC;
+
+
 
 
 	procedure			BTOPEN			( T	:in out TREE;
@@ -27,7 +53,7 @@ separate ( KALINDA.FILES.IMPL )
 	VOL		=> VOL,									--| VOLUME SUPPORT
 	DATAFORK		=> TRUE,									--| NATURE DATA OU RESOURCE
 	IOWNER		=> 0,									--| ID DU PARENT
-	IFIL		=> 1,									--| ID DE FICHIER
+		IFIL		=> ID_FICHIER,							--| ID DU FICHIER ARBRE (3 EXTENSIONS, 4 CATALOGUE)
 	FLAGS		=> (others=> FALSE),							--| PAS DE CARACTERE SPECIAL
 	NAM		=> (0, (others=>' ')),							--| LE NOM SIMPLE
 	LEOF		=> LONG( T.NBUSEDBLOCS ) * TYPES.DISK_BLOC'LENGTH,				--| FIN LOGIQUE AU NB DE BLOCS UTILISES
@@ -41,6 +67,7 @@ separate ( KALINDA.FILES.IMPL )
 	FORM		=> null									--| OPTIONS EVENTUELLES
 	);
     VH.OPENFILES := IDX;
+    REPARE_PREC( T );										--| CHAINAGE ARRIERE DES FEUILLES FIABLE POUR LA SUPPRESSION
 
   end	BTOPEN;
 
@@ -73,17 +100,30 @@ separate ( KALINDA.FILES.IMPL )
 	procedure			GET_BT_NODE		( F	:FILE_TYPE;
 							  TR	:in out TREE;
 							  NN	:out NODENUM )
-   is												--| DONNE LE No D'UN NOEUD NEUF, PRIS APRES LA FIN LOGIQUE DU FICHIER ARBRE
-    FC		: FCB		renames VCB( F.VOL ).HVOL.all.all.T( F.IDX );
+   is												--| DONNE LE No D'UN NOEUD : UN NOEUD LIBERE S'IL Y EN A, SINON
+    FC		: FCB		renames VCB( F.VOL ).HVOL.all.all.T( F.IDX );				--| UN NOEUD NEUF PRIS APRES LA FIN LOGIQUE DU FICHIER ARBRE
 
-  begin												--| LES NOEUDS LIBERES NE SONT PAS RECYCLES (VOIR DEL_BT_NODE)
+  begin
+    for I in 1 .. TR.NBUSEDBLOCS loop									--| RECYCLER : LES NOEUDS LIBERES PORTENT LE GENRE FREE.
+      declare											--| LA RECHERCHE PARCOURT LES BLOCS UTILISES (UN ARBRE
+        N	: NODE		:= NODE_INPUT( F, FLOB( I ) );						--| DE CATALOGUE EN COMPTE QUELQUES DIZAINES) ; NI LISTE
+      begin											--| A TENIR NI CHAMP A AJOUTER AU FORMAT DU VOLUME
+        if N.KIND = FREE then
+          NN := NODENUM( I );
+          return;
+        end if;
+      end;
+    end loop;
+
     if TR.NBUSEDBLOCS >= TR.NBBLOCS then								--| IL NE RESTE PLUS DE BLOCS LIBRE
       declare
-        SIZE	: LONG	:= TYPES.DISK_BLOC'SIZE / STORAGE_UNIT;						--| TAILLE D'UN NOUVEAU BLOC
+        BLOC		: constant LONG	:= TYPES.DISK_BLOC'SIZE / STORAGE_UNIT;				--| TAILLE D'UN NOEUD
+        DEMANDE	: POSITIVE	:= POSITIVE( BLOC );						--| EN SORTIE : OCTETS ALLOUES (UN GROUPE ENTIER)
       begin
-        SYNC_ALLOCATE( F, POSITIVE( SIZE ) );								--| DEMANDE UN NOUVEAU BLOC
-        TR.NBBLOCS:= FLOB_OFS( FC.PEOF / SIZE );								--| CHANGEMENT DU NOMBRE TOTAL DE BLOCS
-      end;
+        SYNC_ALLOCATE( F, DEMANDE );									--| DEMANDE UN NOUVEAU BLOC
+        TR.NBBLOCS := FLOB_OFS( FC.PEOF / BLOC );								--| CHANGEMENT DU NOMBRE TOTAL DE BLOCS
+        TR.XTT     := FC.EXT;										--| L'EMPLACEMENT DU FICHIER ARBRE EST GARDE AVEC LE VOLUME
+      end;											--| (IL N'ETAIT PAS REPORTE : PERDU A LA RELANCE)
     end if;
 
     FC.LEOF        := FC.LEOF + TYPES.DISK_BLOC'LENGTH;							--| REPOSITIONNER LA FIN LOGIQUE
@@ -95,48 +135,15 @@ separate ( KALINDA.FILES.IMPL )
 
 
 
-	procedure			DEL_BT_NODE		( TR :in out TREE;
-							  NN :NODENUM )
-  is
-    F		: FILE_TYPE	:= TR.FIL;
-    FC		: FCB		renames VCB( F.VOL ).HVOL.all.all.T( F.IDX );
-    N		: NODE		:= NODE_INPUT( F, FLOB ( NN ) );					--| AMENER LE BLOC A LIBERER (IL PEUT Y AVOIR DES OPERATIONS A FAIRE AVEC)
-  begin
-    case N.KIND is
-    when STEM =>											--| POUR UN NOEUD TIGE, RIEN A FAIRE
-      null;
-    when LEAF =>											--| POUR UN NOEUD FEUILLE, IL FAUT DESENCHAINER LE BLOC DE SES PRECEDENT ET SUIVANT
+	procedure			LIBERE_NOEUD		( TR	:in out TREE;
+							  NN	:NODENUM )
+  is												--| MARQUER LE NOEUD LIBRE : GET_BT_NODE LE RECYCLERA ; C'EST
+    FN		: NODE( FREE );									--| A L'APPELANT DE L'AVOIR SORTI DE L'ARBRE ET DU CHAINAGE
+  begin												--| (DEL_BT_NODE DESENCHAINAIT PAR LE PREC, QUI N'ETAIT PAS TENU)
+    FN.NEXT := NONODE;
+    NODE_OUTPUT( TR.FIL, FLOB( NN ), FN );
 
-      if N.PREC /= 0 then
-        declare
-          NP	: NODE		:= NODE_INPUT( F, FLOB ( N.PREC ) );
-        begin
-          NP.NEXT := N.NEXT;
-          NODE_OUTPUT( F, FLOB( N.PREC ), NP );
-        end;
-      end if;
-
-      if N.NEXT /= 0 then
-        declare
-          NS	: NODE		:= NODE_INPUT( F, FLOB( N.NEXT ) );
-        begin
-          NS.PREC := N.PREC;
-          NODE_OUTPUT ( F, FLOB( N.NEXT ), NS );
-        end;
-      end if;
-
-    when others =>
-      null;--    RAISE INTERNALEXCEPTION;
-    end case;
-
-    declare
-      FN			: NODE( FREE );								--| UN NOEUD LIBRE PROPREMENT INITIALISE
-    begin
-      FN.NEXT := 0;
-      NODE_OUTPUT( F, FLOB( NN ), FN );									--| LE BLOC EST MARQUE LIBRE MAIS N'EST PAS RECYCLE : LES NUMEROS
-    end;												--| DE NOEUDS NEUFS SUIVENT NBUSEDBLOCS (VOIR GET_BT_NODE)
-
-  end	DEL_BT_NODE;
+  end	LIBERE_NOEUD;
 
 										pragma PAGE;
 
@@ -158,9 +165,14 @@ separate ( KALINDA.FILES.IMPL )
 
     when STEM =>											--| ON EST DESCENDU DANS UN NOEUD INTERMEDIAIRE
       declare
-        INSERTTIGE	: STEMELT;									--| EVENTUELLE TIGE POUR UN BLOC AJOUTE (SUITE A UNE INSERTION DEBORDANTE CAUSE D'UNE PARTITION)
+        INSERTTIGE	: STEMELT;									--| EVENTUELLE TIGE POUR UN BLOC AJOUTE (SUITE A UNE INSERTION DEBORDANTE)
+        MODIFIE	: BOOLEAN	:= FALSE;									--| CLE DE LA PREMIERE TIGE ABAISSEE
       begin
-        if ELTBEFORE = 0 then ELTBEFORE := 1; end if;							--| CLE INFERIEURE A TOUTES LES TIGES : PREMIER FILS
+        if ELTBEFORE = 0 then										--| CLE INFERIEURE A TOUTES LES TIGES : PREMIER FILS, DONT
+          ELTBEFORE := 1;										--| LA CLE DE TIGE DEVIENT CETTE CLE (SANS QUOI LA CLE
+          N.PTR( 1 ).KEY := FEUIL.KEY;									--| INSEREE RESTAIT INTROUVABLE)
+          MODIFIE := TRUE;
+        end if;
         DESCENTE_INSERTION( N.PTR( ELTBEFORE ).DAT, TR, FEUIL, INDIC, INSERTTIGE );				--| DESCENDRE DANS LA TIGE DE CE NIVEAU AU NIVEAU INFERIEUR
 
 --|------------ REMONTEE
@@ -181,16 +193,18 @@ separate ( KALINDA.FILES.IMPL )
             begin
               GET_BT_NODE( TR.FIL, TR, NNEWN );								--| OBTENIR UN No DE BLOC FICHIER
               NEWN.NUMELT   := NCOPY + 1;								--| NOMBRE D'ELEMENTS DANS LE NOUVEAU NOEUD
-              NEWN.PTR( 1 ) := INSERTTIGE;								--| METTRE LA FEUILLE DANS LE NOUVEAU NOEUD
+              NEWN.PTR( 1 ) := INSERTTIGE;								--| METTRE LA TIGE REMONTEE EN TETE DU NOUVEAU NOEUD
               NEWN.PTR( 2 .. NCOPY+1 ) := N.PTR( ELTBEFORE+1 .. N.NUMELT );					--| RECOPIER LES RECS POST INSERTION DANS LE NOEUD SUIVANT
 
               N.NUMELT := N.NUMELT - NCOPY;								--| NOMBRE D'ELEMENTS DANS L'ANCIEN NOEUD
               NODE_OUTPUT( TR.FIL, FLOB( NN ), N );							--| REECRIRE LE NOEUD TIGE SCINDE
-              INSERTUP := ( FEUIL.KEY, NNEWN );								--| TIGE A INSERER EN REMONTANT
-              NODE_OUTPUT( TR.FIL, FLOB( NNEWN ), NEWN );							--| ECRIRE LE NOEUD
+              INSERTUP := ( INSERTTIGE.KEY, NNEWN );							--| CLE DU NOUVEAU NOEUD : SA PREMIERE CLE (C'ETAIT LA CLE
+              NODE_OUTPUT( TR.FIL, FLOB( NNEWN ), NEWN );							--| INSEREE, FAUSSE QUAND LA FEUILLE AVAIT ETE SCINDEE EN TETE)
             end;
           end if;
 
+        elsif MODIFIE then										--| PREMIERE CLE ABAISSEE, SANS INSERTION A CE NIVEAU
+          NODE_OUTPUT( TR.FIL, FLOB( NN ), N );
         end if;
       end;
 
@@ -226,6 +240,14 @@ separate ( KALINDA.FILES.IMPL )
           NEWN.PREC   := NN;										--| CHAINER
           NEWN.NEXT   := N.NEXT;
           NODE_OUTPUT( TR.FIL, FLOB( NNEWN ), NEWN );							--| ECRIRE LE NOUVEAU NOEUD
+          if NEWN.NEXT /= NONODE then									--| LE SUIVANT PREND LE NOUVEAU NOEUD POUR PRECEDENT
+            declare											--| (IL GARDAIT L'ANCIEN : LE CHAINAGE ARRIERE ETAIT FAUX)
+              S	: NODE		:= NODE_INPUT( TR.FIL, FLOB( NEWN.NEXT ) );
+            begin
+              S.PREC := NNEWN;
+              NODE_OUTPUT( TR.FIL, FLOB( NEWN.NEXT ), S );
+            end;
+          end if;
 
           N.NEXT   := NNEWN;										--| CHAINER
           NODE_OUTPUT( TR.FIL, FLOB( NN ), N );								--| ECRIRE LE NOEUD NN (MODIFIE EN CHAINAGE)
@@ -371,14 +393,15 @@ SEARCH_LEAVES:
 
 STEM_DESCENT:
     while N.KIND = STEM loop										--| POUR TOUS LES NOEUDS TIGES (FAIRE LA DESCENTE)
-SEARCH_INFEQ:
-      for NT in reverse 1..N.NUMELT loop								--| PARCOURIR LES ENREGISTREMENTS TIGES EN DESCENDANT LES CLES
-        if N.PTR( NT ).KEY <= KEY then									--| A LA PREMIERE CLE DE TIGE <= A LA CLE DE RECHERCHE, DESCENDRE
-          NN := N.PTR( NT ).DAT;									--| CONSERVER LE NUMERO DE NOEUD (POUR LA REECRITURE DE FEUILLE)
-          N  := NODE_INPUT( T.FIL, FLOB( NN ) );								--| POURSUIVRE LA RECHERCHE DANS CE NOEUD
-          exit SEARCH_INFEQ;
+      declare
+        NT	: ELTCOUNT	:= NUMBERBEFOREEQUAL( N, KEY );					--| PREMIERE CLE DE TIGE <= A LA CLE DE RECHERCHE
+      begin
+        if NT = 0 then										--| CLE INFERIEURE A TOUTES : ABSENTE
+          raise LEAFNOTFOUND;										--| (LA DESCENTE BOUCLAIT SANS FIN)
         end if;
-      end loop SEARCH_INFEQ;
+        NN := N.PTR( NT ).DAT;									--| CONSERVER LE NUMERO DE NOEUD (POUR LA REECRITURE DE FEUILLE)
+        N  := NODE_INPUT( T.FIL, FLOB( NN ) );								--| POURSUIVRE LA RECHERCHE DANS CE NOEUD
+      end;
     end loop STEM_DESCENT;
 
 SEARCH_MODIFY_LEAF:											--| ON EST SUR UN NOEUD FEUILLE
@@ -422,39 +445,178 @@ SEARCH_MODIFY_LEAF:											--| ON EST SUR UN NOEUD FEUILLE
 
 										pragma PAGE;
 
+	function			PREMIERE_CLE		( N	:NODE )
+							return KEY_TYPE
+  is												--| PREMIERE CLE D'UN NOEUD NON VIDE
+  begin
+    if N.KIND = STEM then return N.PTR( 1 ).KEY; else return N.REC( 1 ).KEY; end if;
+
+  end	PREMIERE_CLE;
+
+
+	function			MOITIE			( N	:NODE )
+							return ELTCOUNT
+  is												--| EN DESSOUS, LE NOEUD EST A FUSIONNER SI POSSIBLE
+  begin
+    if N.KIND = STEM then return ( STEMELTCOUNT'LAST + 1 ) / 2; else return ( LEAFELTCOUNT'LAST + 1 ) / 2; end if;
+
+  end	MOITIE;
+
+
+	procedure			RETIRE			( N	:in out NODE;
+							  I	:ELTCOUNT )
+  is												--| RETIRER L'ENTREE I D'UNE TIGE
+  begin
+    N.PTR( I .. N.NUMELT-1 ) := N.PTR( I+1 .. N.NUMELT );
+    N.NUMELT := N.NUMELT - 1;
+
+  end	RETIRE;
+
+
+	procedure			DECHAINE			( TR	:TREE;
+							  F	:NODE )
+  is												--| SORTIR LA FEUILLE F DU CHAINAGE DES FEUILLES
+  begin
+    if F.PREC /= NONODE then
+      declare
+        P	: NODE		:= NODE_INPUT( TR.FIL, FLOB( F.PREC ) );
+      begin
+        P.NEXT := F.NEXT;
+        NODE_OUTPUT( TR.FIL, FLOB( F.PREC ), P );
+      end;
+    end if;
+    if F.NEXT /= NONODE then
+      declare
+        S	: NODE		:= NODE_INPUT( TR.FIL, FLOB( F.NEXT ) );
+      begin
+        S.PREC := F.PREC;
+        NODE_OUTPUT( TR.FIL, FLOB( F.NEXT ), S );
+      end;
+    end if;
+
+  end	DECHAINE;
+
+
+	procedure			FUSIONNE			( TR	:in out TREE;
+							  N	:in out NODE;
+							  G	:ELTCOUNT )
+  is												--| VERSER LE FILS G+1 DE LA TIGE N DANS LE FILS G S'ILS TIENNENT
+    NG		: NODENUM	:= N.PTR( G ).DAT;								--| DANS UN NOEUD ; LE FILS G+1 EST LIBERE ET RETIRE DE N
+    ND		: NODENUM	:= N.PTR( G+1 ).DAT;
+    FG		: NODE		:= NODE_INPUT( TR.FIL, FLOB( NG ) );
+    FD		: NODE		:= NODE_INPUT( TR.FIL, FLOB( ND ) );
+  begin
+    if FG.KIND /= FD.KIND then return; end if;
+    if FG.KIND = LEAF then
+      if FG.NUMELT + FD.NUMELT > LEAFELTCOUNT'LAST then return; end if;
+      FG.REC( FG.NUMELT+1 .. FG.NUMELT+FD.NUMELT ) := FD.REC( 1 .. FD.NUMELT );
+      FG.NUMELT := FG.NUMELT + FD.NUMELT;
+      FG.NEXT   := FD.NEXT;										--| FD QUITTE LE CHAINAGE : SON SUIVANT SUIT DESORMAIS FG
+      if FD.NEXT /= NONODE then
+        declare
+          S	: NODE		:= NODE_INPUT( TR.FIL, FLOB( FD.NEXT ) );
+        begin
+          S.PREC := NG;
+          NODE_OUTPUT( TR.FIL, FLOB( FD.NEXT ), S );
+        end;
+      end if;
+    else
+      if FG.NUMELT + FD.NUMELT > STEMELTCOUNT'LAST then return; end if;
+      FG.PTR( FG.NUMELT+1 .. FG.NUMELT+FD.NUMELT ) := FD.PTR( 1 .. FD.NUMELT );					--| CHAQUE ENTREE PORTE SA CLE : LA CONCATENATION SUFFIT
+      FG.NUMELT := FG.NUMELT + FD.NUMELT;
+    end if;
+    NODE_OUTPUT ( TR.FIL, FLOB( NG ), FG );
+    LIBERE_NOEUD( TR, ND );
+    RETIRE      ( N, G+1 );
+    if FG.NUMELT > 0 then
+      N.PTR( G ).KEY := PREMIERE_CLE( FG );
+    end if;
+
+  end	FUSIONNE;
+
+
+	procedure			SUPPRIME_DANS		( NN	:NODENUM;
+							  TR	:in out TREE;
+							  KEY	:KEY_TYPE;
+							  N	:in out NODE )
+  is												--| RETIRER KEY DU SOUS-ARBRE DE RACINE NN ; N EST CE NOEUD,
+  begin												--| LU PAR L'APPELANT, RENDU MODIFIE ET DEJA ECRIT
+    case N.KIND is
+
+    when LEAF =>
+      for I in 1 .. N.NUMELT loop
+        if N.REC( I ).KEY = KEY then									--| LA CLE EXACTE
+          N.REC( I .. N.NUMELT-1 ) := N.REC( I+1 .. N.NUMELT );						--| TASSER LES SUIVANTES
+          N.NUMELT := N.NUMELT - 1;
+          NODE_OUTPUT( TR.FIL, FLOB( NN ), N );
+          return;
+        end if;
+      end loop;
+      raise LEAFNOTFOUND;										--| CLE ABSENTE
+
+    when STEM =>
+      declare
+        I		: ELTCOUNT	:= NUMBERBEFOREEQUAL( N, KEY );					--| LE FILS QUI PEUT CONTENIR LA CLE
+        NF		: NODENUM;
+        F		: NODE;
+      begin
+        if I = 0 then raise LEAFNOTFOUND; end if;								--| CLE INFERIEURE A TOUTES : ABSENTE
+        NF := N.PTR( I ).DAT;
+        F  := NODE_INPUT( TR.FIL, FLOB( NF ) );
+        SUPPRIME_DANS( NF, TR, KEY, F );
+        if F.NUMELT = 0 then										--| FILS VIDE : LE SORTIR DU CHAINAGE, LE LIBERER ET LE
+          if F.KIND = LEAF then DECHAINE( TR, F ); end if;							--| RETIRER DE LA TIGE (QUI PEUT DEVENIR VIDE A SON TOUR)
+          LIBERE_NOEUD( TR, NF );
+          RETIRE( N, I );
+        else
+          N.PTR( I ).KEY := PREMIERE_CLE( F );								--| CLE DE TIGE = PREMIERE CLE DU FILS (EXACTE, CE QUE DEMANDE
+          if F.NUMELT < MOITIE( F ) and N.NUMELT > 1 then							--| LA RECHERCHE PAR CLE INFERIEURE OU EGALE DES EXTENSIONS)
+            if I < N.NUMELT then									--| FILS A MOINS D'A MOITIE PLEIN : FUSIONNER AVEC LE VOISIN
+              FUSIONNE( TR, N, I );									--| DE DROITE, A DEFAUT CELUI DE GAUCHE
+            else
+              FUSIONNE( TR, N, I-1 );
+            end if;
+          end if;
+        end if;
+        NODE_OUTPUT( TR.FIL, FLOB( NN ), N );
+      end;
+
+    when FREE =>
+      raise LEAFNOTFOUND;										--| NOEUD LIBRE DANS L'ARBRE : ARBRE ABIME
+
+    end case;
+
+  end	SUPPRIME_DANS;
+
+
 	procedure			BTDELETE			( T	:in out TREE;
 							  KEY	:KEY_TYPE )
-  is												--| SUPPRESSION SANS REEQUILIBRAGE : LA CLE EST RETIREE DE SA FEUILLE,
-    NN		: NODENUM		:= T.BTROOT;							--| QUI PEUT RESTER PEU REMPLIE, VOIRE VIDE (RECHERCHE EXACTE
-    N		: NODE		:= NODE_INPUT( T.FIL, FLOB( NN ) );					--| INCHANGEE ; LES TIGES NE SONT PAS MODIFIEES)
-  begin
-STEM_DESCENT:
-    while N.KIND = STEM loop										--| DESCENTE COMME POUR BTMODIFY
-      declare
-        NT	: ELTCOUNT	:= 1;
-      begin
-SEARCH_INFEQ:
-        for I in reverse 1..N.NUMELT loop
-          if N.PTR( I ).KEY <= KEY then
-            NT := I;
-            exit SEARCH_INFEQ;
-          end if;
-        end loop SEARCH_INFEQ;
-        NN := N.PTR( NT ).DAT;
-        N  := NODE_INPUT( T.FIL, FLOB( NN ) );
-      end;
-    end loop STEM_DESCENT;
-SEARCH_DELETE_LEAF:
-    for I in 1..N.NUMELT loop
-      if N.REC( I ).KEY = KEY then									--| LA CLE EXACTE
-        N.REC( I .. N.NUMELT-1 ) := N.REC( I+1 .. N.NUMELT );						--| TASSER LES SUIVANTES
-        N.NUMELT := N.NUMELT - 1;
-        NODE_OUTPUT( T.FIL, FLOB( NN ), N );								--| ECRIRE LA FEUILLE
-        return;
+  is												--| SUPPRESSION AVEC REEQUILIBRAGE : NOEUDS VIDES LIBERES, NOEUDS
+    R		: NODE		:= NODE_INPUT( T.FIL, FLOB( T.BTROOT ) );				--| A MOINS D'A MOITIE PLEINS FUSIONNES, CLES DE TIGES RECALEES,
+  begin												--| PUIS RACINE ABAISSEE TANT QU'ELLE N'A QU'UN FILS
+    SUPPRIME_DANS( T.BTROOT, T, KEY, R );
+    loop
+      exit when R.KIND /= STEM or else R.NUMELT > 1;
+      if R.NUMELT = 1 then
+        declare
+          ANCIENNE	: constant NODENUM	:= T.BTROOT;
+        begin
+          T.BTROOT := R.PTR( 1 ).DAT;									--| LE FILS UNIQUE DEVIENT LA RACINE
+          LIBERE_NOEUD( T, ANCIENNE );
+          R := NODE_INPUT( T.FIL, FLOB( T.BTROOT ) );
+        end;
+      else											--| PLUS AUCUN ELEMENT : LA RACINE REDEVIENT UNE FEUILLE VIDE
+        declare
+          V	: NODE( LEAF );
+        begin
+          V.NEXT   := NONODE;
+          V.PREC   := NONODE;
+          V.NUMELT := 0;
+          NODE_OUTPUT( T.FIL, FLOB( T.BTROOT ), V );
+        end;
+        exit;
       end if;
-    end loop SEARCH_DELETE_LEAF;
-
-    raise LEAFNOTFOUND;										--| CLE ABSENTE
+    end loop;
 
   end	BTDELETE;
 

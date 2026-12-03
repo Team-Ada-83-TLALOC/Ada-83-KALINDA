@@ -33,24 +33,35 @@ begin
   for IC in 1 .. BYTE_COUNT loop
     declare
       C		: CHAR		:= THE_CHARS(IC);
-      OFS		: SHORT		:= SHORT( FR.OW_TABLE(C).OFFSET );
-      STEP	: SHORT		:= SHORT( FR.OW_TABLE(C).WIDTH );
+      OFS		: SHORT		:= -1;
+      STEP	: SHORT		:= -1;
       PS		: PEN_STATE	renames PORT.PN_STATE;
       CHAR_WID	: SHORT;
     begin
-      if (OFS = -1) and (STEP = -1) then								--| SYMBOLE MANQUANT
+      if C >= FR.FIRST_CHAR and C <= FR.LAST_CHAR then							--| CARACTERE COUVERT PAR LA POLICE (UN CARACTERE HORS
+        OFS  := SHORT( FR.OW_TABLE(C).OFFSET );								--| DES TABLES, COMME UNE FLECHE CHR(28), LEVAIT
+        STEP := SHORT( FR.OW_TABLE(C).WIDTH );								--| CONSTRAINT_ERROR)
+      end if;
+      if (OFS = -1) and (STEP = -1) then								--| SYMBOLE MANQUANT : LE DERNIER DE LA POLICE
         C := FR.LAST_CHAR;
         OFS := SHORT( FR.OW_TABLE(C).OFFSET );
         STEP := SHORT( FR.OW_TABLE(C).WIDTH );
       end if;
             
-      declare
-        CS	:CHAR	:= CHAR'SUCC(C);
-      begin
-        while FR.LOC_TABLE( CS ) = -1 loop								--| PASSER LES CARACTERES SANS IMAGE
+      declare											--| LARGEUR DU GRAPHISME : JUSQU'AU SUIVANT QUI A UNE IMAGE,
+        CS	:CHAR	:= C;									--| OU JUSQU'AU BOUT DE L'IMAGE POUR LE DERNIER (LA RECHERCHE
+      begin											--| SORTAIT DE LA TABLE POUR LE SYMBOLE MANQUANT)
+        loop
+          if CS = FR.LAST_CHAR then
+            CHAR_WID := SHORT( FR.BIT_IMAGE'LAST(2) ) - FR.LOC_TABLE( C );
+            exit;
+          end if;
           CS := CHAR'SUCC( CS );
+          if FR.LOC_TABLE( CS ) /= -1 then
+            CHAR_WID := SHORT( FR.LOC_TABLE( CS ) - FR.LOC_TABLE( C ) );
+            exit;
+          end if;
         end loop;
-        CHAR_WID := SHORT( FR.LOC_TABLE( CS ) - FR.LOC_TABLE( C ) );						--| LARGEUR DU GRAPHISME DE CARACTERE C
       end;
             
       declare

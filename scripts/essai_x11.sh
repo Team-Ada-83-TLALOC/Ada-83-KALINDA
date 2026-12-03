@@ -5,7 +5,7 @@
 #         JOUE UN SCENARIO A LA SOURIS (XDOTOOL) ET ENREGISTRE CAPTURES ET TRACES.
 #         LE FICHIER FA DE TRAVAIL N'EST JAMAIS TOUCHE.
 #
-#         USAGE       scripts/essai_x11.sh [ bureau | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | corbeille | arret ]          (DEFAUT : bureau)
+#         USAGE       scripts/essai_x11.sh [ bureau | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | corbeille | arret ]          (DEFAUT : bureau)
 #         SORTIE      essais/AAAAMMJJ_HHMMSS_SCENARIO/  (*.png, console.txt, resume.txt, piles.txt)
 #         PAQUETS     xvfb xdotool imagemagick xz-utils (gdb facultatif, pour piles.txt)
 #
@@ -30,6 +30,7 @@ done
 
 mkdir -p "$SORTIE"
 xz -dc "$RACINE/FA.xz" > "$TRAVAIL/FA"
+cp "$TRAVAIL/FA" "$TRAVAIL/FB"								#| SECOND DISQUE (LECTEUR FLOPPY_B, "I FB")
 
 #         ARRET PROPRE QUOI QU'IL ARRIVE
 arreter() {
@@ -79,8 +80,15 @@ tirer()   {                                                             #| tirer
 	for P in 1 2 3 4 5 6 7 8; do aller $(( $1 + ($3-$1)*P/8 )) $(( $2 + ($4-$2)*P/8 )); attendre 0.1; done
 	attendre 0.3; xdotool mouseup 1; attendre 1
 }
+tirer_vu(){                                                             #| tirer_vu X1 Y1 X2 Y2 NOM : TIRER ET CAPTURER AVANT DE LACHER
+	vivant || return
+	aller $1 $2; xdotool mousedown 1; attendre 0.3
+	for P in 1 2 3 4 5 6 7 8; do aller $(( $1 + ($3-$1)*P/8 )) $(( $2 + ($4-$2)*P/8 )); attendre 0.1; done
+	attendre 0.5; capture "$5"; xdotool mouseup 1; attendre 1
+}
 appui()   { vivant || return; aller $1 $2; xdotool mousedown 1; attendre $3; xdotool mouseup 1; }	#| appui X Y SECONDES : BOUTON TENU
 inserer() { echo "I FA" >&3; attendre 4; }
+inserer_b(){ echo "I FB" >&3; attendre 4; }						#| DANS LE SECOND LECTEUR (LE PREMIER EST OCCUPE)
 fin()     {                                                             #| fin SECONDES : ATTENDRE LA FIN DU PROCESSUS
 	for N in $(seq 1 $((${1:-5}*5))); do vivant || break; sleep 0.2; done
 }
@@ -89,8 +97,8 @@ cpu()     { top -b -n 2 -d 2 -p $KPID | awk -v P=$KPID '$1==P {c=$9} END {print 
 #         POSITIONS CONNUES DU BUREAU (RELEVEES LE 02/12/2026)
 X_FILE=125;   X_EDITION=175;   X_CLEANUP=240;   X_POMME=92
 X_DISQUE=980; Y_DISQUE=72
-Y_RESTART=135; Y_SHUTDOWN=155
-Y_NEW_FOLDER=30; Y_OPEN=48; Y_CLOSE=66
+Y_RESTART=135; Y_SHUTDOWN=155; Y_EJECTER=82; Y_INITIALISER=100
+Y_NEW_FOLDER=30; Y_OPEN=48; Y_CLOSE=66; Y_INFO=101; Y_DUPLIQUER=119; Y_RANGER=30
 X_CORBEILLE=960; Y_CORBEILLE=705
 X_ICONE1=113; Y_ICONE1=102							#| PREMIERE ICONE D'UNE FENETRE PAR DEFAUT
 X_BV=231; Y_HAUT=87; Y_CURSEUR=101; Y_PAGE=125; Y_BAS=145				#| BARRE VERTICALE DE LA FENETRE REDUITE PAR LES SCENARIOS retaille ET defilement
@@ -151,6 +159,7 @@ case $SCENARIO in
 		clic 300 250;                   attendre 1; capture renomme
 		menu $X_FILE $Y_NEW_FOLDER new_folder2; attendre 2
 		taper Archives;                 clic 300 250; attendre 1; capture doublon_refuse
+		xdotool key Return;             attendre 1; capture alerte_fermee		#| L'ALERTE "NOM DEJA PRIS" SE FERME PAR RETOUR
 		menu $X_FILE $Y_CLOSE close;    attendre 2
 		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2; capture relu_du_catalogue
 		;;
@@ -175,8 +184,9 @@ case $SCENARIO in
 	defilement)
 		inserer
 		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
-		for N in 1 2 3; do menu $X_FILE $Y_NEW_FOLDER new_folder$N; clic 300 250; done
-		tirer 452 322 230 160;          attendre 2; capture reduite
+		tirer 452 322 230 160;          attendre 2					#| REDUITE D'ABORD : LES DOSSIERS FONT DES RANGEES
+		for N in 1 2 3 4 5; do menu $X_FILE $Y_NEW_FOLDER new_folder$N; xdotool key Return; attendre 1; done	#| DE DEUX ET DEBORDENT VERS LE BAS
+		capture reduite
 		clic $X_BV $Y_BAS;              attendre 1; capture fleche_bas
 		clic $X_BV $Y_BAS;              attendre 1; capture fleche_bas_2
 		clic $X_BV $Y_HAUT;             attendre 1; capture fleche_haut
@@ -186,6 +196,133 @@ case $SCENARIO in
 		tirer 150 70 400 300;           attendre 2; capture fenetre_deplacee
 		menu $X_FILE $Y_CLOSE close;    attendre 2
 		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2; capture rouverte
+		;;
+	icones)
+		inserer
+		tirer $X_DISQUE $Y_DISQUE 800 200;  attendre 2; capture disque_deplace
+		dbl_clic 800 200;               attendre 2; capture ouvert
+		menu $X_FILE $Y_NEW_FOLDER new_folder; attendre 1
+		clic 400 300;                   attendre 1
+		tirer $X_ICONE1 $Y_ICONE1 250 200;  attendre 2; capture dossier_deplace
+		tirer 250 200 700 550;          attendre 2; capture dossier_vers_bureau
+		;;
+	depots)
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
+		menu $X_FILE $Y_NEW_FOLDER new_folder1; attendre 1; clic 400 300; attendre 1
+		menu $X_FILE $Y_NEW_FOLDER new_folder2; attendre 1; clic 400 300; attendre 1; capture deux_dossiers
+		tirer_vu 105 102 193 102 survol_dossier;  attendre 1; capture depose_dans_dossier	#| LE SECOND DOSSIER EST A DROITE DU PREMIER (RANGEES)
+		dbl_clic 193 102;               attendre 2; capture dossier_ouvert
+		tirer_vu 125 122 $X_CORBEILLE $Y_CORBEILLE survol_corbeille; attendre 1; capture jete
+		dbl_clic $X_CORBEILLE $Y_CORBEILLE; attendre 2; capture corbeille_ouverte
+		tirer 465 442 300 250;          attendre 2; capture remis_en_place
+		tirer 300 250 $X_CORBEILLE $Y_CORBEILLE; attendre 2; capture rejete
+		menu $X_CLEANUP $Y_OPEN vider;  attendre 2; capture corbeille_videe
+		;;
+	deux_volumes)
+		inserer
+		clic $X_DISQUE 92;              attendre 1; taper DisqueA; clic 600 500; attendre 1
+		inserer_b;                      capture deux_disques
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
+		menu $X_FILE $Y_NEW_FOLDER new_folder; attendre 1; clic 400 300; attendre 1
+		tirer_vu 105 102 $X_DISQUE 135 survol_disque_b; attendre 2; capture copie_vers_b
+		dbl_clic $X_DISQUE 135;         attendre 2; capture b_ouvert
+		menu $X_FILE $Y_CLOSE close_b;  attendre 2
+		tirer $X_DISQUE 135 $X_CORBEILLE $Y_CORBEILLE; attendre 2; capture b_jete
+		clic $X_DISQUE $Y_DISQUE;       attendre 1
+		menu $X_CLEANUP $Y_EJECTER eject_a; attendre 2; capture a_ejecte
+		inserer;                        capture a_reinsere
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2; capture a_rouvert
+		;;
+	infos)
+		inserer
+		clic $X_DISQUE $Y_DISQUE;       attendre 1
+		menu $X_FILE $Y_INFO info_volume; attendre 2; capture info_volume
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
+		menu $X_FILE $Y_NEW_FOLDER new_folder; attendre 1; clic 400 300; attendre 1
+		clic $X_ICONE1 $Y_ICONE1;       attendre 1
+		menu $X_FILE $Y_INFO info_dossier; attendre 2; capture info_dossier
+		menu $X_FILE $Y_CLOSE close_info; attendre 2; capture info_fermee
+		clic $X_ICONE1 $Y_ICONE1;       attendre 1
+		menu $X_FILE $Y_INFO info_rouverte; attendre 2; capture info_rouverte
+		clic $X_CORBEILLE $Y_CORBEILLE; attendre 1
+		menu $X_FILE $Y_INFO info_corbeille; attendre 2; capture info_corbeille
+		;;
+	copie_fb)
+		inserer
+		inserer_b;                      capture deux_disques		#| FB EST UNE COPIE DE FA (MEME NOM, MEME DATE) : UN AUTRE VOLUME
+		dbl_clic $X_DISQUE 135;         attendre 2
+		menu $X_FILE $Y_NEW_FOLDER new_folder; clic 400 300; attendre 1; capture dossier_dans_fb
+		menu $X_FILE $Y_CLOSE close;    attendre 2
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2; capture fa_intact		#| FA NE MONTRE PAS LE DOSSIER CREE DANS FB
+		;;
+	initialiser)
+		inserer
+		inserer_b;                      capture fb_monte		#| FB EST SELECTIONNE ; FA EST LE VOLUME DE DEMARRAGE
+		menu $X_CLEANUP $Y_INITIALISER initialize; attendre 2; capture confirmation
+		clic 116 168;                   attendre 2; capture nom
+		taper Neuf;                     capture nom_tape
+		clic 106 168;                   attendre 8; capture initialise
+		dbl_clic $X_DISQUE 135;         attendre 2; capture ouvert
+		;;
+	illisible)
+		inserer
+		head -c 1474560 /dev/zero > "$TRAVAIL/FC"				#| UN DISQUE VIERGE : ILLISIBLE, LE FINDER PROPOSE DE L'INITIALISER
+		echo "I FC" >&3;                attendre 4; capture illisible
+		clic 116 168;                   attendre 2; capture nom
+		taper Vierge;                   clic 106 168; attendre 8; capture initialise
+		clic 500 400;                   attendre 1; capture deselection	#| LES DEUX ICONES DE DISQUE INTACTES
+		;;
+	clignotement)
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
+		menu $X_FILE $Y_NEW_FOLDER new_folder; attendre 1
+		taper Ab;                       aller 400 300; attendre 1
+		for N in 1 2 3 4 5 6; do capture trait_$N; sleep 0.3; done
+		;;
+	ranger)
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
+		for N in 1 2 3; do menu $X_FILE $Y_NEW_FOLDER new_folder$N; clic 400 300; attendre 1; done
+		tirer $X_ICONE1 $Y_ICONE1 330 260; attendre 1
+		tirer 193 102 160 250;          attendre 1; capture desordre
+		menu $X_CLEANUP $Y_RANGER ranger; attendre 2; capture rangee
+		menu $X_FILE $Y_CLOSE close;    attendre 2
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2; capture rouverte
+		;;
+	dupliquer)
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
+		menu $X_FILE $Y_NEW_FOLDER new_folder1; attendre 1; clic 400 300; attendre 1
+		menu $X_FILE $Y_NEW_FOLDER new_folder2; attendre 1; clic 400 300; attendre 1
+		tirer 105 102 112 153;          attendre 1
+		clic 112 153;                   attendre 1
+		menu $X_FILE $Y_DUPLIQUER dupliquer; attendre 2; capture copie
+		dbl_clic 128 169;               attendre 2; capture copie_ouverte
+		menu $X_FILE $Y_CLOSE close;    attendre 2
+		clic 128 192;                   attendre 1; xdotool key Left
+		for N in 1 2 3 4 5 6; do xdotool key Delete; sleep 0.1; done; xdotool key Return; attendre 1; capture renommee
+		;;
+	edition)
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
+		menu $X_FILE $Y_NEW_FOLDER new_folder; attendre 1
+		taper Abc;                      xdotool key Return; attendre 1; capture retour
+		clic 300 250;                   attendre 1
+		clic $X_ICONE1 124;             attendre 1; capture clic_nom
+		taper Z;                        capture frappe_z
+		for N in 1 2 3 4 5 6 7 8; do xdotool key BackSpace; sleep 0.1; done; attendre 1; capture nom_vide
+		taper Nom;                      capture nom
+		clic 108 124;                   attendre 1; taper x; capture clic_dans_nom
+		xdotool key Left Left;          taper y; capture fleches
+		xdotool key Delete Delete Tab Escape; attendre 1; capture suppr
+		taper aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; capture nom_long
+		clic 300 250;                   attendre 1; capture fin_edition
+		clic $X_DISQUE 92;              attendre 1; taper Vol; capture edition_volume
+		clic 300 250;                   attendre 1; capture clic_fenetre
+		clic $X_ICONE1 124;             attendre 1; taper Q; capture edition_fenetre
+		clic $X_DISQUE 92;              attendre 1; capture clic_nom_volume
+		taper R;                        clic 600 500; attendre 1; capture clic_bureau
 		;;
 	retaille)
 		inserer

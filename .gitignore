@@ -9,9 +9,10 @@
 /go
 /systeme_rpi1Bplus_nu
 /test_kalinda
+/essai_catalogue_x86_64_X11
 
 #         VOLUME DE TRAVAIL : ON NE SUIT QUE SA REFERENCE COMPRESSEE FA.xz
 /FA
-
+/FB
 #         SORTIES DU BANC D'ESSAI scripts/essai_x11.sh
 /essais/
