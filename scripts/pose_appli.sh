@@ -4,15 +4,41 @@
 #         CREE A LA RACINE DU VOLUME UN FICHIER DE TYPE APPL DONT LA PARTIE DONNEES DONNE LE CHEMIN, SUR L'HOTE,
 #         DE LA BIBLIOTHEQUE DE L'APPLICATION (make_appli_x86_64_X11.sh). LE BUREAU LA LANCE PAR UN DOUBLE-CLIC.
 #
-#         USAGE       scripts/pose_appli.sh VOLUME NOM BIBLIOTHEQUE [CREATEUR]
-#                     ex. scripts/pose_appli.sh FA Bonjour appli_x86_64_X11/libbonjour.so BJOR
+#         USAGE       scripts/pose_appli.sh VOLUME NOM BIBLIOTHEQUE [CREATEUR [TAILLE_KO [ICONE.pbm [TYPE ICONE.pbm]...]]]
+#                     ex. scripts/pose_appli.sh FA Bonjour appli_x86_64_X11/libbonjour.so BJOR 256
+#                     scripts/pose_appli.sh --document VOLUME NOM TYPE CREATEUR TEXTE    (OU scripts/pose_document.sh)
+#                     ex. scripts/pose_document.sh FA Lettre TEXT BJOR "Bonjour de la lettre"
+#         LA TAILLE (384 KO PAR DEFAUT) VA DANS LA RESSOURCE DE TAILLE DE L'APPLICATION (LOT 4B).
+#         ICONES      (LOT 4C) ICONE.pbm EST CELLE DE L'APPLICATION ; CHAQUE COUPLE TYPE ICONE.pbm DONNE CELLE DE SES
+#                     DOCUMENTS DE CE TYPE. PBM 32 x 32 (P1 OU P4) ; LE MASQUE EST LA SILHOUETTE PLEINE (icone_pbm.py).
+#                     ex. scripts/pose_appli.sh FA Bonjour appli_x86_64_X11/libbonjour.so BJOR 256 \
+#                           src/appli/bonjour.pbm TEXT src/appli/bonjour_texte.pbm
 #         ECRAN       Xvfb S'IL EST INSTALLE (SUR UN NUMERO D'ECRAN LIBRE), SINON L'ECRAN DE LA SESSION ($DISPLAY) :
 #                     UNE FENETRE KALINDA S'Y OUVRE LE TEMPS DE LA POSE. KALINDA_ECRAN=:N IMPOSE UN ECRAN.
 #         PREALABLE   LA CIBLE X11 DOIT AVOIR ETE CONSTRUITE (kalinda_x11.o)
 
 set -u
 RACINE=$(cd "$(dirname "$0")/.." && pwd)
-VOLUME=$(readlink -f "${1:?VOLUME}"); NOM=${2:?NOM}; BIBLIOTHEQUE=$(readlink -f "${3:?BIBLIOTHEQUE}"); CREATEUR=${4:-????}
+if [ "${1:-}" = "--document" ]; then
+	shift
+	VOLUME=$(readlink -f "${1:?VOLUME}"); NOM=${2:?NOM}; TYPE_DOC=${3:?TYPE}; CREATEUR=${4:?CREATEUR}; TEXTE=${5:-}
+	LIGNES=$(printf 'DOCU\n%s\n%s\n%s\n%s' "$NOM" "$TYPE_DOC" "$CREATEUR" "$TEXTE")
+else
+	VOLUME=$(readlink -f "${1:?VOLUME}"); NOM=${2:?NOM}; BIBLIOTHEQUE=$(readlink -f "${3:?BIBLIOTHEQUE}")
+	CREATEUR=${4:-????}; TAILLE=${5:-384}
+	LIGNES=$(printf 'APPL\n%s\n%s\n%s\n%s' "$NOM" "$BIBLIOTHEQUE" "$CREATEUR" "$TAILLE")
+	shift $(( $# < 5 ? $# : 5 ))
+	ICONES=""; NB=0										#| LES ICONES : CELLE DE L'APPLICATION (TYPE APPL),
+	if [ $# -gt 0 ]; then									#| PUIS UN COUPLE TYPE ICONE PAR TYPE DE DOCUMENT
+		set -- APPL "$@"
+		while [ $# -ge 2 ]; do
+			PLANS=$(python3 "$RACINE/scripts/icone_pbm.py" "$2") || exit 2
+			ICONES=$(printf '%s\n%s\n%s' "$ICONES" "$1" "$PLANS"); NB=$((NB + 1)); shift 2
+		done
+		[ $# -eq 0 ] || { echo "ICONE SANS TYPE OU TYPE SANS ICONE : $1"; exit 2; }
+	fi
+	LIGNES=$(printf '%s\n%s%s' "$LIGNES" "$NB" "$ICONES")
+fi
 TRAVAIL=$(mktemp -d)
 
 cd "$RACINE/build_x86_64_X11" || { echo "CONSTRUIRE D'ABORD LA CIBLE X11 (make_x86_64_linux_X11.sh)"; exit 2; }
@@ -39,7 +65,7 @@ elif command -v Xvfb >/dev/null 2>&1; then
 fi
 [ -n "${DISPLAY:-}" ] || { echo "PAS D'ECRAN : INSTALLER xvfb, OU LANCER DEPUIS LA SESSION GRAPHIQUE"; exit 2; }
 ln -s "$VOLUME" "$TRAVAIL/FA"
-( cd "$TRAVAIL" && printf 'I FA\n%s\n%s\n%s\n' "$NOM" "$BIBLIOTHEQUE" "$CREATEUR" | timeout 120 "$RACINE/pose_appli_x86_64_X11" ) \
+( cd "$TRAVAIL" && printf 'I FA\n%s\n' "$LIGNES" | timeout 120 "$RACINE/pose_appli_x86_64_X11" ) \
 	> "$TRAVAIL/pose.txt" 2>&1
 grep -E '^(POSE|ECHEC|raised|KALINDA)' "$TRAVAIL/pose.txt"
 grep -q '^POSE ' "$TRAVAIL/pose.txt"

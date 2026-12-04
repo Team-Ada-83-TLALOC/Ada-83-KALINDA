@@ -239,6 +239,10 @@ begin
     V		: FILES.VOLUME	:= FILES.FIRST_VOLUME;
   begin
     while V /= FILES.NO_VOLUME loop									--| ECRIRE LES TAMPONS DE TOUS LES VOLUMES MONTES :
+      if FILES.IS_OPEN( DESKTOPS( V ) ) then								--| SON Desktop EST FERME : SA CARTE ET SA LONGUEUR
+        ICONS.OUBLIE_VOLUME( V );									--| DANS LE CATALOGUE (QUE SEUL CLOSE ECRIT) NE SE
+        RESOURCES.CLOSE_RES_FILE( DESKTOPS( V ) );							--| PERDENT PAS (LOT 4C : LES LIASSES)
+      end if;
       FILES.FLUSH_VOL( V );										--| LE CATALOGUE EST MODIFIE EN CACHE (SET_F_INFO ...)
       V := FILES.NEXT_VOL( V );
     end loop;

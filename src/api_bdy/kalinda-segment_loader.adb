@@ -6,7 +6,7 @@ separate( KALINDA )
 
 --======================================================================================================================
 
-  subtype SEGMENT_LOADER_TOC	is DISPATCH.TOC ( 0..1 );					--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE SEGMENT_LOADER
+  subtype SEGMENT_LOADER_TOC	is DISPATCH.TOC ( 0..7 );					--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE SEGMENT_LOADER
 
 --|-------------------------------------------------------------------------------------------------
 --|			CORPS D APPEL DES ROUTINES
@@ -39,6 +39,84 @@ procedure EXIT_TO_SHELL is
 
 begin JMP_EXIT_TO_SHELL; end EXIT_TO_SHELL;
 pragma INLINE( EXIT_TO_SHELL );
+
+
+--______________________________________________________________________________________________________________________
+
+procedure SET_APP_FILES ( MESSAGE :APP_MESSAGE; DOCUMENTS :APP_FILE_LIST ) is
+
+  JMP_TBL : SEGMENT_LOADER_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_SEG_LOAD );
+
+  procedure JMP_SET_APP_FILES ( MESSAGE :APP_MESSAGE; DOCUMENTS :APP_FILE_LIST );
+  pragma INTERFACE ( ADA, JMP_SET_APP_FILES ); for JMP_SET_APP_FILES use at JMP_TBL( 2 );
+
+begin JMP_SET_APP_FILES ( MESSAGE, DOCUMENTS ); end SET_APP_FILES;
+pragma INLINE( SET_APP_FILES );
+
+
+--______________________________________________________________________________________________________________________
+
+procedure COUNT_APP_FILES ( MESSAGE :out APP_MESSAGE; COUNT :out NATURAL ) is
+
+  JMP_TBL : SEGMENT_LOADER_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_SEG_LOAD );
+
+  procedure JMP_COUNT_APP_FILES ( MESSAGE :out APP_MESSAGE; COUNT :out NATURAL );
+  pragma INTERFACE ( ADA, JMP_COUNT_APP_FILES ); for JMP_COUNT_APP_FILES use at JMP_TBL( 3 );
+
+begin JMP_COUNT_APP_FILES ( MESSAGE, COUNT ); end COUNT_APP_FILES;
+pragma INLINE( COUNT_APP_FILES );
+
+
+--______________________________________________________________________________________________________________________
+
+procedure GET_APP_FILES ( INDEX :POSITIVE; THE_FILE :out APP_FILE ) is
+
+  JMP_TBL : SEGMENT_LOADER_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_SEG_LOAD );
+
+  procedure JMP_GET_APP_FILES ( INDEX :POSITIVE; THE_FILE :out APP_FILE );
+  pragma INTERFACE ( ADA, JMP_GET_APP_FILES ); for JMP_GET_APP_FILES use at JMP_TBL( 4 );
+
+begin JMP_GET_APP_FILES ( INDEX, THE_FILE ); end GET_APP_FILES;
+pragma INLINE( GET_APP_FILES );
+
+
+--______________________________________________________________________________________________________________________
+
+procedure CLR_APP_FILES ( INDEX :POSITIVE ) is
+
+  JMP_TBL : SEGMENT_LOADER_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_SEG_LOAD );
+
+  procedure JMP_CLR_APP_FILES ( INDEX :POSITIVE );
+  pragma INTERFACE ( ADA, JMP_CLR_APP_FILES ); for JMP_CLR_APP_FILES use at JMP_TBL( 5 );
+
+begin JMP_CLR_APP_FILES ( INDEX ); end CLR_APP_FILES;
+pragma INLINE( CLR_APP_FILES );
+
+
+--______________________________________________________________________________________________________________________
+
+function APP_MEMORY_SIZE ( NAME :STRING; FROM_FOLDER :FOLDER ) return LONG is
+
+  JMP_TBL : SEGMENT_LOADER_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_SEG_LOAD );
+
+  function JMP_APP_MEMORY_SIZE ( NAME :STRING; FROM_FOLDER :FOLDER ) return LONG;
+  pragma INTERFACE ( ADA, JMP_APP_MEMORY_SIZE ); for JMP_APP_MEMORY_SIZE use at JMP_TBL( 6 );
+
+begin return JMP_APP_MEMORY_SIZE ( NAME, FROM_FOLDER ); end APP_MEMORY_SIZE;
+pragma INLINE( APP_MEMORY_SIZE );
+
+
+--______________________________________________________________________________________________________________________
+
+procedure SET_APP_MEMORY_SIZE ( NAME :STRING; FROM_FOLDER :FOLDER; SIZE :LONG ) is
+
+  JMP_TBL : SEGMENT_LOADER_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_SEG_LOAD );
+
+  procedure JMP_SET_APP_MEMORY_SIZE ( NAME :STRING; FROM_FOLDER :FOLDER; SIZE :LONG );
+  pragma INTERFACE ( ADA, JMP_SET_APP_MEMORY_SIZE ); for JMP_SET_APP_MEMORY_SIZE use at JMP_TBL( 7 );
+
+begin JMP_SET_APP_MEMORY_SIZE ( NAME, FROM_FOLDER, SIZE ); end SET_APP_MEMORY_SIZE;
+pragma INLINE( SET_APP_MEMORY_SIZE );
 
 
 --|-------------------------------------------------------------------------------------------------

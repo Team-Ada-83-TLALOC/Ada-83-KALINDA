@@ -11,8 +11,12 @@
 --	  - A SA FIN (NORMALE, PAR EXIT_TO_SHELL OU SUR EXCEPTION) : RETIRE SES FENETRES, REND LE JETON A L'APPELANT,
 --	    RAMENE LA ZONE COURANTE, LIBERE ZONE, BLOCS ET GLOBALES, FINALISE ET DECHARGE LA BIBLIOTHEQUE.
 --	L'APPELANT (LE BUREAU) ATTEND : UN SEUL PROGRAMME A LA FOIS APPELLE LE TOOLBOX.
+--
+--	LOT 4B : LA TAILLE DE LA ZONE VIENT DE LA RESSOURCE DE TAILLE (SIZE -1) DE LA PARTIE RESSOURCES DU PROGRAMME,
+--	"#NOM", QUI EST OUVERTE PENDANT TOUTE SA VIE COMME SON FICHIER DE RESSOURCES COURANT ; LES DOCUMENTS DONNES PAR
+--	SET_APP_FILES AVANT LAUNCH LUI SONT TRANSMIS (COUNT_APP_FILES, GET_APP_FILES, CLR_APP_FILES).
 
-with TEXT_IO, UNCHECKED_CONVERSION, UNCHECKED_DEALLOCATION;
+with TEXT_IO, IO_EXCEPTIONS, UNCHECKED_CONVERSION, UNCHECKED_DEALLOCATION;
 with DISPATCH, GLOBALES, CHARGEUR_HOTE;
 
 separate( KALINDA.SEGMENT_LOADER )
@@ -26,12 +30,23 @@ separate( KALINDA.SEGMENT_LOADER )
 
   function  LAUNCH		( NAME :STRING; FROM_FOLDER :FOLDER )		return LAUNCH_RESULT;	--| (0)
   procedure EXIT_TO_SHELL;										--| (1)
+  procedure SET_APP_FILES	( MESSAGE :APP_MESSAGE; DOCUMENTS :APP_FILE_LIST );				--| (2)
+  procedure COUNT_APP_FILES	( MESSAGE :out APP_MESSAGE; COUNT :out NATURAL );				--| (3)
+  procedure GET_APP_FILES	( INDEX :POSITIVE; THE_FILE :out APP_FILE );					--| (4)
+  procedure CLR_APP_FILES	( INDEX :POSITIVE );								--| (5)
+  function  APP_MEMORY_SIZE	( NAME :STRING; FROM_FOLDER :FOLDER )		return LONG;		--| (6)
+  procedure SET_APP_MEMORY_SIZE	( NAME :STRING; FROM_FOLDER :FOLDER; SIZE :LONG );			--| (7)
 
-  SEGMENT_LOADER_TOC		: constant DISPATCH.TOC ( 0..1 ) := (					--| TABLE DE SAUT
-				  LAUNCH'ADDRESS,		EXIT_TO_SHELL'ADDRESS
+  SEGMENT_LOADER_TOC		: constant DISPATCH.TOC ( 0..7 ) := (					--| TABLE DE SAUT
+				  LAUNCH'ADDRESS,		EXIT_TO_SHELL'ADDRESS,
+				  SET_APP_FILES'ADDRESS,	COUNT_APP_FILES'ADDRESS,
+				  GET_APP_FILES'ADDRESS,	CLR_APP_FILES'ADDRESS,
+				  APP_MEMORY_SIZE'ADDRESS,	SET_APP_MEMORY_SIZE'ADDRESS
 				  );
 
-  TAILLE_ZONE			: constant SBYTES	:= 384 * 1024;				--| EN ATTENDANT LA RESSOURCE SIZE DU PROGRAMME
+  type DOCUMENTS_REF		is access APP_FILE_LIST;
+  DOCS				: DOCUMENTS_REF		:= null;				--| LES DOCUMENTS DU PROGRAMME (SET_APP_FILES)
+  MESSAGE_DOCS			: APP_MESSAGE		:= APP_OPEN;
 
   FIN_DEMANDEE			: exception;							--| LEVEE PAR EXIT_TO_SHELL, ARRETEE PAR LA TACHE
   EN_COURS			: TSK			:= NO_TSK;				--| LA TACHE DU PROGRAMME LANCE
@@ -44,6 +59,8 @@ separate( KALINDA.SEGMENT_LOADER )
   type PROGRAMME_REF		is access PROGRAMME;
 
   procedure LIBERE		is new UNCHECKED_DEALLOCATION( GLOBALES.PROG_TASK_GLOBS, GLOBALES.APROG_TASK_GLOBS );
+  procedure LIBERE_DOCS		is new UNCHECKED_DEALLOCATION( APP_FILE_LIST, DOCUMENTS_REF );
+  package   TAILLES		is new HANDLES( SIZE_RES );						--| LA RESSOURCE DE TAILLE, TYPEE
   procedure LIS			is new INPUT( CHARACTER );
   function  EN_ADRESSE		is new UNCHECKED_CONVERSION( ZONE, SYSTEM.ADDRESS );	--| UNE ZONE EST UN BLOC FIXE DE SA ZONE MERE
 
@@ -134,6 +151,40 @@ separate( KALINDA.SEGMENT_LOADER )
 
 
 --______________________________________________________________________________________________________________________
+
+  procedure LIS_TAILLE ( NAME :STRING; FROM_FOLDER :FOLDER; PREFEREE, MINIMALE :out LONG ) is	--| LA RESSOURCE DE TAILLE DE LA PARTIE RESSOURCES
+    RF				: FILE_TYPE;							--| DU PROGRAMME ; DEFAULT_APP_MEMORY SANS ELLE
+    H				: MEMORY.HDL;
+    P, M			: LONG			:= DEFAULT_APP_MEMORY;
+  begin
+    begin
+      RESOURCES.OPEN_RES_FILE( RF, NAME, FROM_FOLDER );
+    exception
+      when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.END_ERROR =>	--| PAS DE PARTIE RESSOURCES
+        PREFEREE := P; MINIMALE := M;
+        return;
+    end;
+    H := RESOURCES.GET_RESOURCE( SIZE_RES_TYPE, SIZE_RES_ID );
+    if H /= null and then RESOURCES.HOME_RES_FILE( H ) = RF then				--| LA SIENNE (LA RECHERCHE CONTINUE SINON DANS
+      declare											--| LES AUTRES FICHIERS OUVERTS)
+        S			: constant SIZE_RES	:= TAILLES.TO_HDL( H ).all.all.O;
+      begin
+        if S.PREFERRED_SIZE > 0 then
+          P := S.PREFERRED_SIZE;
+        end if;
+        if S.MINIMUM_SIZE > 0 and S.MINIMUM_SIZE <= P then
+          M := S.MINIMUM_SIZE;
+        else
+          M := P;
+        end if;
+      end;
+    end if;
+    RESOURCES.CLOSE_RES_FILE( RF );
+    PREFEREE := P; MINIMALE := M;
+  end LIS_TAILLE;
+
+
+--______________________________________________________________________________________________________________________
 										--| (0)
 	function		LAUNCH			( NAME :STRING; FROM_FOLDER :FOLDER ) return LAUNCH_RESULT is
 
@@ -148,6 +199,9 @@ separate( KALINDA.SEGMENT_LOADER )
   T				: TSK;
   TACHE				: PROGRAMME_REF;
   R				: LAUNCH_RESULT;
+  PREFEREE, MINIMALE, TAILLE	: LONG;
+  RF_PROG			: FILE_TYPE;							--| SA PARTIE RESSOURCES, OUVERTE POUR LUI
+  RES_OUVERTE			: BOOLEAN		:= FALSE;
 begin
   if EN_COURS /= NO_TSK then									--| UN SEUL PROGRAMME A LA FOIS (LE BUREAU
     TEXT_IO.PUT_LINE( "SEGMENT_LOADER : " & NAME & " REFUSE, UN PROGRAMME EST DEJA LANCE" );		--| ATTEND) : PAS DE LANCEMENT DEPUIS UN
@@ -164,20 +218,28 @@ begin
       return LOAD_FAILED;
   end;
 
+  LIS_TAILLE( NAME, FROM_FOLDER, PREFEREE, MINIMALE );						--| LA TAILLE DE SA ZONE
   SET_ZONE( ORIG_ZONE );									--| LA ZONE DU PROGRAMME, PRISE DANS LA ZONE
-  begin												--| ORIGINE ; ELLE DEVIENT LA ZONE COURANTE
-    NEW_ZONE( TAILLE_ZONE );
-    Z := GET_ZONE;
+  begin												--| ORIGINE ; ELLE DEVIENT LA ZONE COURANTE.
+    TAILLE := PREFEREE;										--| LA TAILLE SOUHAITEE, SINON LA TAILLE
+    NEW_ZONE( SBYTES( TAILLE ) );								--| MINIMALE
   exception
     when others =>
-      SET_ZONE( ZONE_APPELANTE );
-      CHARGEUR_HOTE.DECHARGE( E );
-      return NOT_ENOUGH_MEMORY;
+      begin
+        TAILLE := MINIMALE;
+        NEW_ZONE( SBYTES( TAILLE ) );
+      exception
+        when others =>
+          SET_ZONE( ZONE_APPELANTE );
+          CHARGEUR_HOTE.DECHARGE( E );
+          return NOT_ENOUGH_MEMORY;
+      end;
   end;
+  Z := GET_ZONE;
 
   G := new GLOBALES.PROG_TASK_GLOBS'(								--| SES GLOBALES
 	CUR_ZONE		=> Z,
-	MEM_SIZE		=> TAILLE_ZONE,
+	MEM_SIZE		=> SBYTES( TAILLE ),
 	STK_SIZE		=> 0,
 	STK_LIMIT		=> SYSTEM.NULL_ADDRESS,
 	ACTIVE_TE_HDL		=> null,
@@ -187,7 +249,7 @@ begin
 	INFOAPPLITACHE		=> 0,
 	NEXT_INTERACTABLE	=> NO_TSK
 	);
-  P := NEW_PROG( NAME, Z, G.all'ADDRESS, TAILLE_ZONE );					--| SON BLOC PROGRAMME, SA ZONE DONNEE
+  P := NEW_PROG( NAME, Z, G.all'ADDRESS, SBYTES( TAILLE ) );					--| SON BLOC PROGRAMME, SA ZONE DONNEE
   T := DECLARE_TSK( P, G.all'ADDRESS );							--| SON BLOC DE TACHE
   if P = NO_PROG or T = NO_TSK then								--| TABLES DU NOYAU PLEINES
     DISPOSE_TSK( T ); DISPOSE_PROG( P );
@@ -201,6 +263,12 @@ begin
   EN_COURS := T;
   GLOBALES.INTERACTIVE_TSK := T;								--| LE FLUX INTERACTIF ET LE JETON TOOLBOX
   SET_CUR_TSK( T );										--| PASSENT AU PROGRAMME ; L'APPELANT ATTEND
+  begin												--| SA PARTIE RESSOURCES DEVIENT SON FICHIER
+    RESOURCES.OPEN_RES_FILE( RF_PROG, NAME, FROM_FOLDER );					--| DE RESSOURCES COURANT (DANS SES GLOBALES ;
+    RES_OUVERTE := TRUE;									--| SA CARTE EST DANS SA ZONE)
+  exception
+    when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.END_ERROR => null;
+  end;
   begin
     TACHE := new PROGRAMME;
     TACHE.DEMARRE( E );
@@ -220,6 +288,13 @@ begin
     when others =>
       R := OTHER_EXCEPTION_RAISED;
   end;
+  if RES_OUVERTE and then IS_OPEN( RF_PROG ) then						--| SAUF SI LE PROGRAMME L'A FERMEE LUI-MEME
+    begin
+      RESOURCES.CLOSE_RES_FILE( RF_PROG );
+    exception
+      when others => null;
+    end;
+  end if;
   SET_CUR_TSK( APPELANT );									--| LE JETON REVIENT A L'APPELANT
   GLOBALES.INTERACTIVE_TSK := INTERACTIVE_AVANT;
   EN_COURS := NO_TSK;
@@ -229,10 +304,11 @@ begin
   DISPOSE_PROG( P );
   DISPOS_PTR( EN_ADRESSE( Z ) );
   LIBERE( G );
+  LIBERE_DOCS( DOCS );
   CHARGEUR_HOTE.DECHARGE( E );
 
   TEXT_IO.PUT_LINE( "SEGMENT_LOADER : " & NAME & " TERMINE, " & LAUNCH_RESULT'IMAGE( R )
-		    & ", ZONE ORIGINE :" & SBYTES'IMAGE( LIBRE_AVANT ) & " ->" & SBYTES'IMAGE( FREE_MEM( ORIG_ZONE ) )
+		    & ", ZONE DE" & LONG'IMAGE( TAILLE / 1024 ) & " KO, ZONE ORIGINE :" & SBYTES'IMAGE( LIBRE_AVANT ) & " ->" & SBYTES'IMAGE( FREE_MEM( ORIG_ZONE ) )
 		    & " OCTETS LIBRES" );
   return R;
 
@@ -249,6 +325,111 @@ begin
   end if;											--| SES PROPRES TRAITE-EXCEPTIONS EVENTUELS
 
 end	EXIT_TO_SHELL;
+
+
+--______________________________________________________________________________________________________________________
+										--| (2)
+	procedure		SET_APP_FILES		( MESSAGE :APP_MESSAGE; DOCUMENTS :APP_FILE_LIST ) is
+
+begin												--| LE BUREAU, AVANT LAUNCH ; LA LISTE EST
+  LIBERE_DOCS( DOCS );										--| RECOPIEE, INDICEE A PARTIR DE 1
+  MESSAGE_DOCS := MESSAGE;
+  if DOCUMENTS'LENGTH > 0 then
+    DOCS := new APP_FILE_LIST( 1 .. DOCUMENTS'LENGTH );
+    DOCS.all := DOCUMENTS;
+  end if;
+
+end	SET_APP_FILES;
+
+
+--______________________________________________________________________________________________________________________
+										--| (3)
+	procedure		COUNT_APP_FILES		( MESSAGE :out APP_MESSAGE; COUNT :out NATURAL ) is
+
+begin
+  MESSAGE := MESSAGE_DOCS;
+  if DOCS = null then
+    COUNT := 0;
+  else
+    COUNT := DOCS'LENGTH;
+  end if;
+
+end	COUNT_APP_FILES;
+
+
+--______________________________________________________________________________________________________________________
+										--| (4)
+	procedure		GET_APP_FILES		( INDEX :POSITIVE; THE_FILE :out APP_FILE ) is
+
+begin
+  if DOCS = null or else INDEX > DOCS'LAST then
+    raise CONSTRAINT_ERROR;
+  end if;
+  THE_FILE := DOCS( INDEX );
+
+end	GET_APP_FILES;
+
+
+--______________________________________________________________________________________________________________________
+										--| (5)
+	procedure		CLR_APP_FILES		( INDEX :POSITIVE ) is
+
+begin												--| INSIDE MACINTOSH : LE TYPE DU DOCUMENT
+  if DOCS /= null and then INDEX <= DOCS'LAST then						--| TRAITE EST MIS A ZERO
+    DOCS( INDEX ).F_TYPE := ( others => ASCII.NUL );
+  end if;
+
+end	CLR_APP_FILES;
+
+
+--______________________________________________________________________________________________________________________
+										--| (6)
+	function		APP_MEMORY_SIZE		( NAME :STRING; FROM_FOLDER :FOLDER ) return LONG is
+
+  P, M				: LONG;
+begin
+  LIS_TAILLE( NAME, FROM_FOLDER, P, M );
+  return P;
+
+end	APP_MEMORY_SIZE;
+
+
+--______________________________________________________________________________________________________________________
+										--| (7)
+	procedure		SET_APP_MEMORY_SIZE	( NAME :STRING; FROM_FOLDER :FOLDER; SIZE :LONG ) is	--| LA TAILLE SOUHAITEE, ECRITE DANS LA RESSOURCE DE
+												--| TAILLE (CREEE, AVEC LA PARTIE RESSOURCES, S'IL LE
+  RF				: FILE_TYPE;							--| FAUT) ; LA TAILLE MINIMALE NE LA DEPASSE PAS
+  H				: MEMORY.HDL;							--| (LOT 4C : LIRE LES INFORMATIONS DU BUREAU)
+begin
+  begin
+    RESOURCES.OPEN_RES_FILE( RF, NAME, FROM_FOLDER );
+  exception
+    when IO_EXCEPTIONS.NAME_ERROR =>
+      RESOURCES.CREATE_RES_FILE( NAME, FROM_FOLDER );
+      RESOURCES.OPEN_RES_FILE( RF, NAME, FROM_FOLDER );
+  end;
+  H := RESOURCES.GET_RESOURCE( SIZE_RES_TYPE, SIZE_RES_ID );
+  if H /= null and then RESOURCES.HOME_RES_FILE( H ) = RF then					--| LA SIENNE : MODIFIEE EN PLACE
+    declare
+      T				: constant TAILLES.HDL	:= TAILLES.TO_HDL( H );
+    begin
+      T.all.all.O.PREFERRED_SIZE := SIZE;
+      if T.all.all.O.MINIMUM_SIZE <= 0 or T.all.all.O.MINIMUM_SIZE > SIZE then
+        T.all.all.O.MINIMUM_SIZE := SIZE;
+      end if;
+    end;
+    RESOURCES.CHANGED_RESOURCE( H );
+  else												--| PAS ENCORE DE RESSOURCE DE TAILLE
+    declare
+      T				: constant TAILLES.HDL	:= TAILLES.NEW_HANDLE;
+    begin
+      T.all.all.O := ( FLAGS => 0, PREFERRED_SIZE => SIZE, MINIMUM_SIZE => SIZE );
+      RESOURCES.ADD_RESOURCE( TAILLES.TO_HDL( T ), SIZE_RES_TYPE, SIZE_RES_ID, "" );
+    end;
+  end if;
+  RESOURCES.CLOSE_RES_FILE( RF );								--| ECRIT LA CARTE ET LA RESSOURCE
+
+end	SET_APP_MEMORY_SIZE;
 
 
 --======================================================================================================================

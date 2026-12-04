@@ -18,8 +18,23 @@ separate( FINDER_CODE )
   CREE_LE_STR	: constant STRING		:= "Cr" & E_AIGU & E_AIGU & " le :";
   MODIFIE_LE_STR	: constant STRING		:= "Modifi" & E_AIGU & " le :";
   MEMOIRE_STR	: constant STRING		:= "M" & E_AIGU & "moire :";
+  CHAMP_MEMOIRE	: constant RECT		:= ( TOP_LEFT  => ( V => 136, H => 86 ),			--| LE CHAMP DE TAILLE MEMOIRE D'UNE APPLICATION, SUR LA
+					     BOT_RIGHT => ( V => 149, H => 118 ) );			--| LIGNE DE BASE 146 DE LA RUBRIQUE (LOT 4C)
 
   procedure TRACK_LIST_OVER_ELT;
+
+
+  function VOLUME_DE ( LST :FLIST; IDX :FELT_IDX ) return VOLUME is					--| LE VOLUME D'UN ELEMENT : CELUI DU DOSSIER DE SA
+  begin												--| LISTE ; POUR LE BUREAU, CELUI QUE NOTE
+    if LST = null then										--| (UNE FENETRE INFORMATION DETACHEE DE SA LISTE)
+      return NO_VOLUME;
+    elsif LST = DESKTOP_LIST then									--| VOLUMES_DU_BUREAU (LOT 4C : LE Desktop OU SONT SES
+      return VOLUMES_DU_BUREAU( IDX );								--| ICONES)
+    elsif LST.all.all.E.FOLD = NO_FOLDER then
+      return NO_VOLUME;
+    end if;
+    return PARVOL( LST.all.all.E.FOLD );
+  end VOLUME_DE;
 
 
 --|		OPERATIONS SUR LES ELEMENTS
@@ -64,7 +79,7 @@ is
                 ICN		: ICON_HDL;
                 INUTILE	: SHORT;
               begin
-                ICONS.SET_ICON( T(IDX).INFO, ICN, INUTILE );						--| PRENDRE L ICONE
+                ICONS.SET_ICON( T(IDX).INFO, VOLUME_DE( LB, IDX ), ICN, INUTILE );				--| PRENDRE L ICONE
                 ICONS.BOUNDARY( ICN, RGN_ELT );								--| CALCULER SA FRONTIERE
               end;
             else
@@ -220,14 +235,15 @@ begin
   FOUND := (null,1);
   for NELT in reverse IN_LIST.all.all.T'range loop							--| DU DERNIER AU PREMIER : LE DERNIER TRACE EST AU-DESSUS (UNE COPIE DECALEE COUVRE LE NOM DE L'ORIGINAL)
     declare
-      FI		: FINFO		renames IN_LIST.all.all.T(NELT).INFO;
+      FI		: constant FINFO	:= IN_LIST.all.all.T(NELT).INFO;			--| COPIE : SET_ICON PEUT CHARGER DES RESSOURCES
       BASECHN	: POINT;
       RNOM	: RECT;
-      function TO_ICON_HDL		is new UNCHECKED_CONVERSION ( MEMORY.HDL, ICON_HDL );
-      ICN		: ICON_HDL	:= TO_ICON_HDL ( GET_RESOURCE ( ('I','C','O','N'), FI.ICON_ID ) );
+      ICN		: ICON_HDL;									--| L'ICONE MONTREE (LOT 4C : CELLE DU Desktop POUR UN
+      INUTILE	: SHORT;									--| FICHIER A LIASSE, QUE SON ICON_ID NE DESIGNE PAS)
             
     begin
       if not FI.FLAGS( INVISIBLE ) then
+        ICONS.SET_ICON( FI, VOLUME_DE( IN_LIST, NELT ), ICN, INUTILE );
         if ICONS.IS_IN_ICON( ICN.all.all.O.MSK, FI.ICON_LOCUS, HIT_POINT ) then
           IN_NAME := FALSE; FOUND := (IN_LIST, NELT);
           return;
@@ -291,7 +307,7 @@ begin
       INUTILE	: SHORT;
       use ICONS;
     begin
-      SET_ICON( FLE.INFO, IC, INUTILE );
+      SET_ICON( FLE.INFO, VOLUME_DE( OF_ELEMENT.LST, OF_ELEMENT.IDX ), IC, INUTILE );
       ICONS.BOUNDARY ( IC, RGNICON );
 
     end		CALCRGNICON;
@@ -376,7 +392,7 @@ is
 begin
   POLICE_DES_NOMS;											--| PASSER A LA POLICE DES NOMS (GENEVA 9)
 
-  ICONS.SET_ICON( FLE.INFO, ICN, ICNID );								--| CHERCHER L'ICONE MENTIONNEE DANS L'FINFO
+  ICONS.SET_ICON( FLE.INFO, VOLUME_DE( THE_ELEMENT.LST, THE_ELEMENT.IDX ), ICN, ICNID );			--| CHERCHER L'ICONE MENTIONNEE DANS L'FINFO
   if ICNID /= FLE.INFO.ICON_ID then									--| SI L'ID DE L'ICONE TROUVEE DIFFERE C'EST QU'IL N'Y EN AVAIT PAS ET QU'ON L'A DETERMINEE PAR DEFAUT OU TYPE DE FICHIER
     FLE.INFO.ICON_ID:= ICNID;										--| MENTIONNER CET ID CORRECT DANS L'FINFO
     FLE.INFO.FLAGS( MODIFIED ) := TRUE;									--| INDIQUER LA MODIFICATION DE L'ELEMENT
@@ -870,13 +886,10 @@ begin
     begin
       while F_PARCOURS /= NO_WINDOW loop
         if TYPE_OF( F_PARCOURS ) = INFO_WIN then
-          declare
-            WIR	: WIN_INFO_REC		renames INFO( F_PARCOURS ).all.all.O;
-          begin
-            if WIR.ORIGIN_LIST = THE_LIST then
-              WIR.ORIGIN_LIST := null;
-            end if;
-          end;
+          if INFO( F_PARCOURS ).all.all.O.ORIGIN_LIST = THE_LIST then
+            ENREGISTRE_MEMOIRE( F_PARCOURS );						--| LA TAILLE TAPEE, TANT QUE L'ELEMENT EST CONNU (LOT 4C)
+            INFO( F_PARCOURS ).all.all.O.ORIGIN_LIST := null;
+          end if;
         end if;
         F_PARCOURS := NEXT_OF( F_PARCOURS );
       end loop;
@@ -1021,7 +1034,8 @@ end	CALC_BOX;
         F	: FINFOFLAGS;
       begin
         if CI.ELTTYPE = FOLDER_ELT then F := CI.FOL_ATTRIBS; else F := CI.FIL_ATTRIBS; end if;
-        return not F( INVISIBLE ) and not F( ON_DESK );
+        return not F( INVISIBLE ) and not F( ON_DESK )							--| NI LA PARTIE RESSOURCES "#NOM" D'UN FICHIER, QUI FAIT
+               and not ( CI.NAME.LEN > 0 and then CI.NAME.S( 1 ) = '#' );					--| PARTIE DU FICHIER (COMME DANS TREEINFO)
       end MONTRE;
 
     begin
@@ -1056,6 +1070,9 @@ COMPTE:
             FI	: FINFO;
           begin
             if MONTRE( CI ) then
+              if CI.ELTTYPE = FILE_ELT then							--| UNE APPLICATION A LIASSE PAS ENCORE ENREGISTREE :
+                ICONS.ENREGISTRE_LIASSE( CI.NAME.S( 1 .. NATURAL( CI.NAME.LEN ) ), DIR_FOLDER );	--| DANS LE Desktop DU VOLUME (LOT 4C)
+              end if;
               GET_F_INFO( ":" & CI.NAME.S( 1 .. NATURAL( CI.NAME.LEN ) ), DIR_FOLDER, FI );			--| INFORMATION BUREAU DE L'ELEMENT
               J := J + 1;
               BUILT_LIST.all.all.T( FELT_IDX( J ) ) := ( INFO => FI, NAME => CI.NAME );
@@ -1123,24 +1140,28 @@ COMPTE:
 			-----------------
     procedure		PLACELESNONPLACES		( FL :FLIST; WRECT :in out RECT )
 			-----------------
-    is
-      FLO	: FLISTS.OBJET	renames FL.all.all;
-    begin
-      for NELT in FLO.T'range loop
-        if FLO.T( NELT ).INFO.ICON_LOCUS = (-32768, -32768)							--| MARQUE "NON PLACE" DU FINDER
-        or FLO.T( NELT ).INFO.ICON_LOCUS = (0, 0) then							--| POSITION INITIALE DONNEE PAR FILES (FORMAT, CREATE)
- 
-          if FL = DESKTOP_LIST then
-	  WRECT := GET_W_MGR_PORT.all.all.O.PORT_RECT;
-          else
- 	  WRECT.BOT_RIGHT.H := WRECT.BOT_RIGHT.H - SCROLLER_WIDTH +1;
-	  WRECT.BOT_RIGHT.V := WRECT.BOT_RIGHT.V - SCROLLER_WIDTH +1;
-	end if;
-
-	FLO.T(  NELT ).INFO.ICON_LOCUS := NEW_LOC_IN_LIST( FL, NELT, WRECT );
-	FLO.E.MODIFIED := TRUE;
+    is												--| PLUS DE renames DU BLOC DE LA LISTE : NEW_LOC_IN_LIST
+      OUVERTURE	: RECT;										--| ALLOUE DES REGIONS, LE BLOC PEUT BOUGER, ET LA PLACE
+    begin												--| ETAIT ECRITE A L'ANCIENNE ADRESSE (PLUSIEURS ELEMENTS
+      if FL = DESKTOP_LIST then									--| NON PLACES RESTAIENT EN (0, 0)). L'OUVERTURE EST
+        OUVERTURE := GET_W_MGR_PORT.all.all.O.PORT_RECT;							--| CALCULEE UNE FOIS (ELLE RETRECISSAIT A CHAQUE ELEMENT)
+      else
+        OUVERTURE := WRECT;
+        OUVERTURE.BOT_RIGHT.H := OUVERTURE.BOT_RIGHT.H - SCROLLER_WIDTH + 1;
+        OUVERTURE.BOT_RIGHT.V := OUVERTURE.BOT_RIGHT.V - SCROLLER_WIDTH + 1;
+      end if;
+      for NELT in FL.all.all.T'range loop
+        if FL.all.all.T( NELT ).INFO.ICON_LOCUS = (-32768, -32768)						--| MARQUE "NON PLACE" DU FINDER
+        or FL.all.all.T( NELT ).INFO.ICON_LOCUS = (0, 0) then						--| POSITION INITIALE DONNEE PAR FILES (FORMAT, CREATE)
+          declare
+            LIEU	: constant POINT	:= NEW_LOC_IN_LIST( FL, NELT, OUVERTURE );
+          begin
+            FL.all.all.T( NELT ).INFO.ICON_LOCUS := LIEU;
+            FL.all.all.E.MODIFIED := TRUE;
+          end;
         end if;
       end loop;
+      WRECT := OUVERTURE;
 
     end	PLACELESNONPLACES;
 	-----------------
@@ -1190,46 +1211,6 @@ COMPTE:
 	------------
 
 
-			---------------
-    procedure		TROUVE_CREATEUR		( CREATEUR	:OS_TYPE;
-						  DIRID		:in out FOLDER;
-						  NOMEXE		:in out FILNAM;
-						  AB		:in out NOYAU.PROG )
-    is
-   --  VAR SIGNATURE: OS_TYPE;
-      OLDCURRESFILE		: FILES.FILE_TYPE; -- PB: PARAMBLOCKREC_; ERR: ERREUR;
-   --    HDLVERS: HDL; LONGCHNVERS: Z32; AINFOEXE: ADR; EXEDIRID: Z32; ACHN_NOM: ACHN;
-    begin
-      AB := NOYAU.FIND_PROG ( CREATEUR );				--| CHERCHER SI LE PROGRAMME A DEJA ETE LANCE
-      OLDCURRESFILE := CUR_RES_FILE;				--| CONSERVER LA REFERENCE DU FICHIER RESSOURCE EN COURS
-   --  VOLID:= -1; DIRID:= -1; NOMEXE[0]:= CHR(0);			--| VELURS SI L'ON NE TROUVE RIEN
-   --  WITH PB DO BEGIN					--| PREPARER LE BLOC POUR LE _PB_GETVINFO
-   --    PBASYNC:= FALSE; PBCOMPLETION:= NIL; PBINDEX:= 0;
-   --  END;
-VOLUMESUIVANT:
-      loop
-   --  INC(PB.PBINDEX);					--| INDICE DU VOLUME A CONSIDERER				--| PASSER AU VOLUME SUIVANT
-   --  ERR := _PB_GETVOLINFO(@PB);			--| TENTER DE PRENDRE SES INFORMATIONS, TERMINER S'IL Y A ERREUR
-   --  IF (PB.VOLDESKTOPREFNUM <> -1) THEN BEGIN			--| S'IL Y A UN DESKTOP
-   --    _USERESFILE ( PB.VOLDESKTOPREFNUM );				--| SE PLACER SUR LE DESKTOP
-   --    GETVERS ( OS_TYPE(CREATEUR), HDLVERS, TRUE );			--| PRENDRE LE VERS PAR INDICE 1
-   --    LONGCHNVERS:= AU1(HDLVERS^)^ +1;				--| LONGUEUR DE LA CHAINE VERSION PROPREMENT DITE
-   --    AINFOEXE:= HDLVERS^ + LONGCHNVERS;				--| DEBUT DE L'INFORMATION DIRID ET NOM EVENTUEL SI DIRID EST <> -1
-   --    EXEDIRID:= AZ32(AINFOEXE)^;				--| POINTER L'ID DE FOLDER DE L'EXECUTABLE
-   --    IF (EXEDIRID <> -1) THEN BEGIN				--| S'IL EST VALIDE, L'EXECUTABLE EST SUR LE VOLUME
-   --      ACHN_NOM:= ACHN(AINFOEXE + SIZEOF(Z32));			--| POINTER LA CHAINE NOM DE L'EXECUTABLE
-   --      VOLID:= PB.PBVOLID; DIRID:= EXEDIRID;			--| DONNER LE VOLID ET LE DIRID
-   --      _BLOCKMOVE(ADR(ACHN_NOM), ADR(@NOMEXE), AU1(ACHN_NOM)^ +1);		--| RECOPIER LE NOM
-      exit;   --      GOTO FIN;					--| TERMINER
-   --    END IF;
-   --  END IF;
-      end loop VOLUMESUIVANT;				--| ESSAYER UN AUTRE VOLUME
-
-   --FIN:
-   --  _USERESFILE(OLDCURRESFILE);				--| SE REMETTRE SUR LE FICHIER RESSOURCE DU DEPART
-    end	TROUVE_CREATEUR;
-  	---------------
-
 			-----------------  
     procedure		TRAITE_UN_MORCEAU		( DL :FLIST )
     is			-----------------
@@ -1247,38 +1228,40 @@ TRAITE_UN_ELEMENT:
 
 				--------------
 				TRAITE_FICHIER: 
-	    declare
-	      AB		: NOYAU.PROG;
-	      CREATFOLD	: FOLDER;
-	      NOMEXE	: FILNAM;
-	      use NOYAU;           
-	    begin
-	      if DII.FILETYPE /= "APPL" then								--| SI C'EST UN FICHIER (PAS UNE APPLICATION)
-	        TROUVE_CREATEUR( DII.CREATOR, CREATFOLD, NOMEXE, AB );					--| TROUVER LES PARAMETRES DE L'EXECUTABLE CREATEUR
-	        if AB = NOYAU.NO_PROG then								--| SI LE PROGRAMME CREATEUR N EST PAS LANCE
-		null;
-             -- LAUNCH ( CREATFOLD, NOMEXE, AB );								--| LANCER L'APPLICATION
-	        end if;
-	        if not DII.FLAGS ( OPENED ) then								--| S'IL N'EST PAS DEJA OUVERT
-		null;
---                AMSG := GETMESSAGE; AMSG^.WHAT:= OPENEVENT;						--| PREPARER UN MESSAGE D'OUVERTURE POUR LA TACHE APPLICATION
---                TAILLENOM := AU1(@EL^.FDNAME)^+1;							--| TAILLE DU NOM DE FICHIER
---                HDLVOLDIRNOM := _NEWHANDLE(NIL, 2*SIZEOF(Z32) + TAILLENOM);					--| ALLOUER LA POIGNEE POUR LES COORDONNEES VOL DIR NOM DU FICHIER A OUVRIR
---                AZ32(HDLVOLDIRNOM^)^:= SL^^.VOLREF;							--| METTRE L'ID VOLUME
---                AZ32(Z32(HDLVOLDIRNOM^)+SIZEOF(Z32))^:= HLIST^^.DIRID;					--| METTRE L'ID FOLDER
---                BLOCKMOVE ( ADR(@EL^.FDNAME), ADR(Z32(HDLVOLDIRNOM^)+2*SIZEOF(Z32)), TAILLENOM);			--| METTRE LE NOM
---                AMSG^.PMESSAGE := HDLVOLDIRNOM;								--| ADJOINDRE LES COORDONNEES DU FICHIER A OUVRIR AU MESSAGE
---                ERR := _SENDINTERRUPTMSG(@AB^.TACHEPRINCIPEL^.EVENTQUEUE, AQELEM(AMSG));			--| L'ENVOYER
-	        end if;
-  --            COMMMUTEPAR_ATCB (AB^.TACHEPRINCIPEL);							--| REMETTRE LE PROGRAMME EN PREMIER PLAN
-	      else											--| SI C'EST UN PROGRAMME
-	        if not DII.FLAGS ( OPENED ) then								--| S'IL N'EST PAS DEJA OUVERT
-		  LANCEMENT_DEMANDE := TRUE;								--| LE BUREAU LA LANCERA (LANCE_APPLICATION) UNE
-		  NOM_A_LANCER      := DL.all.all.T( NELT ).NAME;						--| FOIS L'EVENEMENT TRAITE
-		  DOSSIER_A_LANCER  := DOSSIER_DE( ( LST=> DL, IDX=> NELT ) );
-	      end if;
-	    end if;
-	  end	TRAITE_FICHIER;
+            declare
+              ICI		: constant FOLDER	:= DOSSIER_DE( ( LST=> DL, IDX=> NELT ) );			--| LE DOSSIER DE L'ELEMENT
+              CE_FICHIER	: constant SEGMENT_LOADER.APP_FILE	:= ( ICI, DII.FILETYPE, DL.all.all.T( NELT ).NAME );
+              TROUVE	: BOOLEAN;
+              NOM_APPLI	: FILNAM;
+              DOSSIER_APPLI	: FOLDER;
+            begin
+              if DII.FILETYPE /= "APPL" then								--| UN DOCUMENT : LANCER SON CREATEUR, QUI LE RECEVRA
+                if LANCEMENT_DEMANDE then								--| UNE APPLICATION EST DEJA DEMANDEE (SELECTION
+                  if DII.CREATOR = CREATEUR_A_LANCER and NB_DOCUMENTS < DOCUMENTS_A_OUVRIR'LAST then		--| MULTIPLE) : LE DOCUMENT S'AJOUTE AUX SIENS S'IL
+                    NB_DOCUMENTS := NB_DOCUMENTS + 1;							--| A LE MEME CREATEUR
+                    DOCUMENTS_A_OUVRIR( NB_DOCUMENTS ) := CE_FICHIER;
+                  end if;
+                else
+                  TROUVE_CREATEUR( DII.CREATOR, ICI, TROUVE, NOM_APPLI, DOSSIER_APPLI );
+                  if TROUVE then
+                    LANCEMENT_DEMANDE := TRUE;								--| LE BUREAU LA LANCERA (LANCE_APPLICATION) UNE
+                    NOM_A_LANCER      := NOM_APPLI;							--| FOIS L'EVENEMENT TRAITE
+                    DOSSIER_A_LANCER  := DOSSIER_APPLI;
+                    CREATEUR_A_LANCER := DII.CREATOR;
+                    NB_DOCUMENTS      := 1;
+                    DOCUMENTS_A_OUVRIR( 1 ) := CE_FICHIER;
+                  elsif not DOCUMENT_ORPHELIN then							--| ALERTE APRES L'EVENEMENT (SIGNALE_ORPHELIN)
+                    DOCUMENT_ORPHELIN := TRUE;
+                    NOM_ORPHELIN      := DL.all.all.T( NELT ).NAME;
+                  end if;
+                end if;
+              elsif not DII.FLAGS ( OPENED ) then								--| UNE APPLICATION : LA LANCER SEULE
+                LANCEMENT_DEMANDE := TRUE;
+                NOM_A_LANCER      := DL.all.all.T( NELT ).NAME;
+                DOSSIER_A_LANCER  := ICI;
+                NB_DOCUMENTS      := 0;
+              end if;
+            end	TRAITE_FICHIER;
 		--------------
 
 --		CAS DE SELECTION D UN DOSSIER, D UN VOLUME OU DE LA CORBEILLE
@@ -1590,7 +1573,8 @@ begin
       declare
         FI	: FINFO		renames EL.LST.all.all.T( EL.IDX ).INFO;
       begin
-        if FI.ELTYP /= FOLDER_ELT or else FI.FLAGS( SELECTED )
+        if ( FI.ELTYP /= FOLDER_ELT and then not ( FI.ELTYP = FILE_ELT and then FI.FILETYPE = "APPL" ) )	--| UNE APPLICATION EST AUSSI UNE CIBLE : ELLE OUVRIRA
+           or else FI.FLAGS( SELECTED )									--| LES DOCUMENTS LACHES SUR ELLE (LOT 4C)
            or else FI.FLAGS( INVISIBLE ) or else FI.FLAGS( IS_OFF_LINE ) then
           EL := (null, 1);
         end if;
@@ -1700,6 +1684,7 @@ is												--| L'ICONE ET LE NOM, PUIS LES RUBRIQUES : ETIQUETTE CADREE A
   CREE		: constant STRING		:= DATE_TEXTE( WI.all.all.O.DATE_CREAT );
   MODIFIE		: constant STRING		:= DATE_TEXTE( WI.all.all.O.DATEMODIF );
   EDITEUR		: constant TE_HDL		:= WI.all.all.O.HEAP_SIZE_TEXT;				--| TAILLE MEMOIRE D'UNE APPLICATION (null SINON)
+  MEMOIRE	: constant STRING		:= SANS_BLANCS( WI.all.all.O.CHN_TAILLE_TAS_SOUHAITE );			--| TAILLE DE ZONE D'UNE APPLICATION (LOT 4B)
   IC		: ICON_HDL;
   INUTILE		: SHORT;
   COLONNE		: constant SHORT		:= 80;							--| BORD DROIT DES ETIQUETTES
@@ -1715,7 +1700,7 @@ is												--| L'ICONE ET LE NOM, PUIS LES RUBRIQUES : ETIQUETTE CADREE A
   end RUBRIQUE;
 
 begin
-  ICONS.SET_ICON( FI, IC, INUTILE );
+  ICONS.SET_ICON( FI, VOLUME_DE( WI.all.all.O.ORIGIN_LIST, WI.all.all.O.INFO_ORIGIN_INDEX ), IC, INUTILE );
   PLOT_ICON( ( ( 10, 10 ), ( 10 + COTE_ICONE, 10 + COTE_ICONE ) ), IC );					--| L'ICONE EN HAUT A GAUCHE
   TEXT_FONT( STANDARD_FONT'POS( SYSTEM_FONT ) ); TEXT_SIZE( 12 );						--| LE NOM A SA DROITE, EN POLICE SYSTEME
   MOVE_TO( ( H => 52, V => 32 ) ); DRAW_STRING( NOM );
@@ -1728,11 +1713,22 @@ begin
   RUBRIQUE( CREE_LE_STR, CREE );
   RUBRIQUE( MODIFIE_LE_STR, MODIFIE );
 
-  if EDITEUR /= null then										--| SI L'ON A UN EXECUTABLE : SA TAILLE MEMOIRE ENCADREE
+  if MEMOIRE /= "" then										--| APPLICATION : SA TAILLE MEMOIRE
     V := V + 6;
-    RUBRIQUE( MEMOIRE_STR, "" );
-    declare RTAILLEMEM	: RECT	:= EDITEUR.all.all.E.DEST_RECT;
-    begin INSET_RECT( RTAILLEMEM, (-3, -3) ); FRAME_RECT( RTAILLEMEM ); end;
+    if EDITEUR /= null then									--| LE CHAMP MODIFIABLE (LOT 4C) : L'ETIQUETTE, UN CADRE,
+      MOVE_TO( ( H => COLONNE - STRING_WIDTH( MEMOIRE_STR ), V => V ) );				--| PUIS "Ko" ; LE TEXTE EST TRACE PAR TE_UPDATE
+      DRAW_STRING( MEMOIRE_STR );
+      declare
+        CADRE_CHAMP	: RECT			:= CHAMP_MEMOIRE;
+      begin
+        INSET_RECT( CADRE_CHAMP, ( V => -2, H => -3 ) );
+        FRAME_RECT( CADRE_CHAMP );
+      end;
+      MOVE_TO( ( H => CHAMP_MEMOIRE.BOT_RIGHT.H + 6, V => V ) );
+      DRAW_STRING( "Ko" );
+    else
+      RUBRIQUE( MEMOIRE_STR, MEMOIRE );
+    end if;
   end if;
 
 end	DRAW_INFO_CONTENT;
@@ -1750,6 +1746,47 @@ begin												--| LA LISTE D'ORIGINE EST DETRUITE ENTRE TEMPS)
   end if;
 
 end	INFO_FERMEE;
+
+
+
+
+	procedure			ENREGISTRE_MEMOIRE	( FOR_WINDOW :WINDOW )
+is												--| A LA FERMETURE DES INFORMATIONS D'UNE APPLICATION
+  WI		: constant WIN_INFO		:= INFO( FOR_WINDOW );					--| (LOT 4C) : LA TAILLE TAPEE, EN KO, SI ELLE A
+  EDITEUR	: constant TE_HDL		:= WI.all.all.O.HEAP_SIZE_TEXT;				--| CHANGE, VA DANS SA RESSOURCE DE TAILLE. UN TEXTE
+  KO		: LONG			:= 0;							--| VIDE, NON NUMERIQUE OU SOUS 16 KO EST IGNORE
+begin
+  if EDITEUR = null or else WI.all.all.O.ORIGIN_LIST = null then
+    return;
+  end if;
+  declare
+    H		: constant STRING_HDL	:= TEXT_EDIT.TE_GET_TEXT( EDITEUR );
+  begin
+    if H.all.all.E = 0 or H.all.all.E > 5 then
+      return;
+    end if;
+    for I in 1 .. H.all.all.E loop
+      if H.all.all.T( I ) not in '0' .. '9' then
+        return;
+      end if;
+      KO := KO * 10 + LONG( CHARACTER'POS( H.all.all.T( I ) ) - CHARACTER'POS( '0' ) );
+    end loop;
+  end;
+  if KO < 16 then
+    return;
+  end if;
+  declare
+    EL		: constant FELT_REF		:= ( WI.all.all.O.ORIGIN_LIST, WI.all.all.O.INFO_ORIGIN_INDEX );
+    NOM		: constant STRING		:= EL.LST.all.all.T( EL.IDX ).NAME.S( 1 .. NATURAL( EL.LST.all.all.T( EL.IDX ).NAME.LEN ) );
+    D		: constant FOLDER		:= DOSSIER_DE( EL );
+  begin
+    if KO * 1024 /= SEGMENT_LOADER.APP_MEMORY_SIZE( NOM, D ) then
+      SEGMENT_LOADER.SET_APP_MEMORY_SIZE( NOM, D, KO * 1024 );
+    end if;
+  end;
+exception
+  when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.END_ERROR => null;		--| APPLICATION DISPARUE OU ILLISIBLE
+end	ENREGISTRE_MEMOIRE;
 
 
 
@@ -1835,6 +1872,7 @@ is												--| LIRE LES INFORMATIONS (GET INFO) : UNE FENETRE INFORMATION
     CONTENANT	: BOOLEAN			:= TRUE;							--| VOLUME, DOSSIER OU CORBEILLE : LA TAILLE EST CELLE DU CONTENU
     CHN_GENRE	: STRING( 1 .. 64 )		:= ( others => ' ' );
     CHN_LIEU	: STRING( 1 .. 64 )		:= CADRE( "Bureau", 64 );
+    CHN_MEMOIRE	: STRING( 1 .. 32 )		:= ( others => ' ' );					--| TAILLE DE ZONE D'UNE APPLICATION
   begin
     if EL.LST = DESKTOP_LIST and then FLE.INFO.ICON_ID = TRASH_ICON_ID then					--| LA CORBEILLE DU BUREAU : CELLES DE TOUS LES VOLUMES
       CHN_GENRE := CADRE( "Corbeille", 64 );
@@ -1890,8 +1928,20 @@ is												--| LIRE LES INFORMATIONS (GET INFO) : UNE FENETRE INFORMATION
           end;
           if FLE.INFO.ELTYP = FILE_ELT and then FLE.INFO.FILETYPE = "APPL" then
             CHN_GENRE := CADRE( "Application", 64 );
-          elsif FLE.INFO.ELTYP = FILE_ELT and then FLE.INFO.CREATOR( 1 ) > ' ' then				--| LE CREATEUR EN ATTENDANT DE TROUVER SON NOM
-            CHN_GENRE := CADRE( "Document " & STRING( FLE.INFO.CREATOR ), 64 );					--| (TROUVE_CREATEUR, AVEC LE LANCEMENT)
+            CHN_MEMOIRE := CADRE( IMAGE_DE( SEGMENT_LOADER.APP_MEMORY_SIZE( NOM, FOLD ) / 1024 ) & " Ko", 32 );	--| SA RESSOURCE DE TAILLE
+          elsif FLE.INFO.ELTYP = FILE_ELT and then FLE.INFO.CREATOR( 1 ) > ' ' then				--| LE NOM DE SON APPLICATION, SINON SON CREATEUR
+            declare
+              TROUVE	: BOOLEAN;
+              NOM_APPLI	: FILNAM;
+              DOSSIER_APPLI	: FOLDER;
+            begin
+              TROUVE_CREATEUR( FLE.INFO.CREATOR, FOLD, TROUVE, NOM_APPLI, DOSSIER_APPLI );
+              if TROUVE then
+                CHN_GENRE := CADRE( "Document " & NOM_APPLI.S( 1 .. NATURAL( NOM_APPLI.LEN ) ), 64 );
+              else
+                CHN_GENRE := CADRE( "Document " & STRING( FLE.INFO.CREATOR ), 64 );
+              end if;
+            end;
           else
             CHN_GENRE := CADRE( "Document", 64 );
           end if;
@@ -1906,7 +1956,8 @@ is												--| LIRE LES INFORMATIONS (GET INFO) : UNE FENETRE INFORMATION
       KO		: constant STRING		:= IMAGE_DE( ( PHY + 1023 ) / 1024 ) & " Ko, " & IMAGE_DE( LOG ) & " octets"; --| EXEMPLE : "3 Ko, 2048 octets pour 2 elements"
       NB		: constant LONG		:= NB_DOS + NB_FIC;						--| (LES TAILLES DE L'ORIGINAL EN MULTIPLES VENAIENT DE STR# 129)
       D		: constant SHORT		:= SHORT( 20 * ( DECALAGE_INFO mod 8 ) );
-      NW		: WINDOW			:= NEW_WINDOW( ( ( H => 40 + D, V => 60 + D ), ( H => 330 + D, V => 200 + D ) ),
+      M		: constant SHORT		:= SHORT( 20 * BOOLEAN'POS( CHN_MEMOIRE( 1 ) /= ' ' ) );		--| UNE LIGNE DE PLUS POUR LA MEMOIRE D'UNE APPLICATION
+      NW		: WINDOW			:= NEW_WINDOW( ( ( H => 40 + D, V => 60 + D ), ( H => 330 + D, V => 200 + D + M ) ),
 						       NOM, PROC_ID => DOCUMENT_NO_GROW );
 
       function TAILLES return STRING is
@@ -1932,11 +1983,28 @@ is												--| LIRE LES INFORMATIONS (GET INFO) : UNE FENETRE INFORMATION
 	CHN_TYPE			=> CHN_GENRE,
 	CHN_TAILLES			=> CADRE( TAILLES, 64 ),
 	CHN_LIEU			=> CHN_LIEU,
-	CHN_TAILLE_TAS_SOUHAITE		=> ( others => ' ' ),
+	CHN_TAILLE_TAS_SOUHAITE		=> CHN_MEMOIRE,
 	CHN_TAILLE_TAS_MIN		=> ( others => ' ' ),
 	DATE_CREAT			=> FLE.INFO.CREATION_DATE,
 	DATEMODIF			=> FLE.INFO.MODIF_DATE
 	);
+      if CHN_MEMOIRE( 1 ) /= ' ' then								--| UNE APPLICATION : SA TAILLE MEMOIRE EST UN CHAMP
+        declare										--| MODIFIABLE (LOT 4C), ENREGISTRE A LA FERMETURE
+          SAVE_PORT	: constant GRAF_PORT	:= GET_PORT;					--| (ENREGISTRE_MEMOIRE)
+          N		: NATURAL		:= 0;
+          T		: TE_HDL;
+        begin
+          while N < CHN_MEMOIRE'LAST and then CHN_MEMOIRE( N + 1 ) in '0' .. '9' loop			--| LES CHIFFRES DE "256 Ko"
+            N := N + 1;
+          end loop;
+          SET_PORT( PORT_OF( NW ) );
+          POLICE_DES_NOMS;									--| LE TEXTE DU CHAMP EN GENEVA 9, COMME LES RUBRIQUES
+          T := TEXT_EDIT.TE_NEW( CHAMP_MEMOIRE, CHAMP_MEMOIRE );
+          TEXT_EDIT.TE_SET_TEXT( NEW_STRING( CHN_MEMOIRE( 1 .. N ) ), T );
+          SET_EDIT_OF( NW, T );
+          SET_PORT( SAVE_PORT );
+        end;
+      end if;
     end;
     EL.LST.all.all.T( EL.IDX ).INFO.FLAGS( INFO_OPEN ) := TRUE;
     OUVERTES := OUVERTES + 1;

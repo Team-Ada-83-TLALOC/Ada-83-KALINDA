@@ -206,7 +206,25 @@ begin
         if EST_VOLUME( ELT_EN_EDITION ) then
           FILES.RENAME( ":", NEW_NAME, ROOT_FOLDER( VOLUMES_DU_BUREAU( ELT_EN_EDITION.IDX ) ) );			--| UN VOLUME : ":" DANS SA RACINE
         else
-          FILES.RENAME( ':' & NOM, NEW_NAME, DOSSIER_DE( ELT_EN_EDITION ) );					--| UN ELEMENT PAR ":NOM" DANS SON DOSSIER
+          declare
+            D			: constant FOLDER	:= DOSSIER_DE( ELT_EN_EDITION );
+            RESSOURCES		: BOOLEAN		:= FALSE;					--| UN FICHIER QUI A UNE PARTIE RESSOURCES "#NOM" : ELLE
+          begin												--| PREND LE NOUVEAU NOM AVEC LUI (LOT 4C) ; "#" ET LE
+            if FI.ELTYP = FILE_ELT then								--| NOUVEAU NOM DOIVENT TENIR DANS UN FILNAM
+              begin
+                RESSOURCES := GET_CAT_INFO( ":#" & NOM, D ).ELTTYPE = FILE_ELT;
+              exception
+                when IO_EXCEPTIONS.NAME_ERROR => null;
+              end;
+            end if;
+            if RESSOURCES and NEW_NAME'LENGTH > 30 then
+              raise IO_EXCEPTIONS.NAME_ERROR;
+            end if;
+            FILES.RENAME( ':' & NOM, NEW_NAME, D );							--| UN ELEMENT PAR ":NOM" DANS SON DOSSIER
+            if RESSOURCES then
+              FILES.RENAME( ":#" & NOM, '#' & NEW_NAME, D );
+            end if;
+          end;
         end if;
       exception
         when IO_EXCEPTIONS.USE_ERROR =>									--| NOM DEJA PRIS (dupFNErr) :

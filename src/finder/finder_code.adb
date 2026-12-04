@@ -229,15 +229,17 @@ end DESKMENUS;			use DESKMENUS;
 
   use DRAW, TOOL_UTILS, FILES;
       
-  procedure SET_ICON	( DESK_INFO :FINFO; I :out ICON_HDL; ID :out SHORT );
+  procedure SET_ICON	( DESK_INFO :FINFO; VOL :VOLUME; I :out ICON_HDL; ID :out SHORT );			--| L'ICONE D'UN ELEMENT DU VOLUME VOL (LOT 4C : CELLE
+												--| DU Desktop POUR UN TYPE ET UN CREATEUR CONNUS)
+  procedure ENREGISTRE_LIASSE ( NOM :STRING; DOSSIER :FOLDER );						--| COPIE LA LIASSE D'UNE APPLICATION ET SES ICONES DANS
+												--| LE Desktop DE SON VOLUME, SI CE N'EST DEJA FAIT
+  procedure OUBLIE_VOLUME	( VOL :VOLUME );								--| AVANT DE FERMER SON Desktop
   procedure ERASE		( THE_ICON :ICON_HDL; TOP_LEFT :POINT; ERASE_PATTERN :PATTERN );			--| EFFACER UNE ICONE
   function  IS_IN_ICON	( MASK :ICON_PLANE; TOP_LEFT :POINT; THE_POINT :POINT )	return BOOLEAN;		--| TEST DU POINTE DANS UNE ICONE
   procedure BOUNDARY	( OF_ICON :ICON_HDL; BOUNDS_RGN :in out RGN_HDL);					--| FRONTIERE D ICONE
       
   function  IS_FILE_ICON	( ICON_ID :SHORT )					return BOOLEAN;		--| TEST ICONE FICHIER
       
---  PROCEDURE GETVERS	( CREATEUR :OS_TYPE; OBJET_VERS :OUT OBJET; INDEXE :BOOLEAN );
---  PROCEDURE GETBNDL	( NOMMEE :STRING; OBJET_BNDL :OUT OBJET; INDEXE :BOOLEAN );
       
 --======================================================================================================================
 end ICONS;
@@ -354,6 +356,7 @@ end ICONS;
       
   procedure DRAW_INFO_CONTENT		( FOR_WINDOW :WINDOW );
   procedure INFO_FERMEE		( FOR_WINDOW :WINDOW );						--| LA FENETRE INFORMATION SE FERME : REARMER SON ELEMENT
+  procedure ENREGISTRE_MEMOIRE	( FOR_WINDOW :WINDOW );						--| ET SI C'EST UNE APPLICATION, SA TAILLE MEMOIRE (LOT 4C)
   procedure DO_LIRE_INFOS;
 
 
@@ -464,6 +467,12 @@ end EDIT_CMDS;		use EDIT_CMDS;
   LANCEMENT_DEMANDE		: BOOLEAN		:= FALSE;							--| UNE APPLICATION A ETE OUVERTE (LISTS) : ELLE EST LANCEE
   NOM_A_LANCER			: FILNAM;								--| APRES LE TRAITEMENT DE L'EVENEMENT, HORS DES LISTES
   DOSSIER_A_LANCER		: FOLDER;									--| (QUI PEUVENT ETRE DEPLACEES)
+  CREATEUR_A_LANCER		: OS_TYPE;								--| LE CREATEUR DES DOCUMENTS OUVERTS AVEC ELLE
+  DOCUMENTS_A_OUVRIR		: SEGMENT_LOADER.APP_FILE_LIST( 1 .. 16 );				--| (LOT 4B)
+  NB_DOCUMENTS			: NATURAL		:= 0;
+  DOCUMENT_ORPHELIN		: BOOLEAN		:= FALSE;							--| UN DOCUMENT DONT LE CREATEUR EST INTROUVABLE :
+  NOM_ORPHELIN			: FILNAM;								--| ALERTE APRES LE TRAITEMENT DE L'EVENEMENT
+  MESSAGE_A_TRANSMETTRE		: SEGMENT_LOADER.APP_MESSAGE	:= SEGMENT_LOADER.APP_OPEN;			--| APP_PRINT POUR IMPRIMER (LOT 4C)
 
 
 	function			EST_VOLUME		( EL :FELT_REF )
@@ -488,6 +497,126 @@ begin												--| ELEMENT POSE SUR LE BUREAU, LA RACINE DE SON VOLUME ; NO_FO
   end if;
   return ROOT_FOLDER( VOLUMES_DU_BUREAU( EL.IDX ) );
 end	DOSSIER_DE;
+
+
+	procedure			TROUVE_CREATEUR		( CREATEUR	:OS_TYPE;			--| CHERCHE L'APPLICATION DE SIGNATURE CREATEUR : DANS LE
+							  PRES_DE	:FOLDER;				--| VOLUME DU DOSSIER PRES_DE, PUIS DANS LES AUTRES VOLUMES
+							  TROUVE	:out BOOLEAN;			--| EN LIGNE ; CORBEILLES EXCLUES. LE FINDER D'ORIGINE
+							  NOM		:out FILNAM;		--| LISAIT LE FICHIER Desktop DE CHAQUE VOLUME (LISTE
+							  DOSSIER	:out FOLDER )			--| 'APPL') ; ICI LE CATALOGUE EST PARCOURU (DISQUETTES)
+is
+  T		: BOOLEAN		:= FALSE;								--| LES PARAMETRES out NE SONT PAS LISIBLES EN ADA 83
+  N		: FILNAM;
+  D		: FOLDER;
+  PREMIER	: VOLUME		:= NO_VOLUME;
+  V		: VOLUME;
+
+  procedure CHERCHE ( F :FOLDER; PROFONDEUR :NATURAL ) is
+    I		: POSITIVE		:= 1;
+    CI		: CATINFO;
+  begin
+    while not T loop
+      begin
+        CI := GET_CAT_INFO( ":", F, I );
+      exception
+        when IO_EXCEPTIONS.END_ERROR => return;
+      end;
+      declare
+        NOM_EL	: constant STRING	:= CI.NAME.S( 1 .. NATURAL( CI.NAME.LEN ) );
+      begin
+        if CI.ELTTYPE = FOLDER_ELT then
+          if CI.IFOL /= 2 and PROFONDEUR < 16 then							--| PAS LA CORBEILLE
+            CHERCHE( ACCESS_FOLDER( ":" & NOM_EL, F ), PROFONDEUR + 1 );
+          end if;
+        elsif NOM_EL'LENGTH > 0 and then NOM_EL( NOM_EL'FIRST ) /= '#' then					--| PAS LES PARTIES RESSOURCES
+          declare
+            FI	: FINFO;
+          begin
+            GET_F_INFO( ":" & NOM_EL, F, FI );
+            if FI.ELTYP = FILE_ELT and then FI.FILETYPE = "APPL" and then FI.CREATOR = CREATEUR then
+              T := TRUE; N := CI.NAME; D := F;
+              ICONS.ENREGISTRE_LIASSE( NOM_EL, F );						--| SA LIASSE DANS LE Desktop DE SON VOLUME (LOT 4C)
+            end if;
+          end;
+        end if;
+      end;
+      I := I + 1;
+    end loop;
+  end CHERCHE;
+
+  procedure CHERCHE_VOLUME ( VOL :VOLUME ) is
+  begin
+    if not T and then not GET_VOL_INFO( VOL ).FLAGS( IS_OFFLINE ) then
+      CHERCHE( ROOT_FOLDER( VOL ), 0 );
+    end if;
+  exception
+    when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.END_ERROR => null;			--| VOLUME ILLISIBLE : LE SUIVANT
+  end CHERCHE_VOLUME;
+
+begin
+  if PRES_DE /= NO_FOLDER then
+    PREMIER := PARVOL( PRES_DE );
+    CHERCHE_VOLUME( PREMIER );
+  end if;
+  V := FIRST_VOLUME;
+  while not T and V /= NO_VOLUME loop
+    if V /= PREMIER then
+      CHERCHE_VOLUME( V );
+    end if;
+    V := NEXT_VOL( V );
+  end loop;
+  TROUVE := T; NOM := N; DOSSIER := D;
+end	TROUVE_CREATEUR;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			IMPRIME_ELEMENTS	( IN_LIST :FLIST )				--| IMPRIMER (LOT 4C) : LES DOCUMENTS SELECTIONNES
+												--| PARTENT VERS L'APPLICATION DU PREMIER, AVEC LE
+is												--| MESSAGE APP_PRINT ; CEUX D'UN AUTRE CREATEUR, LES
+begin												--| APPLICATIONS ET LES DOSSIERS SONT LAISSES. LE
+  if IN_LIST = null then									--| LANCEMENT A LIEU APRES L'EVENEMENT, COMME POUR
+    return;										--| UN DOUBLE-CLIC
+  end if;
+  NB_DOCUMENTS := 0;
+  for N in IN_LIST.all.all.T'RANGE loop
+    declare
+      FI		: constant FINFO	:= IN_LIST.all.all.T( N ).INFO;				--| COPIE : TROUVE_CREATEUR PEUT DEPLACER LA LISTE
+    begin
+      if FI.FLAGS( SELECTED ) and then not FI.FLAGS( INVISIBLE )
+         and then FI.ELTYP = FILE_ELT and then FI.FILETYPE /= "APPL" then
+        declare
+          ICI		: constant FOLDER			:= DOSSIER_DE( ( IN_LIST, N ) );
+          CE_FICHIER	: constant SEGMENT_LOADER.APP_FILE	:= ( ICI, FI.FILETYPE, IN_LIST.all.all.T( N ).NAME );
+          TROUVE	: BOOLEAN;
+          NOM_APPLI	: FILNAM;
+          DOSSIER_APPLI	: FOLDER;
+        begin
+          if NB_DOCUMENTS = 0 then
+            TROUVE_CREATEUR( FI.CREATOR, ICI, TROUVE, NOM_APPLI, DOSSIER_APPLI );
+            if TROUVE then
+              NOM_A_LANCER      := NOM_APPLI;
+              DOSSIER_A_LANCER  := DOSSIER_APPLI;
+              CREATEUR_A_LANCER := FI.CREATOR;
+              NB_DOCUMENTS      := 1;
+              DOCUMENTS_A_OUVRIR( 1 ) := CE_FICHIER;
+            elsif not DOCUMENT_ORPHELIN then
+              DOCUMENT_ORPHELIN := TRUE;
+              NOM_ORPHELIN      := CE_FICHIER.F_NAME;
+            end if;
+          elsif FI.CREATOR = CREATEUR_A_LANCER and NB_DOCUMENTS < DOCUMENTS_A_OUVRIR'LAST then
+            NB_DOCUMENTS := NB_DOCUMENTS + 1;
+            DOCUMENTS_A_OUVRIR( NB_DOCUMENTS ) := CE_FICHIER;
+          end if;
+        end;
+      end if;
+    end;
+  end loop;
+  if NB_DOCUMENTS > 0 then
+    MESSAGE_A_TRANSMETTRE := SEGMENT_LOADER.APP_PRINT;
+    LANCEMENT_DEMANDE     := TRUE;
+  end if;
+end	IMPRIME_ELEMENTS;
 
 
 --______________________________________________________________________________________________________________________
@@ -860,6 +989,7 @@ begin
       declare
         EDIT_TAILLE_TAS	: TE_HDL		:= EDIT_OF( F );						--| CHAMP DE TAILLE MEMOIRE (APPLICATION) EVENTUEL
       begin
+        LISTS.ENREGISTRE_MEMOIRE( F );								--| LA TAILLE TAPEE (LOT 4C)
         if EDIT_TAILLE_TAS /= null then
           if EDIT_TAILLE_TAS = ACTIVE_TE_HDL then								--| SI LE TEXTE COURANT EST CELUI DE LA TAILLE MEMOIRE
             TE_DEACTIVATE( ACTIVE_TE_HDL );								--| LE DESACTIVER
@@ -1071,6 +1201,7 @@ package body SCROLLERS is separate;			pragma PAGE;
       end if;
       DO_SELECT( LE );										--| SELECTIONNER L'ELEMENT
       ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( OUVRIR ) );						--| UN ELEMENT SELECTIONNE EST SUSCEPTIBLE D'ETRE OUVERT
+      ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( IMPRIMER ) );						--| OU D'ETRE IMPRIME, S'IL EST UN DOCUMENT (LOT 4C)
             
       if CUR_LIST = DESKTOP_LIST then									--| ON EST SUR LE BUREAU DANS UNE ICONE
         if not EVT.MODIF( MAJUSCULE ) then
@@ -1190,6 +1321,7 @@ package body SCROLLERS is separate;			pragma PAGE;
           DESELECT_ALL( LC );										--| TOUT DESELECTIONNER
         end;
         DISABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( OUVRIR ) );						--| AUCUN ELEMENT SELECTIONNE N'EST SUSCEPTIBLE D'ETRE OUVERT
+        DISABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( IMPRIMER ) );
       end if;
       if OU /= IN_DESK then										--| UN CLIC DANS UNE  MAIS SUR AUCUN ELEMENT
         ETAT_SELECTION_ORIGIN_OF_LIST( CUR_LIST, TRUE );							--| SELECTIONNER LE PARENT DE SA LISTE S'IL EST PRESENT DANS UNE LISTE
@@ -1288,7 +1420,11 @@ begin
               PT_INITIAL := GLOBAL_TO_LOCAL( PT_INITIAL );
               SET_PORT( SAVE_PORT );
               if PT_IN_RECT( PT_INITIAL, EDITEUR.all.all.E.DEST_RECT ) then
+                if ACTIVE_TE_HDL /= null and then GENRE_D_ACTIVE_TE_HDL = EDITEUR_NOM_LISTE then	--| UN NOM EN EDITION SE TERMINE (LOT 4C)
+                  EDIT_CMDS.FIN_EDITION_NOM;
+                end if;
                 TE_ACTIVATE( EDITEUR );
+                GENRE_D_ACTIVE_TE_HDL := EDITEUR_INFO;						--| LES TOUCHES IRONT AU CHAMP (LOT 4C)
                 ACTIVE_TE_HDL := EDITEUR;								--| ACTIVER LE TEXTE COMMENTAIRE DE LA FENETRE D'INFORMATION
                 TE_CLICK( PT_INITIAL, FALSE, EDITEUR );							--| GERER LE CLIQUE
                 EDIT_CMDS.POSITIONNE_LE_MENU_EDITION;
@@ -1586,7 +1722,7 @@ begin
        when DUPLIQUER		=> MOVES.DUPLIQUE_ELEMENTS;
        when RECHERCHER		=> null;
        when FORMAT_IMPRESSION		=> null;
-       when IMPRIMER		=> null;
+       when IMPRIMER		=> IMPRIME_ELEMENTS( CUR_LIST );						--| LOT 4C
        when others			=> null;
        end case;
      end;
@@ -1685,6 +1821,9 @@ end	EXEC_COMMANDE;
       DESACTIVER( AVANT );
     end if;
     begin
+      SET_APP_FILES( MESSAGE_A_TRANSMETTRE, DOCUMENTS_A_OUVRIR( 1 .. NB_DOCUMENTS ) );			--| LES DOCUMENTS OUVERTS, OU A IMPRIMER (LOT 4C),
+      MESSAGE_A_TRANSMETTRE := APP_OPEN;								--| AVEC ELLE (AUCUN SI L'ON A
+      NB_DOCUMENTS := 0;										--| OUVERT L'APPLICATION ELLE-MEME)
       R := LAUNCH( NOM, DOSSIER_A_LANCER );								--| LES FENETRES LAISSEES PAR L'APPLICATION SONT
     exception											--| RETIREES PAR LE SEGMENT LOADER
       when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.END_ERROR =>			--| FICHIER APPL ILLISIBLE
@@ -1717,6 +1856,19 @@ end	EXEC_COMMANDE;
       null;
     end;
   end LANCE_APPLICATION;
+
+
+  procedure SIGNALE_ORPHELIN is									--| UN DOCUMENT DONT AUCUN VOLUME MONTE NE CONTIENT
+    NOM			: constant STRING		:= NOM_ORPHELIN.S( 1 .. NATURAL( NOM_ORPHELIN.LEN ) );	--| LE CREATEUR
+  begin
+    DOCUMENT_ORPHELIN := FALSE;
+    DIALOGS.PARAM_TEXT( "Impossible d'ouvrir le document """ & NOM & """ : son application est introuvable." );
+    declare
+      INUTILE	: DIALOGS.ITEM_ID		:= DIALOGS.STOP_ALERT( -1 );
+    begin
+      null;
+    end;
+  end SIGNALE_ORPHELIN;
 
 begin
 
@@ -1852,7 +2004,14 @@ MOUSE_SURVOL_TEXT_EDIT:
             if GENRE_D_ACTIVE_TE_HDL = EDITEUR_NOM_LISTE then						--| SI C'EST UN EDITEUR DE NOM D'ELEMENT (FICHIER OU DOSSIER)
               SUIVI_ELEMENT_NAME_EDIT( CHAR'VAL( EVT.VALUE mod 256 ) );					--| SUIVRE
             else
-              TEXT_EDIT.TE_KEY( CHAR'VAL( EVT.VALUE mod 256 ), FINDER_GLOBS.ACTIVE_TE_HDL );			--| SI C'EST UN EDITEUR DE CHAMP INFO, TRAITER NORMALEMENT
+              declare										--| LE CHAMP DE TAILLE MEMOIRE : DES CHIFFRES, L'EFFACEMENT
+                C	: constant CHAR	:= CHAR'VAL( EVT.VALUE mod 256 );				--| ET LES FLECHES (LOT 4C)
+              begin
+                if C in '0' .. '9' or else CHAR'POS( C ) = 8 or else CHAR'POS( C ) = 127
+                   or else CHAR'POS( C ) in 28 .. 31 then
+                  TEXT_EDIT.TE_KEY( C, FINDER_GLOBS.ACTIVE_TE_HDL );
+                end if;
+              end;
             end if;
           end if;
         end if;
@@ -1916,6 +2075,8 @@ MOUSE_SURVOL_TEXT_EDIT:
       end case;
       if LANCEMENT_DEMANDE then									--| UNE APPLICATION OUVERTE PENDANT CET EVENEMENT
         LANCE_APPLICATION;
+      elsif DOCUMENT_ORPHELIN then									--| OU UN DOCUMENT SANS SON APPLICATION
+        SIGNALE_ORPHELIN;
       end if;
 
       exception

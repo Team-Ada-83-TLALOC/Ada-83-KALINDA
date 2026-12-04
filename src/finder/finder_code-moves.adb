@@ -31,6 +31,7 @@ begin
   end loop FERMETURES;
 
   if FILES.IS_OPEN( DESKTOPS( VOL ) ) then
+    ICONS.OUBLIE_VOLUME( VOL );									--| SES ICONES DE Desktop (LOT 4C)
     RESOURCES.CLOSE_RES_FILE( DESKTOPS( VOL ) );
   end if;
   if EJECT then
@@ -263,7 +264,14 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
       COPIE_FICHIERS.COPIE( NOM, DE, NOM, VERS );
     else
       if not SUR_PLACE then
-        CAT_MOVE( ":" & NOM, DE, VERS );								--| LE DEPLACEMENT SUR LE DISQUE D'ABORD
+        CAT_MOVE( ":" & NOM, DE, VERS );								--| LE DEPLACEMENT SUR LE DISQUE D'ABORD,
+        if LS.all.all.T( NELT ).INFO.ELTYP = FILE_ELT then						--| PUIS CELUI DE SA PARTIE RESSOURCES "#NOM"
+          begin												--| S'IL EN A UNE (LOT 4C)
+            CAT_MOVE( ":#" & NOM, DE, VERS );
+          exception
+            when IO_EXCEPTIONS.NAME_ERROR => null;
+          end;
+        end if;
       end if;
       INVALIDE( (LS, NELT) );										--| PLACE QUITTEE ; L'ELEMENT RESTE DANS LA LISTE DE DEPART,
       LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )  := FALSE;					--| INVISIBLE : LES INDICES DES ELEMENTS (ET LES ORIGINES DES
@@ -306,7 +314,29 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
     when IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.NAME_ERROR => null;					--| REFUSE PAR FILES (DOSSIER DANS SA PROPRE DESCENDANCE,
   end TRANSFERE_UN;											--| FICHIER OUVERT) : L'ELEMENT RESTE A SA PLACE
 
-  procedure TRANSFERE ( VERS :FOLDER; LV :FLIST; PLACER, AU_BUREAU :BOOLEAN ) is			--| LES ELEMENTS SELECTIONNES DE LS (NI VOLUMES NI CORBEILLE)
+  procedure OUVRE_AVEC ( APPLI :FELT_REF ) is							--| DES DOCUMENTS LACHES SUR UNE APPLICATION : ELLE EST
+    NB		: NATURAL		:= 0;							--| LANCEE AVEC EUX, QUEL QUE SOIT LEUR CREATEUR, APRES
+  begin												--| L'EVENEMENT ; RIEN NE BOUGE. LES DOSSIERS ET LES
+    for NELT in LS.all.all.T'RANGE loop								--| APPLICATIONS TIRES AVEC EUX SONT IGNORES (LOT 4C)
+      if LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )
+         and then not LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE )
+         and then LS.all.all.T( NELT ).INFO.ELTYP = FILE_ELT
+         and then LS.all.all.T( NELT ).INFO.FILETYPE /= "APPL"
+         and then NB < DOCUMENTS_A_OUVRIR'LAST then
+        NB := NB + 1;
+        DOCUMENTS_A_OUVRIR( NB ) := ( DOSSIER_DE( (LS, NELT) ), LS.all.all.T( NELT ).INFO.FILETYPE, LS.all.all.T( NELT ).NAME );
+      end if;
+    end loop;
+    if NB > 0 then
+      NB_DOCUMENTS      := NB;
+      NOM_A_LANCER      := APPLI.LST.all.all.T( APPLI.IDX ).NAME;
+      DOSSIER_A_LANCER  := DOSSIER_DE( APPLI );
+      CREATEUR_A_LANCER := APPLI.LST.all.all.T( APPLI.IDX ).INFO.CREATOR;
+      LANCEMENT_DEMANDE := TRUE;
+    end if;
+  end OUVRE_AVEC;
+
+  procedure TRANSFERE ( VERS :FOLDER; LV :FLIST; PLACER, AU_BUREAU :BOOLEAN ) is
   begin												--| VERS LE DOSSIER VERS. PAS DE renames SUR LES ELEMENTS : LES
     for NELT in LS.all.all.T'RANGE loop									--| ALLOCATIONS PEUVENT DEPLACER LES BLOCS DES LISTES
       if LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )
@@ -328,7 +358,9 @@ begin
       NOM		: constant STRING		:= CIBLE.LST.all.all.T( CIBLE.IDX ).NAME.S( 1 .. NATURAL( CIBLE.LST.all.all.T( CIBLE.IDX ).NAME.LEN ) );
       LV		: constant FLIST		:= LISTE_OUVERTE( CIBLE );
     begin
-      if CIBLE.LST = DESKTOP_LIST and then CIBLE.LST.all.all.T( CIBLE.IDX ).INFO.ICON_ID = TOOL_UTILS.TRASH_ICON_ID then
+      if CIBLE.LST.all.all.T( CIBLE.IDX ).INFO.ELTYP = FILE_ELT then					--| UNE APPLICATION (TRACK_LIST_OVER_ELT)
+        OUVRE_AVEC( CIBLE );
+      elsif CIBLE.LST = DESKTOP_LIST and then CIBLE.LST.all.all.T( CIBLE.IDX ).INFO.ICON_ID = TOOL_UTILS.TRASH_ICON_ID then
         for NELT in LS.all.all.T'RANGE loop								--| LA CORBEILLE : CHAQUE ELEMENT VA DANS CELLE DE SON VOLUME ;
           if LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )						--| UN VOLUME DU BUREAU EST EJECTE ET DEMONTE (SON ICONE
              and then not LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE )					--| DISPARAIT)

@@ -1901,6 +1901,7 @@ separate( KALINDA.RESOURCES )
    
   SYS_MAP_HDL	: MAPS.HDL	:= null;
   SYS_RES_FILE	: FILES.FILE_TYPE;				--| INITIALISE PAR DEFAUT
+  RMAP			: constant LONG	:= 16#524D4150#;						--| MARQUE "RMAP" DU POINTEUR DE CARTE (LOT 4B)
    
 
 					--  INITIALIZATION
@@ -1990,12 +1991,13 @@ end;
     LIRE_RES_SIZE( THE_MAP, THE_REF, SIZE );								--| LIRE LA TAILLE DE LA RESSOURCE
     declare
       subtype B_ARRAY		is UBYTE_ARRAY (1..SIZE);						--| UN TAMPON DE LA BONNE TAILLE
-      package B_ARRAYS		is new MEMORY.HANDLES ( B_ARRAY );					--| GESTION DE BLOCS MOBILES
       procedure INPUT_B_ARRAY		is new FILES.INPUT ( B_ARRAY );					--| PROCEDURE DE LECTURE
-      H				: B_ARRAYS.HDL		:= B_ARRAYS.NEW_HANDLE;			--| ALLOCATION DU BLOC RESSOURCE
-    begin
-      INPUT_B_ARRAY( FILE, H.all.all.O  );								--| LECTURE DU BLOC RESSOURCE
-      THE_REF.H :=  B_ARRAYS.TO_HDL( H );								--| POIGNEE NON TYPEE DANS LE RES_REF
+      H				: constant HDL		:= MEMORY.NEW_HANDLE( LONG( SIZE ) * 8 );	--| BLOC RESSOURCE NON TYPE DE LA TAILLE LUE
+      B				: B_ARRAY;							--| SES OCTETS, A L'ADRESSE DU BLOC : UN BLOC TYPE
+				  for B use at H.all;						--| (HANDLES) A SON CONTENU O EN TETE, MAIS GNAT RANGE
+    begin												--| UN COMPOSANT DE TAILLE DYNAMIQUE (B_ARRAY) APRES NEXT :
+      INPUT_B_ARRAY( FILE, B );									--| LIRE DANS UN B_ARRAYS.HANDLES DECALAIT LES DONNEES
+      THE_REF.H := H;										--| POIGNEE NON TYPEE DANS LE RES_REF
     end;
 
   end	LOAD_RES_BODY;
@@ -2014,13 +2016,27 @@ end;
     F_NAME( 1 ) := '#'; F_NAME( 2.. F_NAME'LAST ) := FILE_NAME;						--| AJOUTER UN CARACTERE DISTINCTIF DEVANT LE NOM POUR LA BRANCHE RESSOURCE
     FILES.OPEN( FILE, INOUT_FILE, F_NAME, FROM_FOLDER=> IN_FOLDER );						--| OUVRIR LE FICHIER RESSOURCES
     INPUT_RES_FILE_HEADER( FILE, RF_H );								--| LIRE L ENTETE
+    FILES.SET_INDEX( FILE, 257 );									--| LA CARTE EST OU L'INDIQUE LE POINTEUR "RMAP" ECRIT PAR
+    declare											--| UPDATE_RES_FILE A L'OCTET 257 (L'ENTETE, A L'OCTET 0, NE
+      MARQUE, IDX, NB	: LONG;									--| PEUT PAS ETRE RECRIT : SET_INDEX N'Y RAMENE PAS) ;
+    begin												--| SANS POINTEUR (FICHIER JAMAIS MIS A JOUR), LA CARTE
+      INPUT_LONG( FILE, MARQUE );									--| EST A L'OCTET 257
+      if MARQUE = RMAP then
+        INPUT_LONG( FILE, IDX );
+        INPUT_LONG( FILE, NB );
+        RF_H.IDX_MAP  := IDX;
+        RF_H.MAP_LAST := SHORT( NB );
+      else
+        RF_H.IDX_MAP  := 257;
+      end if;
+    end;
 
     declare
       HMAP	: MAPS.HDL		:= MAPS.NEW_HANDLE ( NATURAL( RF_H.MAP_LAST ) );			--| ALLOCATION D UNE CARTOGRAPHIE DE TAILLE IDOINE
       AGLOBS	: APROG_TASK_GLOBS		:= GLOBS( GADR( NOYAU.CUR_TSK ) );
     begin
 
-      FILES.SET_INDEX( FILE, 257 );									--| SE PLACER SUR LE DEBUT DE LA PARTIE SIGNIFICATIVE, OCTET 257
+      FILES.SET_INDEX( FILE, NATURAL( RF_H.IDX_MAP ) );							--| SE PLACER SUR LA CARTE
 
 		LECTURE_CARTO:
       declare
@@ -2033,6 +2049,17 @@ end;
 												--| CREATION : SUR UNE COPIE DU VOLUME OU APRES UN REMONTAGE, IL
 												--| DESIGNAIT UN AUTRE FICHIER, ET CLOSE_RES_FILE NE TROUVAIT PAS
 												--| LA CARTOGRAPHIE)
+      for IR in HMAP.all.all.E.FIRST_RES_REF .. HMAP.all.all.T'LAST loop					--| LES POIGNEES ECRITES AVEC LA CARTE N'ONT PLUS DE SENS :
+        HMAP.all.all.T( IR ).H := null;									--| LES RESSOURCES SERONT CHARGEES A LA DEMANDE
+        HMAP.all.all.T( IR ).ATTRS( RES_CHANGED ) := FALSE;
+      end loop;
+      HMAP.all.all.E.RH_COPY := RF_H;									--| LA COPIE D'ENTETE LUE AVEC LA CARTE PEUT ETRE ANCIENNE
+      if RF_H.IDX_MAP = 257 then									--| SANS POINTEUR, LES DONNEES AJOUTEES IRONT EN FIN DE
+        HMAP.all.all.E.RH_COPY.IDX_MAP := LONG( FILES.SIZE( FILE ) );						--| FICHIER, APRES LA CARTE ET LES DONNEES EXISTANTES
+      end if;
+      if HMAP.all.all.E.RH_COPY.IDX_MAP < 269 then							--| ET JAMAIS SUR LE POINTEUR (257 + 3 LONG)
+        HMAP.all.all.E.RH_COPY.IDX_MAP := 269;
+      end if;
 
       HMAP.all.all.NEXT := AGLOBS.all.RES_GLOBS.TOP_MAP;							--| CHAINER LA CARTOGRAPHIE TOP
       AGLOBS.all.RES_GLOBS.TOP_MAP := HMAP;								--| METTRE A JOUR LA TOP A CELLE JUSTE OUVERTE
@@ -2559,8 +2586,36 @@ end	DETACH_RESOURCE;
 --______________________________________________________________________________________________________________________
 
 
-	function		UNIQUE_ID		( THE_TYPE :RES_TYPE ) return SHORT is
+	function		UNIQUE_ID		( THE_TYPE :RES_TYPE ) return SHORT is			--| UN ID QU'AUCUNE RESSOURCE DE CE TYPE NE PORTE DANS LES
+												--| FICHIERS OUVERTS (LOT 4C) ; A PARTIR DE 128, LES PLUS
+  use MAPS;											--| PETITS ETANT RESERVES AU SYSTEME (INSIDE MACINTOSH I-121)
+
+  function PRIS ( ID :SHORT ) return BOOLEAN is
+    HMAP		: MAPS.HDL	:= GLOBS( GADR( CUR_TSK ) ).all.RES_GLOBS.TOP_MAP;
+  begin
+    while HMAP /= null loop
+      declare
+        I		: constant SHORT	:= IDX_OF_RES_TYPE( HMAP, THE_TYPE );
+      begin
+        if I > 0 then
+          for R in HMAP.all.all.T( RES_IDX( I ) ).I_FIRST_REF .. HMAP.all.all.T( RES_IDX( I ) ).I_LAST_REF loop
+            if HMAP.all.all.T( R ).ID = ID then
+              return TRUE;
+            end if;
+          end loop;
+        end if;
+      end;
+      HMAP := HMAP.all.all.NEXT;
+    end loop;
+    return FALSE;
+  end PRIS;
+
 begin
+  for ID in SHORT range 128 .. SHORT'LAST loop
+    if not PRIS( ID ) then
+      return ID;
+    end if;
+  end loop;
   return 0;
 end	UNIQUE_ID;
 
@@ -2665,16 +2720,94 @@ end	SET_RES_ATTRS;
 begin
   FIND_RESOURCE_REF( THE_RESOURCE, HMAP, R_INDEX );
   HMAP.all.all.T( R_INDEX ).ATTRS( RES_CHANGED ) := TRUE;
+  HMAP.all.all.E.RF_ATTRS( MAP_CHANGED ) := TRUE;							--| SANS QUOI UPDATE_RES_FILE N'ECRIRAIT RIEN (LOT 4C ;
+												--| INSIDE MACINTOSH I-123 : resChanged ET mapChanged)
 
 end	CHANGED_RESOURCE;
 
 
 --|---------------------------------------------------------------------------------------------------------------------
 
-	procedure		ADD_REF		( THE_MAP :MAPS.HDL; TYP :RES_TYPE; NAME :STRING; R_INDEX :out RES_IDX ) is
-
+	procedure		ECRIT_CORPS		( HMAP :MAPS.HDL; OFS :LONG; THE_RESOURCE :HDL; TAILLE :NATURAL ) is --| ECRIT UNE RESSOURCE A OFS : SA TAILLE (LONG) PUIS
+												--| SES OCTETS, COMME LES LIT LOAD_RES_BODY
+  subtype B_ARRAY		is UBYTE_ARRAY( 1 .. TAILLE );
+  procedure OUTPUT_B_ARRAY	is new FILES.OUTPUT( B_ARRAY );
+  B		: B_ARRAY;									--| LES OCTETS DU BLOC, PRIS A SON ADRESSE (VOIR
+		  for B use at THE_RESOURCE.all;							--| LOAD_RES_BODY)
 begin
-  R_INDEX := 1;
+  SET_INDEX( HMAP.all.all.E.R_FILE, NATURAL( OFS ) );
+  OUTPUT_LONG( HMAP.all.all.E.R_FILE, LONG( TAILLE ) );
+  OUTPUT_B_ARRAY( HMAP.all.all.E.R_FILE, B );
+end	ECRIT_CORPS;
+
+
+	procedure		ADD_REF		( THE_MAP :MAPS.HDL; TYP :RES_TYPE; NAME :STRING; R_INDEX :out RES_IDX ) is --| AJOUTE UNE REFERENCE DE RESSOURCE DU TYPE TYP A LA CARTE :
+												--| LES TYPES SONT EN TETE (1 .. FIRST_RES_REF - 1), CHACUN
+  N		: constant NATURAL	:= MAPS.GET_HANDLE_SIZE( THE_MAP );					--| DESIGNANT SES REFERENCES, CONTIGUES (I_FIRST_REF ..
+  NT		: NATURAL		:= 0;								--| I_LAST_REF). UN TYPE NOUVEAU EST AJOUTE AUX TYPES, SA
+  IT		: NATURAL		:= 0;								--| REFERENCE A LA FIN ; SINON LA REFERENCE SUIT CELLES DE
+  AJOUT		: NATURAL;									--| SON TYPE. LA CARTE EST RECONSTRUITE A COTE, PUIS RECOPIEE
+  R		: NATURAL;									--| APRES RETAILLE (LE BLOC PEUT BOUGER)
+  NOUVELLE_REF	: constant MAP_ELT	:= ( ELT_TYP => RES_REF, ID => 0, OFS_IN_NAME => -1,
+					     ATTRS => ( others => FALSE ), OFS_IN_DATA => 0, H => null );
+begin
+  if N > 0 then
+    NT := NATURAL( THE_MAP.all.all.E.FIRST_RES_REF ) - 1;
+  end if;
+  for I in 1 .. NT loop
+    if THE_MAP.all.all.T( RES_IDX( I ) ).R_TYP = TYP then
+      IT := I;
+    end if;
+  end loop;
+  if IT = 0 then AJOUT := 2; else AJOUT := 1; end if;
+  declare
+    ANCIEN	: MAP_ELTS_ARRAY( 1 .. SHORT( N ) );
+    NOUVEAU	: MAP_ELTS_ARRAY( 1 .. SHORT( N + AJOUT ) );
+  begin
+    for I in ANCIEN'RANGE loop
+      ANCIEN( I ) := THE_MAP.all.all.T( RES_IDX( I ) );
+    end loop;
+    if IT = 0 then											--| UN TYPE DE PLUS, APRES LES AUTRES : TOUTES LES
+      for I in 1 .. NT loop										--| REFERENCES RECULENT D'UN RANG
+        NOUVEAU( SHORT( I ) ) := ANCIEN( SHORT( I ) );
+        NOUVEAU( SHORT( I ) ).I_FIRST_REF := NOUVEAU( SHORT( I ) ).I_FIRST_REF + 1;
+        NOUVEAU( SHORT( I ) ).I_LAST_REF  := NOUVEAU( SHORT( I ) ).I_LAST_REF + 1;
+      end loop;
+      R := N + 2;
+      NOUVEAU( SHORT( NT + 1 ) ) := ( ELT_TYP => RES_TYP, R_TYP => TYP,
+                                    I_FIRST_REF => RES_IDX( R ), I_LAST_REF => RES_IDX( R ) );
+      for I in NT + 1 .. N loop
+        NOUVEAU( SHORT( I + 1 ) ) := ANCIEN( SHORT( I ) );
+      end loop;
+      NOUVEAU( SHORT( R ) ) := NOUVELLE_REF;
+      NT := NT + 1;
+    else												--| UNE REFERENCE DE PLUS APRES CELLES DE SON TYPE
+      R := NATURAL( ANCIEN( SHORT( IT ) ).I_LAST_REF ) + 1;
+      for I in 1 .. NT loop
+        NOUVEAU( SHORT( I ) ) := ANCIEN( SHORT( I ) );
+        if I = IT then
+          NOUVEAU( SHORT( I ) ).I_LAST_REF := RES_IDX( R );
+        elsif NATURAL( NOUVEAU( SHORT( I ) ).I_FIRST_REF ) >= R then
+          NOUVEAU( SHORT( I ) ).I_FIRST_REF := NOUVEAU( SHORT( I ) ).I_FIRST_REF + 1;
+          NOUVEAU( SHORT( I ) ).I_LAST_REF  := NOUVEAU( SHORT( I ) ).I_LAST_REF + 1;
+        end if;
+      end loop;
+      for I in NT + 1 .. R - 1 loop
+        NOUVEAU( SHORT( I ) ) := ANCIEN( SHORT( I ) );
+      end loop;
+      NOUVEAU( SHORT( R ) ) := NOUVELLE_REF;
+      for I in R .. N loop
+        NOUVEAU( SHORT( I + 1 ) ) := ANCIEN( SHORT( I ) );
+      end loop;
+    end if;
+    MAPS.SET_HANDLE_SIZE( THE_MAP, N + AJOUT );
+    for I in NOUVEAU'RANGE loop
+      THE_MAP.all.all.T( RES_IDX( I ) ) := NOUVEAU( I );
+    end loop;
+  end;
+  THE_MAP.all.all.E.FIRST_RES_REF := SHORT( NT + 1 );
+  THE_MAP.all.all.E.RF_ATTRS( MAP_CHANGED ) := TRUE;
+  R_INDEX := RES_IDX( R );
 end	ADD_REF;
       
 --______________________________________________________________________________________________________________________
@@ -2691,19 +2824,16 @@ begin
     return;
   end if;
   ADD_REF( HMAP, THE_TYPE, NAME, R_INDEX );
-
-  declare
-    ELT		: MAP_ELT		renames HMAP.all.all.T( R_INDEX );
-    MH		: MAP_HEADER	renames HMAP.all.all.E;
+  declare												--| LA DONNEE EST ECRITE TOUT DE SUITE A LA FIN DES
+    TAILLE	: constant NATURAL	:= NATURAL( GET_HANDLE_SIZE( THE_DATA ) );				--| DONNEES, A LA PLACE DE LA CARTE, QUI RECULE D'AUTANT
+    OFS		: constant LONG		:= HMAP.all.all.E.RH_COPY.IDX_MAP;				--| ET SERA RECRITE PAR UPDATE_RES_FILE (OU CLOSE_RES_FILE)
   begin
-    ELT.ID := THE_ID;
-    ELT.ATTRS( RES_CHANGED ) := TRUE;
+    HMAP.all.all.T( R_INDEX ).ID          := THE_ID;
+    HMAP.all.all.T( R_INDEX ).H           := THE_DATA;
+    HMAP.all.all.T( R_INDEX ).OFS_IN_DATA := BITS24( OFS );
     H_SET_R_BIT( THE_DATA );
-    ELT.H := THE_DATA;
-
-    ELT.OFS_IN_DATA := BITS24( MH.RH_COPY.IDX_MAP );
-    MH.RH_COPY.IDX_MAP := MH.RH_COPY.IDX_MAP + LONG( GET_HANDLE_SIZE( THE_DATA ) )
-				     + LONG'SIZE / SYSTEM.STORAGE_UNIT;
+    HMAP.all.all.E.RH_COPY.IDX_MAP := OFS + LONG'SIZE / SYSTEM.STORAGE_UNIT + LONG( TAILLE );
+    ECRIT_CORPS( HMAP, OFS, THE_DATA, TAILLE );
   end;
 
 end	ADD_RESOURCE;
@@ -2712,35 +2842,74 @@ end	ADD_RESOURCE;
 --______________________________________________________________________________________________________________________
 
 
-	procedure		RMVE_RESOURCE		( THE_RESOURCE :HDL ) is
-
-
-  HMAP		: MAPS.HDL;
-  R_INDEX		: RES_IDX;
-begin
-  FIND_RESOURCE_REF( THE_RESOURCE, HMAP, R_INDEX );
+	procedure		RMVE_RESOURCE		( THE_RESOURCE :HDL ) is				--| RETIRE UNE RESSOURCE DE SA CARTE (LOT 4C) : SA
+												--| REFERENCE, ET SON TYPE S'IL N'EN A PLUS. LA CARTE EST
+  HMAP		: MAPS.HDL;									--| RECONSTRUITE A COTE COMME DANS ADD_REF. LA POIGNEE
+  R_INDEX		: RES_IDX;									--| N'EST PLUS UNE RESSOURCE (L'APPELANT LA LIBERE) ;
+begin												--| LA PLACE DE LA DONNEE DANS LE FICHIER N'EST PAS
+  FIND_RESOURCE_REF( THE_RESOURCE, HMAP, R_INDEX );						--| RECUPEREE (COMPACT_RES_FILE)
   declare
-    T		: MAPS.TABLE_ELEMENTS	renames  HMAP.all.all.T;
-    RECUL		: SHORT 	:= 0;
-  begin
---    IF T(R_INDEX).ATTRS(RES_PROTECTED) THEN RAISE RMV_RES_FAILED; END IF;
+    N			: constant NATURAL	:= MAPS.GET_HANDLE_SIZE( HMAP );
+    NT			: constant NATURAL	:= NATURAL( HMAP.all.all.E.FIRST_RES_REF ) - 1;		--| NOMBRE DE TYPES
+    R			: constant NATURAL	:= NATURAL( R_INDEX );
+    IT			: NATURAL		:= 0;						--| LE TYPE DE LA RESSOURCE
+    RETRAIT		: NATURAL		:= 1;						--| 2 SI SON TYPE DISPARAIT AVEC ELLE
+    ANCIEN		: MAP_ELTS_ARRAY( 1 .. SHORT( N ) );
 
-    for IT in 1..HMAP.all.all.E.FIRST_RES_REF-1 loop
-      if T( IT ).I_FIRST_REF > IT then T( IT ).I_FIRST_REF := T( IT ).I_FIRST_REF - 1; end if;
-      if T( IT ).I_LAST_REF >= IT then T( IT ).I_LAST_REF  := T( IT ).I_LAST_REF  - 1; end if;
-      if RECUL = 1 then
-        T( IT-1 ) :=  T( IT );
+    function DEBUT ( X :RES_IDX ) return RES_IDX is						--| NOUVEL INDICE D'UNE PREMIERE REFERENCE DE TYPE
+    begin
+      if NATURAL( X ) > R then
+        return RES_IDX( SHORT( X ) - SHORT( RETRAIT ) );
       end if;
-      if T( IT ).I_FIRST_REF >  T( IT ).I_LAST_REF then
-        RECUL := 1;
-        HMAP.all.all.E.FIRST_RES_REF := HMAP.all.all.E.FIRST_RES_REF - 1;
+      return RES_IDX( SHORT( X ) - SHORT( RETRAIT - 1 ) );
+    end DEBUT;
+
+    function FIN ( X :RES_IDX ) return RES_IDX is							--| NOUVEL INDICE D'UNE DERNIERE REFERENCE DE TYPE
+    begin
+      if NATURAL( X ) >= R then
+        return RES_IDX( SHORT( X ) - SHORT( RETRAIT ) );
+      end if;
+      return RES_IDX( SHORT( X ) - SHORT( RETRAIT - 1 ) );
+    end FIN;
+
+  begin
+    MEMORY.H_CLR_R_BIT( THE_RESOURCE );
+    for I in ANCIEN'RANGE loop
+      ANCIEN( I ) := HMAP.all.all.T( RES_IDX( I ) );
+    end loop;
+    for I in 1 .. NT loop
+      if R in NATURAL( ANCIEN( SHORT( I ) ).I_FIRST_REF ) .. NATURAL( ANCIEN( SHORT( I ) ).I_LAST_REF ) then
+        IT := I;
       end if;
     end loop;
-            
-    T( R_INDEX-RECUL .. T'LAST-1 ) := T( R_INDEX+1 .. T'LAST );
-            
+    if ANCIEN( SHORT( IT ) ).I_FIRST_REF = ANCIEN( SHORT( IT ) ).I_LAST_REF then
+      RETRAIT := 2;
+    end if;
+    declare
+      NOUVEAU		: MAP_ELTS_ARRAY( 1 .. SHORT( N - RETRAIT ) );
+      K			: SHORT			:= 0;
+    begin
+      for I in 1 .. NT loop
+        if RETRAIT = 1 or I /= IT then
+          K := K + 1;
+          NOUVEAU( K ) := ANCIEN( SHORT( I ) );
+          NOUVEAU( K ).I_FIRST_REF := DEBUT( ANCIEN( SHORT( I ) ).I_FIRST_REF );
+          NOUVEAU( K ).I_LAST_REF  := FIN( ANCIEN( SHORT( I ) ).I_LAST_REF );
+        end if;
+      end loop;
+      HMAP.all.all.E.FIRST_RES_REF := K + 1;
+      for I in NT + 1 .. N loop
+        if I /= R then
+          K := K + 1;
+          NOUVEAU( K ) := ANCIEN( SHORT( I ) );
+        end if;
+      end loop;
+      MAPS.SET_HANDLE_SIZE( HMAP, N - RETRAIT );
+      for I in NOUVEAU'RANGE loop
+        HMAP.all.all.T( RES_IDX( I ) ) := NOUVEAU( I );
+      end loop;
+    end;
     HMAP.all.all.E.RF_ATTRS( MAP_CHANGED ) := TRUE;
-    MAPS.SET_HANDLE_SIZE( HMAP, MAPS.GET_HANDLE_SIZE( HMAP ) - NATURAL( 1+RECUL ) );
   end;
 end	RMVE_RESOURCE;
 
@@ -2755,38 +2924,22 @@ end	COMPACT_RES_FILE;
 
 --|---------------------------------------------------------------------------------------------------------------------
 
-	procedure		WRITE_RES_BODY		( HMAP :MAPS.HDL; ELT :in out MAP_ELT; THE_RESOURCE :HDL ) is
-
+	procedure		WRITE_RES_BODY		( HMAP :MAPS.HDL; ELT :in out MAP_ELT; THE_RESOURCE :HDL ) is --| RECRIT UNE RESSOURCE MODIFIEE : A SA PLACE SI ELLE
+												--| TIENT DANS L'ANCIENNE, SINON A LA FIN DES DONNEES (LA
+  TAILLE, ANCIENNE	: NATURAL;									--| PLACE QU'ELLE QUITTE N'EST PAS RECUPEREE)
 begin
-  if not ELT.ATTRS( RES_CHANGED ) then 
+  if not ELT.ATTRS( RES_CHANGED ) or THE_RESOURCE = null then
     return;
   end if;
---  IF ELT.ATTRS(RES_PROTECTED) THEN RAISE ADD_RES_FAILED; END IF;
-  declare
-    OLD_SIZE	: NATURAL;
-  begin
-    if ELT.OFS_IN_DATA = 0 then									--| LA RESSOURCE N'EXISTAIT PAS
-      SET_INDEX( HMAP.all.all.E.R_FILE, NATURAL( HMAP.all.all.E.RH_COPY.IDX_MAP ) );
-      OLD_SIZE :=  NATURAL( GET_HANDLE_SIZE( ELT.H ) );
-    else
-      declare
-      begin
-        SET_INDEX( HMAP.all.all.E.R_FILE, NATURAL( ELT.OFS_IN_DATA) );
-        LIRE_RES_SIZE( HMAP, ELT, OLD_SIZE );
-      end;
-    end if;
-         
-    declare
-      subtype B_ARRAY		is UBYTE_ARRAY( 1 .. OLD_SIZE );
-      package B_ARRAYS		is new MEMORY.HANDLES( B_ARRAY );
-      procedure OUTPUT_B_ARRAY	is new FILES.OUTPUT( B_ARRAY );
-      function TO_B_ARRAY_HDL 	is new UNCHECKED_CONVERSION( HDL, B_ARRAYS.HDL );
-      H		: B_ARRAYS.HDL	:= TO_B_ARRAY_HDL ( THE_RESOURCE );
-    begin
-      OUTPUT_B_ARRAY( HMAP.all.all.E.R_FILE, H.all.all.O  );
-    end;
-  end;
+  TAILLE := NATURAL( GET_HANDLE_SIZE( THE_RESOURCE ) );
+  LIRE_RES_SIZE( HMAP, ELT, ANCIENNE );
+  if TAILLE > ANCIENNE then
+    ELT.OFS_IN_DATA := BITS24( HMAP.all.all.E.RH_COPY.IDX_MAP );
+    HMAP.all.all.E.RH_COPY.IDX_MAP := HMAP.all.all.E.RH_COPY.IDX_MAP + LONG'SIZE / SYSTEM.STORAGE_UNIT + LONG( TAILLE );
+  end if;
+  ECRIT_CORPS( HMAP, LONG( ELT.OFS_IN_DATA ), THE_RESOURCE, TAILLE );
   ELT.ATTRS( RES_CHANGED ) := FALSE;
+  HMAP.all.all.E.RF_ATTRS( MAP_CHANGED ) := TRUE;
 
 end	WRITE_RES_BODY;
 
@@ -2812,6 +2965,11 @@ begin
   end if;
          
   HMAP.all.all.E.RF_ATTRS( MAP_CHANGED ) := FALSE;
+  HMAP.all.all.E.RH_COPY.MAP_LAST := SHORT( MAPS.GET_HANDLE_SIZE( HMAP ) );					--| LE POINTEUR DE CARTE A L'OCTET 257 : OU EST LA CARTE ET
+  SET_INDEX ( FILE, 257 );										--| COMBIEN D'ELEMENTS ELLE A (OPEN_RES_FILE LE RELIT)
+  OUTPUT_LONG( FILE, RMAP );
+  OUTPUT_LONG( FILE, HMAP.all.all.E.RH_COPY.IDX_MAP );
+  OUTPUT_LONG( FILE, LONG( HMAP.all.all.E.RH_COPY.MAP_LAST ) );
   SET_INDEX ( FILE, NATURAL( HMAP.all.all.E.RH_COPY.IDX_MAP ) );
   declare
     subtype   A_MAP		is MAPS.OBJET( HMAP.all.all.PREMIER, HMAP.all.all.DERNIER );

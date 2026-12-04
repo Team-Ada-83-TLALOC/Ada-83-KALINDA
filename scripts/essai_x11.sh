@@ -5,7 +5,7 @@
 #         JOUE UN SCENARIO A LA SOURIS (XDOTOOL) ET ENREGISTRE CAPTURES ET TRACES.
 #         LE FICHIER FA DE TRAVAIL N'EST JAMAIS TOUCHE.
 #
-#         USAGE       scripts/essai_x11.sh [ bureau | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret ]          (DEFAUT : bureau)
+#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret ]          (DEFAUT : bureau)
 #         SORTIE      essais/AAAAMMJJ_HHMMSS_SCENARIO/  (*.png, console.txt, resume.txt, piles.txt)
 #         PAQUETS     xvfb xdotool imagemagick xz-utils (gdb facultatif, pour piles.txt)
 #
@@ -31,9 +31,12 @@ done
 mkdir -p "$SORTIE"
 xz -dc "$RACINE/FA.xz" > "$TRAVAIL/FA"
 cp "$TRAVAIL/FA" "$TRAVAIL/FB"								#| SECOND DISQUE (LECTEUR FLOPPY_B, "I FB")
-if [ "$SCENARIO" = application ]; then							#| L'APPLICATION BONJOUR POSEE SUR FA (DEMONSTRATEUR 4)
+if [ "$SCENARIO" = application ] || [ "$SCENARIO" = liasse ]; then				#| L'APPLICATION BONJOUR POSEE SUR FA (DEMONSTRATEUR 4, LOTS 4B ET 4C)
 	{ "$RACINE/make_appli_x86_64_X11.sh" bonjour \
-	  && "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Bonjour "$RACINE/appli_x86_64_X11/libbonjour.so" BJOR; } \
+	  && "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Bonjour "$RACINE/appli_x86_64_X11/libbonjour.so" BJOR 256 \
+	       "$RACINE/src/appli/bonjour.pbm" TEXT "$RACINE/src/appli/bonjour_texte.pbm" \
+	  && "$RACINE/scripts/pose_document.sh" "$TRAVAIL/FA" Lettre TEXT BJOR "Ch"$'\xe8'"re Kalinda, ceci est une lettre." \
+	  && "$RACINE/scripts/pose_document.sh" "$TRAVAIL/FA" Orphelin TEXT ZZZZ "Personne ne m'a cr"$'\xe9\xe9'"."; } \
 	  > "$SORTIE/appli.txt" 2>&1 || { echo "APPLICATION BONJOUR : CONSTRUCTION OU POSE EN ECHEC (VOIR appli.txt)"; exit 2; }
 fi
 
@@ -103,7 +106,7 @@ cpu()     { top -b -n 2 -d 2 -p $KPID | awk -v P=$KPID '$1==P {c=$9} END {print 
 X_FILE=135;   X_EDITION=195;   X_CLEANUP=260;   X_PLUME=96						#| BARRE DES MENUS EN FRANCAIS (LOT 3F)
 X_DISQUE=980; Y_DISQUE=72
 Y_RESTART=135; Y_SHUTDOWN=155; Y_EJECTER=82; Y_INITIALISER=100
-Y_NEW_FOLDER=30; Y_OPEN=48; Y_CLOSE=66; Y_INFO=101; Y_DUPLIQUER=119; Y_RANGER=30
+Y_NEW_FOLDER=30; Y_OPEN=48; Y_CLOSE=66; Y_INFO=101; Y_DUPLIQUER=119; Y_RANGER=30; Y_IMPRIMER=206
 X_CORBEILLE=960; Y_CORBEILLE=705
 X_ICONE1=113; Y_ICONE1=102							#| PREMIERE ICONE D'UNE FENETRE PAR DEFAUT
 X_BV=231; Y_HAUT=87; Y_CURSEUR=101; Y_PAGE=125; Y_BAS=145				#| BARRE VERTICALE DE LA FENETRE REDUITE PAR LES SCENARIOS retaille ET defilement
@@ -373,14 +376,61 @@ case $SCENARIO in
 		menu $X_CLEANUP $Y_SHUTDOWN shutdown
 		fin 5
 		;;
-	application)										#| DEMONSTRATEUR 4 : UNE APPLICATION CHARGEE DE L'HOTE
+	application)										#| DEMONSTRATEUR 4, LOTS 4A ET 4B : APPLICATION ET DOCUMENTS
 		inserer
-		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture volume
-		dbl_clic 98 100;                attendre 4; capture bonjour		#| L'ICONE DE L'APPLICATION, PREMIERE PLACE
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture volume		#| ORPHELIN, BONJOUR, LETTRE (PLACES PAR LE BUREAU)
+		dbl_clic 258 100;               attendre 4; capture lettre		#| UN DOCUMENT : SON CREATEUR BONJOUR LE RECOIT
 		clic 400 200;                   attendre 2; capture retour		#| CLIC DANS SA FENETRE : FIN NORMALE
-		dbl_clic 98 100;                attendre 3; capture relance		#| BIBLIOTHEQUE DEJA CHARGEE : LANCEMENT 2
+		dbl_clic 178 100;               attendre 4; capture bonjour		#| L'APPLICATION SEULE : AUCUN DOCUMENT
+		clic 163 100;                   attendre 2; capture exit_to_shell	#| CASE DE FERMETURE : EXIT_TO_SHELL
+		clic 178 100;                   attendre 1
+		menu $X_FILE $Y_INFO info_bonjour; attendre 2; capture info_bonjour	#| MEMOIRE : 256 KO (RESSOURCE DE TAILLE)
+		menu $X_FILE $Y_CLOSE close_info; attendre 2
+		clic 258 100;                   attendre 1
+		menu $X_FILE $Y_INFO info_lettre; attendre 2; capture info_lettre	#| GENRE : DOCUMENT BONJOUR
+		menu $X_FILE $Y_CLOSE close_info; attendre 2
+		dbl_clic 98 100;                attendre 3; capture orphelin		#| CREATEUR INTROUVABLE : ALERTE
+		xdotool key Return;             attendre 2
+		dbl_clic 178 100;               attendre 3
 		taper e;                        attendre 2; capture alerte		#| EXCEPTION DANS L'APPLICATION
 		xdotool key Return;             attendre 2; capture apres_alerte
+		;;
+	liasse)											#| LOT 4C : ICONES DE LA LIASSE, TAILLE TAPEE DANS LES
+		inserer										#| INFORMATIONS, IMPRIMER, DEPOT SUR L'APPLICATION, RENOMMAGE
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture icones		#| BONJOUR ET LETTRE AVEC LES ICONES DE LA LIASSE
+		clic 178 100;                   attendre 1
+		menu $X_FILE $Y_INFO info;      attendre 2; capture info
+		clic 156 203;                   attendre 1				#| DANS LE CHAMP DE TAILLE, APRES "256"
+		for N in 1 2 3; do xdotool key BackSpace; sleep 0.1; done
+		taper 320;                      capture taille_tapee
+		menu $X_FILE $Y_CLOSE fermer;   attendre 2				#| ENREGISTREE A LA FERMETURE
+		clic 178 100;                   attendre 1
+		menu $X_FILE $Y_INFO info_relue; attendre 2; capture taille_relue
+		menu $X_FILE $Y_CLOSE fermer2;  attendre 2
+		dbl_clic 178 100;               attendre 4; capture zone_320		#| LA CONSOLE DIT "ZONE DE 320 KO"
+		clic 400 200;                   attendre 2
+		clic 258 100;                   attendre 1
+		menu $X_FILE $Y_IMPRIMER imprimer; attendre 1; capture impression	#| BONJOUR IMPRIME LETTRE ET SE TERMINE SEUL
+		attendre 3;                     capture apres_impression
+		tirer_vu 258 100 178 100 survol_appli; attendre 4; capture depot	#| LETTRE LACHEE SUR BONJOUR : IL LA RECOIT
+		clic 400 200;                   attendre 2
+		clic 178 122;                   attendre 1; taper Salut; clic 600 500; attendre 2; capture renommee
+		clic 178 100;                   attendre 1
+		menu $X_FILE $Y_INFO info_salut; attendre 2; capture info_salut	#| SA PARTIE RESSOURCES L'A SUIVI : 320 KO
+		menu $X_FILE $Y_CLOSE fermer3;  attendre 2
+		dbl_clic 258 100;               attendre 4; capture lettre_par_salut	#| LE CREATEUR BJOR EST MAINTENANT "Salut"
+		clic 400 200;                   attendre 2
+		menu $X_FILE $Y_NEW_FOLDER dossier; attendre 1; clic 400 300; attendre 1
+		tirer 178 100 338 100;          attendre 2; capture range		#| SALUT RANGE DANS LE DOSSIER, SA PARTIE RESSOURCES AVEC LUI
+		dbl_clic 338 100;               attendre 3; capture dossier_ouvert
+		clic 112 114;                   attendre 1
+		menu $X_FILE $Y_INFO info_dossier; attendre 2; capture info_rangee	#| TOUJOURS 320 KO
+		menu $X_FILE $Y_CLOSE fermer4;  attendre 2
+		inserer_b
+		clic 600 500;                   attendre 1				#| B EST SELECTIONNE A SON MONTAGE : UNE CIBLE NE L'EST PAS
+		clic 112 114;                   attendre 1
+		tirer_vu 112 114 $X_DISQUE 135 survol_b; attendre 4; capture copie_vers_b	#| COPIE SUR LE SECOND DISQUE
+		dbl_clic $X_DISQUE 135;         attendre 3; capture b_ouvert		#| SA LIASSE ENREGISTREE DANS LE Desktop DE B : SON ICONE
 		;;
 	*)
 		echo "SCENARIO INCONNU : $SCENARIO"; exit 2;;
