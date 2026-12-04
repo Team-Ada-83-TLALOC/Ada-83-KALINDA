@@ -461,6 +461,34 @@ end EDIT_CMDS;		use EDIT_CMDS;
   MUPTIME				: CALENDAR.TIME;
   MUPLOC				: POINT;
 
+  LANCEMENT_DEMANDE		: BOOLEAN		:= FALSE;							--| UNE APPLICATION A ETE OUVERTE (LISTS) : ELLE EST LANCEE
+  NOM_A_LANCER			: FILNAM;								--| APRES LE TRAITEMENT DE L'EVENEMENT, HORS DES LISTES
+  DOSSIER_A_LANCER		: FOLDER;									--| (QUI PEUVENT ETRE DEPLACEES)
+
+
+	function			EST_VOLUME		( EL :FELT_REF )
+							return BOOLEAN
+is												--| UN ELEMENT DU BUREAU QUI EST UN VOLUME (SON DOSSIER RACINE) ;
+begin												--| LA CORBEILLE DU BUREAU A AUSSI IFOL = 1
+  return EL.LST = DESKTOP_LIST
+         and then EL.LST.all.all.T( EL.IDX ).INFO.ICON_ID /= TOOL_UTILS.TRASH_ICON_ID
+         and then EL.LST.all.all.T( EL.IDX ).INFO.ELTYP = FOLDER_ELT
+         and then EL.LST.all.all.T( EL.IDX ).INFO.IFOL = 1;
+end	EST_VOLUME;
+
+
+	function			DOSSIER_DE		( EL :FELT_REF )
+							return FOLDER
+is												--| LE DOSSIER QUI CONTIENT L'ELEMENT : CELUI DE SA LISTE ; POUR UN
+begin												--| ELEMENT POSE SUR LE BUREAU, LA RACINE DE SON VOLUME ; NO_FOLDER
+  if EL.LST /= DESKTOP_LIST then									--| POUR UN VOLUME ET POUR LA CORBEILLE DU BUREAU
+    return EL.LST.all.all.E.FOLD;
+  elsif EST_VOLUME( EL ) or else VOLUMES_DU_BUREAU( EL.IDX ) = NO_VOLUME then
+    return NO_FOLDER;
+  end if;
+  return ROOT_FOLDER( VOLUMES_DU_BUREAU( EL.IDX ) );
+end	DOSSIER_DE;
+
 
 --______________________________________________________________________________________________________________________
 
@@ -481,8 +509,9 @@ begin
 
   CHERCHE_HORS_LIGNE:										--| UN VOLUME EJECTE GARDE SON ELEMENT DU BUREAU, GRISE, ET SON
   for N in DESKTOP_LIST.all.all.T'RANGE loop								--| NUMERO DE VOLUME : MOUNT REND LE MEME A SA REINSERTION
-    if VOLUMES_DU_BUREAU( N ) = VOL and then DESKTOP_LIST.all.all.T( N ).INFO.FLAGS( IS_OFF_LINE )
-       and then not DESKTOP_LIST.all.all.T( N ).INFO.FLAGS( INVISIBLE ) then
+    if VOLUMES_DU_BUREAU( N ) = VOL and then EST_VOLUME( (DESKTOP_LIST, N) )
+       and then DESKTOP_LIST.all.all.T( N ).INFO.FLAGS( IS_OFF_LINE )						--| L'ELEMENT DU VOLUME (PAS UN DE SES ELEMENTS POSES SUR LE
+       and then not DESKTOP_LIST.all.all.T( N ).INFO.FLAGS( INVISIBLE ) then					--| BUREAU)
       ELT_IDX := N;
       REMONTE := TRUE;
       exit;
@@ -511,6 +540,69 @@ begin
     end NEW_MOUNT_PLACE_ICON;
   end if;
   VOLUMES_DU_BUREAU( ELT_IDX ) := VOL;									--| L'ELEMENT DESIGNE LE VOLUME
+
+  POSES_SUR_LE_BUREAU:										--| LES ELEMENTS DU VOLUME POSES SUR LE BUREAU : REMIS EN LIGNE
+  declare												--| AU REMONTAGE ; LUS DANS LA RACINE (MARQUE ON_DESK) AU MONTAGE
+    SAVE_PORT	: constant GRAF_PORT	:= GET_PORT;
+    RACINE	: constant FOLDER		:= ROOT_FOLDER( VOL );
+    I		: POSITIVE		:= 1;
+
+    procedure INVALIDE ( N :FELT_IDX ) is
+      RGN		: RGN_HDL			:= LISTS.BOUNDARY( (DESKTOP_LIST, N) );
+    begin
+      OFFSET_RGN( RGN, DESKTOP_LIST.all.all.T( N ).INFO.ICON_LOCUS );
+      INVAL_RGN( RGN );
+      DISPOSE_RGN( RGN );
+    end INVALIDE;
+
+  begin
+    SET_PORT( GET_W_MGR_PORT );
+    if REMONTE then
+      for N in DESKTOP_LIST.all.all.T'RANGE loop
+        if VOLUMES_DU_BUREAU( N ) = VOL and then DESKTOP_LIST.all.all.T( N ).INFO.FLAGS( IS_OFF_LINE ) then
+          DESKTOP_LIST.all.all.T( N ).INFO.FLAGS( IS_OFF_LINE ) := FALSE;
+          INVALIDE( N );
+        end if;
+      end loop;
+    else
+      loop
+        declare
+          CI	: CATINFO;
+          F	: FINFOFLAGS;
+        begin
+          begin
+            CI := GET_CAT_INFO( ":", RACINE, I );
+          exception
+            when IO_EXCEPTIONS.END_ERROR => exit;
+          end;
+          if CI.ELTTYPE = FOLDER_ELT then F := CI.FOL_ATTRIBS; else F := CI.FIL_ATTRIBS; end if;
+          if F( ON_DESK ) and then not F( INVISIBLE )							--| LA CORBEILLE (IFOL = 2) EST AUSSI ON_DESK
+             and then not ( CI.ELTTYPE = FOLDER_ELT and then CI.IFOL = 2 ) then
+            declare
+              NOM	: constant STRING		:= CI.NAME.S( 1 .. NATURAL( CI.NAME.LEN ) );
+              FI	: FINFO;
+              NOUVEL	: FELT_REF;
+            begin
+              GET_F_INFO( ":" & NOM, RACINE, FI );
+              FI.FLAGS( SELECTED )      := FALSE;								--| AUCUN INDICATEUR PASSAGER
+              FI.FLAGS( OPENED )        := FALSE;
+              FI.FLAGS( MOUSE_IS_OVER ) := FALSE;
+              FI.FLAGS( INFO_OPEN )     := FALSE;
+              FI.FLAGS( IS_OFF_LINE )   := FALSE;
+              if FI.ELTYP = FOLDER_ELT then
+                FI.WIN := NO_WINDOW;
+              end if;
+              LISTS.ADD( FI, NOM, DESKTOP_LIST, NOUVEL );
+              VOLUMES_DU_BUREAU( NOUVEL.IDX ) := VOL;
+              INVALIDE( NOUVEL.IDX );
+            end;
+          end if;
+        end;
+        I := I + 1;
+      end loop;
+    end if;
+    SET_PORT( SAVE_PORT );
+  end POSES_SUR_LE_BUREAU;
   RGNELT := LISTS.BOUNDARY( (DESKTOP_LIST, ELT_IDX) );							--| LA REGION DE L'ICONE, POUR L'INVALIDATION DE MISE A JOUR
   OFFSET_RGN( RGNELT, DESKTOP_LIST.all.all.T( ELT_IDX ).INFO.ICON_LOCUS );
 
@@ -738,16 +830,16 @@ begin
             FI		: FINFO;
           begin
             OFFSET_RECT( R, - PORT.all.all.O.PORT_BITS.BOUNDS.TOP_LEFT );					--| EN COORDONNEES GLOBALES (COMME REPORTE_PORTRECT)
-            if ORIG_LST.all.all.E.FOLD = NO_FOLDER then							--| VOLUME DU BUREAU : ":" DANS SA RACINE
+            if EST_VOLUME( (ORIG_LST, ORIG_IDX) ) then							--| VOLUME DU BUREAU : ":" DANS SA RACINE
               GET_F_INFO( ":", ROOT_FOLDER( VOLUMES_DU_BUREAU( ORIG_IDX ) ), FI );
               FI.WIN_PORT_RECT := R;
               FI.SCROLL_POS    := DEFIL;
               SET_F_INFO( ":", ROOT_FOLDER( VOLUMES_DU_BUREAU( ORIG_IDX ) ), FI );
-            else											--| DOSSIER : ":NOM" DANS LE DOSSIER PARENT
-              GET_F_INFO( ':' & NOM, ORIG_LST.all.all.E.FOLD, FI );
+            else											--| DOSSIER : ":NOM" DANS LE DOSSIER QUI LE CONTIENT (LA RACINE
+              GET_F_INFO( ':' & NOM, DOSSIER_DE( (ORIG_LST, ORIG_IDX) ), FI );					--| POUR UN DOSSIER POSE SUR LE BUREAU)
               FI.WIN_PORT_RECT := R;
               FI.SCROLL_POS    := DEFIL;
-              SET_F_INFO( ':' & NOM, ORIG_LST.all.all.E.FOLD, FI );
+              SET_F_INFO( ':' & NOM, DOSSIER_DE( (ORIG_LST, ORIG_IDX) ), FI );
             end if;
             ORIG_LST.all.all.T( ORIG_IDX ).INFO.WIN_PORT_RECT := R;						--| ET DANS LA LISTE PARENTE
             ORIG_LST.all.all.T( ORIG_IDX ).INFO.SCROLL_POS    := DEFIL;
@@ -986,7 +1078,7 @@ package body SCROLLERS is separate;			pragma PAGE;
           if DINFO.ICON_ID = TOOL_UTILS.DISK_ICON_ID then							--| SI L'ON A CHOISI UN VOLUME DISQUETTE
             ENABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( EJECTER ) );					--| ON PEUT L'EJECTER
           end if;
-          if VOLUMES_DU_BUREAU( LE.IDX ) /= NO_VOLUME							--| UN VOLUME DU BUREAU, AUTRE QUE CELUI DE DEMARRAGE (PARVOL DU
+          if EST_VOLUME( LE ) and then VOLUMES_DU_BUREAU( LE.IDX ) /= NO_VOLUME					--| UN VOLUME DU BUREAU, AUTRE QUE CELUI DE DEMARRAGE (PARVOL DU
              and then VOLUMES_DU_BUREAU( LE.IDX ) /= BOOT_VOL then						--| BUREAU RENDAIT TOUJOURS NO_VOLUME)
             ENABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS ( INITIALISER ) );				--| ON PEUT LE FORMATTER
           else DISABLE_ITEM ( M_RANGEMENT, ELT_MENU_RANGEMENT'POS ( INITIALISER ) );				--| SINON ON NE PEUT PAS LE FORMATTER
@@ -1551,11 +1643,11 @@ end	EXEC_COMMANDE;
     DLG		: DIALOGS.DIALOG;									--| PROPOSE DE REPRENDRE (OK) OU D'ARRETER (ANNULER, L'EXCEPTION
     ITEM		: DIALOGS.ITEM_NUM;									--| REMONTE ALORS JUSQU'A SYSTEME COMME AVANT)
   begin
-    PUT_LINE( "FINDER : EXCEPTION " & NOM );								--| TRACE DANS LA CONSOLE
+    PUT_LINE( "BUREAU : EXCEPTION " & NOM );								--| TRACE DANS LA CONSOLE
     GLOBALES.CARET_MENU_STOPPED := FALSE;								--| L'EXCEPTION A PU SURVENIR DANS UN MENU
     HILITE_MENU( 0 );
     SET_PORT( GET_W_MGR_PORT );
-    DIALOGS.PARAM_TEXT( "Une erreur systeme s'est produite (" & NOM & "). OK : reprendre ; Annuler : arreter." );
+    DIALOGS.PARAM_TEXT( "Une erreur syst" & E_GRAVE & "me s'est produite (" & NOM & "). OK : reprendre ; Annuler : arr" & E_CIRC & "ter." );
     DLG := DIALOGS.GET_NEW_DIALOG( -2 );
     DIALOGS.DRAW_DIALOG( DLG );
     PLOT_ICON( ( (H=> 20, V=> 10), (H=> 52, V=> 42) ), STOP );
@@ -1564,6 +1656,67 @@ end	EXEC_COMMANDE;
     SET_PORT( GET_W_MGR_PORT );
     return DIALOGS."="( ITEM, DIALOGS.OK );
   end REPRISE;
+
+
+  procedure LANCE_APPLICATION is									--| LE BUREAU PASSE A L'ARRIERE-PLAN LE TEMPS DE L'APPLICATION,
+    NOM			: constant STRING		:= NOM_A_LANCER.S( 1 .. NATURAL( NOM_A_LANCER.LEN ) );	--| LANCEE PAR LE SEGMENT LOADER DANS SA TACHE, AVEC SA ZONE ET
+    AVANT		: constant WINDOW		:= FRONT_WINDOW;						--| SES GLOBALES ; IL REPREND LA MAIN A SA FIN, MEME SUR
+    PORT		: constant GRAF_PORT		:= GET_PORT;					--| EXCEPTION
+    R			: SEGMENT_LOADER.LAUNCH_RESULT;
+    use SEGMENT_LOADER;
+
+    function NOM_EXCEPTION return STRING is
+    begin
+      case R is
+      when CONSTRAINT_ERROR_RAISED => return "CONSTRAINT_ERROR";
+      when PROGRAM_ERROR_RAISED    => return "PROGRAM_ERROR";
+      when STORAGE_ERROR_RAISED    => return "STORAGE_ERROR";
+      when TASKING_ERROR_RAISED    => return "TASKING_ERROR";
+      when others                  => return "une exception";
+      end case;
+    end NOM_EXCEPTION;
+
+  begin
+    LANCEMENT_DEMANDE := FALSE;
+    if FINDER_GLOBS.ACTIVE_TE_HDL /= null then								--| COMME EN_ARRIERE_PLAN
+      TE_DEACTIVATE( FINDER_GLOBS.ACTIVE_TE_HDL );
+    end if;
+    if AVANT /= NO_WINDOW then
+      DESACTIVER( AVANT );
+    end if;
+    begin
+      R := LAUNCH( NOM, DOSSIER_A_LANCER );								--| LES FENETRES LAISSEES PAR L'APPLICATION SONT
+    exception											--| RETIREES PAR LE SEGMENT LOADER
+      when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.END_ERROR =>			--| FICHIER APPL ILLISIBLE
+        R := LOAD_FAILED;
+    end;
+
+    SET_PORT( PORT );										--| COMME EN_AVANT_PLAN
+    SET_MENU_BAR( DESK_MBAR );
+    DRAW_MENU_BAR;
+    if FRONT_WINDOW /= NO_WINDOW then
+      ACTIVER( FRONT_WINDOW );
+    end if;
+    if FINDER_GLOBS.ACTIVE_TE_HDL /= null then
+      TE_ACTIVATE( FINDER_GLOBS.ACTIVE_TE_HDL );
+    end if;
+
+    case R is
+    when NORMAL_EXIT =>
+      return;
+    when LOAD_FAILED =>
+      DIALOGS.PARAM_TEXT( "L'application " & NOM & " n'a pas pu " & E_CIRC & "tre charg" & E_AIGU & "e (voir la console)." );
+    when NOT_ENOUGH_MEMORY =>
+      DIALOGS.PARAM_TEXT( "Pas assez de m" & E_AIGU & "moire pour lancer l'application " & NOM & "." );
+    when others =>
+      DIALOGS.PARAM_TEXT( "L'application " & NOM & " s'est arr" & E_CIRC & "t" & E_AIGU & "e sur " & NOM_EXCEPTION & "." );
+    end case;
+    declare
+      INUTILE	: DIALOGS.ITEM_ID		:= DIALOGS.STOP_ALERT( -1 );
+    begin
+      null;
+    end;
+  end LANCE_APPLICATION;
 
 begin
 
@@ -1761,6 +1914,9 @@ MOUSE_SURVOL_TEXT_EDIT:
       when others => null;
 
       end case;
+      if LANCEMENT_DEMANDE then									--| UNE APPLICATION OUVERTE PENDANT CET EVENEMENT
+        LANCE_APPLICATION;
+      end if;
 
       exception
         when CONSTRAINT_ERROR =>	if not REPRISE( "CONSTRAINT_ERROR" ) then raise; end if;

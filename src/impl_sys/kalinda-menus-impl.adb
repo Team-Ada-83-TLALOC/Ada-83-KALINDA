@@ -93,7 +93,7 @@ is
   CMD			: constant CHAR	:= CHARACTER'VAL( 17 );
   COCHE			: constant CHAR	:= CHARACTER'VAL( 18 );
   DIAMANT			: constant CHAR	:= CHARACTER'VAL( 19 );
-  POMME			: constant CHAR	:= CHARACTER'VAL( 20 );
+  PLUME			: constant CHAR	:= CHARACTER'VAL( 20 );					--| LA PLUME DE KALINDA (LA POMME D'APPLE EST UNE MARQUE)
    
   MENU_BAR_HEIGHT		: SHORT	renames WINDOWS.MBAR_HEIGHT;
    
@@ -123,9 +123,9 @@ is
   type ACTION_MENU		is ( OP_DRAW, OP_SELECT, OP_CALC );
    
    
-  PROGS_STR		: constant STRING	:= '"' & "Finder" & '"';
-  SYSTEM_STR		: constant STRING	:= "" & POMME;						--| LEURS CHAINES D'ENTETE MENU	
-  SYSTEM_MENU_STR		: constant STRING	:= "Au sujet du bureau";					--| LA CHAINE DE CONTENU DU MENU SYSTEME	
+  PROGS_STR		: constant STRING	:= '"' & "Bureau" & '"';					--| LE PROGRAMME DU BUREAU (ETAIT "Finder", NOM DEPOSE PAR APPLE)
+  SYSTEM_STR		: constant STRING	:= "" & PLUME;						--| LEURS CHAINES D'ENTETE MENU
+  SYSTEM_MENU_STR		: constant STRING	:= "Au sujet de KALINDA...";					--| LA CHAINE DE CONTENU DU MENU SYSTEME
    
 --|---------------------------------------------------------------------------------------------------------------------
 

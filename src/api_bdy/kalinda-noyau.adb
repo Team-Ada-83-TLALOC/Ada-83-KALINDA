@@ -7,7 +7,7 @@ separate( KALINDA )
 package body NOYAU is
 --|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-  subtype NOYAU_TOC	is DISPATCH.TOC ( 0..21 );			--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE NOYAU
+  subtype NOYAU_TOC	is DISPATCH.TOC ( 0..23 );			--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE NOYAU
 
 
 --|-------------------------------------------------------------------------------------------------
@@ -281,6 +281,28 @@ procedure END_RDV ( WAITER :TSK ) is
 
 begin JMP_END_RDV ( WAITER ); end END_RDV;
 pragma INLINE( END_RDV );
+--|#################################################################################################
+--|		FUNCTION DECLARE_TSK			(22)
+function DECLARE_TSK ( P :PROG; GLOBS :ADDRESS ) return TSK is
+
+  JMP_TBL	: NOYAU_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_NOYAU );
+
+  function JMP_DECLARE_TSK ( P :PROG; GLOBS :ADDRESS ) return TSK;
+  pragma INTERFACE ( ADA, JMP_DECLARE_TSK ); for JMP_DECLARE_TSK use at JMP_TBL( 22 );
+
+begin return JMP_DECLARE_TSK ( P, GLOBS ); end DECLARE_TSK;
+pragma INLINE( DECLARE_TSK );
+--|#################################################################################################
+--|		PROCEDURE SET_CUR_TSK			(23)
+procedure SET_CUR_TSK ( T :TSK ) is
+
+  JMP_TBL	: NOYAU_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_NOYAU );
+
+  procedure JMP_SET_CUR_TSK ( T :TSK );
+  pragma INTERFACE ( ADA, JMP_SET_CUR_TSK ); for JMP_SET_CUR_TSK use at JMP_TBL( 23 );
+
+begin JMP_SET_CUR_TSK ( T ); end SET_CUR_TSK;
+pragma INLINE( SET_CUR_TSK );
 
 
 

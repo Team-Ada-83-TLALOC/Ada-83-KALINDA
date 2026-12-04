@@ -67,6 +67,8 @@ with SYSTEM, CALENDAR, TYPES, MEMORY;
   function  GET_TSK_INFO		( T :TSK )					return LONG;	--| RETOURNE L'INFORMATION EXTERNE
   procedure END_TSK			( T :in out TSK );							--| TERMINE UNE TACHE, DETRUIT SES ENTREES ET LA DETRUIT
   procedure DISPOSE_TSK		( T :in out TSK );							--| DETRUIT UNE TACHE (DANGEREUX)
+  function  DECLARE_TSK		( P :PROG; GLOBS :ADDRESS )				return TSK;	--| DECLARE UNE TACHE ADA DU PROGRAMME P, SANS PILE DU MICRO-NOYAU
+  procedure SET_CUR_TSK		( T :TSK );							--| DONNE LE JETON TOOLBOX A T : CUR_TSK LA DESIGNE (SYSTEME)
 
 		--  ALLOCATION ET LIBERATION DES ENTREES DE TACHE
    
@@ -1896,6 +1898,29 @@ is
 
 end	STANDARD_FILE;								pragma PAGE;
 	-------------
+
+--======================================================================================================================
+
+			package		SEGMENT_LOADER
+
+--======================================================================================================================
+is
+  use TYPES, FILES;
+
+  type LAUNCH_RESULT		is ( NORMAL_EXIT,							--| FIN NORMALE OU PAR EXIT_TO_SHELL
+				     LOAD_FAILED,							--| FICHIER APPL OU CODE ILLISIBLE (RAISON DANS LA CONSOLE)
+				     NOT_ENOUGH_MEMORY,						--| PAS DE ZONE POUR LE PROGRAMME
+				     CONSTRAINT_ERROR_RAISED, PROGRAM_ERROR_RAISED,			--| ARRETE SUR UNE EXCEPTION NON TRAITEE
+				     STORAGE_ERROR_RAISED, TASKING_ERROR_RAISED, OTHER_EXCEPTION_RAISED );
+
+  function  LAUNCH		( NAME :STRING; FROM_FOLDER :FOLDER )		return LAUNCH_RESULT;		--| LANCE LE PROGRAMME DU FICHIER APPL NAME DANS SA TACHE, AVEC
+												--| SA ZONE ET SES GLOBALES, ET REND LA MAIN A SA FIN : LE BUREAU
+												--| RESTE RESIDENT (INSIDE MACINTOSH : LAUNCH NE REVIENT PAS)
+  procedure EXIT_TO_SHELL;										--| TERMINE LE PROGRAMME QUI L'APPELLE ; RETOUR AU BUREAU
+
+
+end	SEGMENT_LOADER;								pragma PAGE;
+	--------------
 
 
 

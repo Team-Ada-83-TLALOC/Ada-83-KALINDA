@@ -15,9 +15,9 @@ separate( FINDER_CODE )
   TYPE_STR	: constant STRING		:= "Type :";						--| ETIQUETTES DES FENETRES INFORMATION
   TAILLE_STR	: constant STRING		:= "Taille :";
   LIEU_STR	: constant STRING		:= "Lieu :";
-  CREE_LE_STR	: constant STRING		:= "Cree le :";
-  MODIFIE_LE_STR	: constant STRING		:= "Modifie le :";
-  MEMOIRE_STR	: constant STRING		:= "Memoire :";
+  CREE_LE_STR	: constant STRING		:= "Cr" & E_AIGU & E_AIGU & " le :";
+  MODIFIE_LE_STR	: constant STRING		:= "Modifi" & E_AIGU & " le :";
+  MEMOIRE_STR	: constant STRING		:= "M" & E_AIGU & "moire :";
 
   procedure TRACK_LIST_OVER_ELT;
 
@@ -1076,7 +1076,7 @@ COMPTE:
     is
       DIR_NAME	:constant STRING	:= PARENT_LIST.all.all.T( DIR_IDX ).NAME.S(				--| NOM DE L'ELEMENT OUVERT
 						1 .. NATURAL( PARENT_LIST.all.all.T( DIR_IDX ).NAME.LEN ) );
-      PARENT_FOLD	: constant FOLDER	:= PARENT_LIST.all.all.E.FOLD;					--| DOSSIER DE LA LISTE PARENTE (NO_FOLDER POUR LE BUREAU)
+      PARENT_FOLD	: constant FOLDER		:= DOSSIER_DE( (PARENT_LIST, DIR_IDX) );			--| DOSSIER QUI CONTIENT L'ELEMENT OUVERT (NO_FOLDER : UN VOLUME)
       DIR_FOLDER	: FOLDER;										--| LE DOSSIER OUVERT
     begin
       if PARENT_FOLD = NO_FOLDER then									--| ELEMENT DU BUREAU : UN VOLUME, DESIGNE PAR SON NOM
@@ -1273,8 +1273,9 @@ TRAITE_UN_ELEMENT:
   --            COMMMUTEPAR_ATCB (AB^.TACHEPRINCIPEL);							--| REMETTRE LE PROGRAMME EN PREMIER PLAN
 	      else											--| SI C'EST UN PROGRAMME
 	        if not DII.FLAGS ( OPENED ) then								--| S'IL N'EST PAS DEJA OUVERT
-		null;
-           --     LAUNCH( SL.FOLD, DL.DFOLD.O.T(NELT).NAME, AB );						--| LE LANCER
+		  LANCEMENT_DEMANDE := TRUE;								--| LE BUREAU LA LANCERA (LANCE_APPLICATION) UNE
+		  NOM_A_LANCER      := DL.all.all.T( NELT ).NAME;						--| FOIS L'EVENEMENT TRAITE
+		  DOSSIER_A_LANCER  := DOSSIER_DE( ( LST=> DL, IDX=> NELT ) );
 	      end if;
 	    end if;
 	  end	TRAITE_FICHIER;
@@ -1828,7 +1829,7 @@ is												--| LIRE LES INFORMATIONS (GET INFO) : UNE FENETRE INFORMATION
   procedure OUVRE_INFO ( EL :FELT_REF ) is
     FLE		: constant FLIST_ELT	:= EL.LST.all.all.T( EL.IDX );				--| COPIE : LES ALLOCATIONS PEUVENT DEPLACER LA LISTE
     NOM		: constant STRING		:= FLE.NAME.S( 1 .. NATURAL( FLE.NAME.LEN ) );
-    FOLD		: constant FOLDER		:= EL.LST.all.all.E.FOLD;					--| NO_FOLDER POUR LE BUREAU
+    FOLD		: constant FOLDER		:= DOSSIER_DE( EL );					--| NO_FOLDER POUR UN VOLUME DU BUREAU
     NB_DOS, NB_FIC	: LONG			:= 0;
     PHY, LOG	: LONG			:= 0;							--| TAILLES PHYSIQUE ET LOGIQUE, EN OCTETS
     CONTENANT	: BOOLEAN			:= TRUE;							--| VOLUME, DOSSIER OU CORBEILLE : LA TAILLE EST CELLE DU CONTENU
@@ -1896,7 +1897,9 @@ is												--| LIRE LES INFORMATIONS (GET INFO) : UNE FENETRE INFORMATION
           end if;
         end if;
       end;
-      CHN_LIEU := CADRE( LIEU_DE( FOLD ), 64 );
+      if EL.LST /= DESKTOP_LIST then									--| UN ELEMENT POSE SUR LE BUREAU : "Bureau"
+        CHN_LIEU := CADRE( LIEU_DE( FOLD ), 64 );
+      end if;
     end if;
 
     declare
@@ -1911,9 +1914,9 @@ is												--| LIRE LES INFORMATIONS (GET INFO) : UNE FENETRE INFORMATION
         if not CONTENANT then
           return KO;
         elsif NB <= 1 then										--| 0 ET 1 AU SINGULIER
-          return KO & " pour " & IMAGE_DE( NB ) & " element";
+          return KO & " pour " & IMAGE_DE( NB ) & " " & E_AIGU & "l" & E_AIGU & "ment";
         end if;
-        return KO & " pour " & IMAGE_DE( NB ) & " elements";
+        return KO & " pour " & IMAGE_DE( NB ) & " " & E_AIGU & "l" & E_AIGU & "ments";
       end TAILLES;
 
     begin

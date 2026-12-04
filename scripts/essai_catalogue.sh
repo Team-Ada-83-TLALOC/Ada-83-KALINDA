@@ -17,7 +17,7 @@ ECRAN=${KALINDA_ECRAN:-:78}
 mkdir -p "$SORTIE"
 
 cd "$RACINE/build_x86_64_X11" || { echo "CONSTRUIRE D'ABORD LA CIBLE X11 (make_x86_64_linux_X11.sh)"; exit 2; }
-SRCS="-aI../src -aI../src/api -aI../src/api_bdy -aI../src/finder -aI../src/impl_appl -aI../src/impl_sys -aI../src/hide -aI../src/x86_64_linux -aI../src/x86_64_X11 -aI../src/essais"
+SRCS="-aI../src -aI../src/api -aI../src/api_bdy -aI../src/finder -aI../src/impl_sys -aI../src/hide -aI../src/x86_64_linux -aI../src/x86_64_X11 -aI../src/essais"
 gnatmake -a -D ../build_x86_64_X11 -o ../essai_catalogue_x86_64_X11 -g -gnat83 $SRCS -aO../build_x86_64_X11 \
 	../src/essais/essai_catalogue.adb -largs kalinda_x11.o -lX11 -pthread > "$SORTIE/construction.txt" 2>&1 \
 	|| { echo "CONSTRUCTION EN ECHEC (VOIR $SORTIE/construction.txt)"; exit 2; }

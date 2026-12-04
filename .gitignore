@@ -10,6 +10,10 @@
 /systeme_rpi1Bplus_nu
 /test_kalinda
 /essai_catalogue_x86_64_X11
+/pose_appli_x86_64_X11
+
+#         APPLICATIONS CONSTRUITES PAR make_appli_x86_64_X11.sh (DEMONSTRATEUR 4)
+/appli_x86_64_X11/
 
 #         VOLUME DE TRAVAIL : ON NE SUIT QUE SA REFERENCE COMPRESSEE FA.xz
 /FA

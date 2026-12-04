@@ -97,7 +97,7 @@ begin												--| BUREAU ; ILS RESTENT SUR LE BUREAU, GRISES (VERSION PASCAL,
         FI	: FINFO		renames DESKTOP_LIST.all.all.T( NELT ).INFO;
       begin
         if FI.FLAGS( SELECTED ) and then not FI.FLAGS( INVISIBLE ) and then not FI.FLAGS( IS_OFF_LINE )
-           and then FI.ICON_ID /= TOOL_UTILS.TRASH_ICON_ID then
+           and then EST_VOLUME( (DESKTOP_LIST, NELT) ) then							--| LES VOLUMES SEULEMENT (PAS LES ELEMENTS POSES SUR LE BUREAU)
           MOVES.EJECT_THROW_VOLUME( VOLUMES_DU_BUREAU( NELT ), EJECT => TRUE, UNMOUNT => FALSE );
         end if;
       end;
@@ -131,8 +131,8 @@ begin
     return;
   end if;
   NAME_OF_VOL( VOL, NOM_VOL );
-  PARAM_TEXT( "Toutes les donnees du volume """ & NOM_VOL.S( 1 .. NATURAL( NOM_VOL.LEN ) )
-              & """ seront effacees. Voulez-vous l'initialiser ?" );
+  PARAM_TEXT( "Toutes les donn" & E_AIGU & "es du volume """ & NOM_VOL.S( 1 .. NATURAL( NOM_VOL.LEN ) )
+              & """ seront effac" & E_AIGU & "es. Voulez-vous l'initialiser ?" );
   DLG := GET_NEW_DIALOG( -2 );									--| TEXTE, OK, ANNULER
   DRAW_DIALOG( DLG );
   PLOT_ICON( ( (H=> 20, V=> 10), (H=> 52, V=> 42) ), ICN_DSK );						--| L'ICONE DU DISQUE
@@ -142,7 +142,7 @@ begin
     return;
   end if;
 
-  PARAM_TEXT( "Nom du volume initialise :" );
+  PARAM_TEXT( "Nom du volume initialis" & E_AIGU & " :" );
   DLG := GET_NEW_DIALOG( -3 );									--| ICONE, TEXTE, CHAMP DE SAISIE, OK
   DRAW_DIALOG( DLG );
   ITEM_HIT := MODAL_DIALOG( DLG );
@@ -186,7 +186,7 @@ begin												--| (LE REMONTAGE AJOUTE UN ELEMENT AU BUREAU, HORS DE LA BOUCL
     declare
       V		: constant VOLUME		:= VOLUMES_DU_BUREAU( NELT );
     begin
-      if V /= NO_VOLUME and then V /= BOOT_VOL
+      if V /= NO_VOLUME and then V /= BOOT_VOL and then EST_VOLUME( (DESKTOP_LIST, NELT) )
          and then DESKTOP_LIST.all.all.T( NELT ).INFO.FLAGS( SELECTED )
          and then not DESKTOP_LIST.all.all.T( NELT ).INFO.FLAGS( IS_OFF_LINE ) then
         FORMATTAGE( V );

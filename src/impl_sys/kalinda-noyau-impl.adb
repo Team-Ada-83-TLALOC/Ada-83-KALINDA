@@ -80,6 +80,8 @@ separate( KALINDA.NOYAU )
   function  GET_TSK_INFO		( T :TSK )					return LONG;	--| (21) RAJOUTEE
   procedure END_TSK			( T :in out TSK );							--| (10)
   procedure DISPOSE_TSK		( T :in out TSK );							--| (11)
+  function  DECLARE_TSK		( P :PROG; GLOBS :ADDRESS )				return TSK;	--| (22) LOT 4A
+  procedure SET_CUR_TSK		( T :TSK );							--| (23) LOT 4A
 
 					--  ALLOCATION ET LIBERATION DES ENTREES DE TACHE
    
@@ -97,7 +99,7 @@ separate( KALINDA.NOYAU )
   procedure END_RDV 		( WAITER :TSK );							--| (19)
 
 
-  NOYAU_TOC		: constant DISPATCH.TOC ( 0..21 ) := (						--| TABLE DE SAUT
+  NOYAU_TOC		: constant DISPATCH.TOC ( 0..23 ) := (						--| TABLE DE SAUT
 			-- 0  A  7
 			GO'ADDRESS,			SYSTEM_PROG'ADDRESS,
 			NEW_PROG'ADDRESS,			FIND_PROG'ADDRESS,
@@ -111,7 +113,9 @@ separate( KALINDA.NOYAU )
 			-- 16  A 21
 			CALL_RDV_WAIT'ADDRESS,		ACCEPT_RDV'ADDRESS,
 			ACCEPT_RDV_WAIT'ADDRESS,		END_RDV'ADDRESS,
-			ACTIVATE'ADDRESS,			GET_TSK_INFO'ADDRESS
+			ACTIVATE'ADDRESS,			GET_TSK_INFO'ADDRESS,
+			-- 22 A 23
+			DECLARE_TSK'ADDRESS,			SET_CUR_TSK'ADDRESS
 			);
  
   INITED				: BOOLEAN			:= FALSE;					--| MIS A VRAI SI LE NOYAU EST INITIALISE
@@ -512,6 +516,38 @@ begin
 end	GET_TSK_INFO;
 
 
+--______________________________________________________________________________________________________________________
+
+	function			DECLARE_TSK			( P :PROG; GLOBS :SYSTEM.ADDRESS ) return TSK is --| UNE TACHE ADA (LANCEE PAR LE SEGMENT LOADER) A UN BLOC
+												--| DE TACHE POUR CUR_TSK, GADR ET LE PROPRIETAIRE DES
+  T		: TSK		:= ALLOCATION( FOR_PROG => P );					--| FENETRES, MAIS NI PILE NI ETAT PROCESSEUR : LE
+begin												--| MICRO-NOYAU NE LA COMMUTE PAS
+  if T /= NO_TSK then
+    TCB( T ).STATUS	:= RUNNING;
+    TCB( T ).PRIORITY	:= APPL_PRIORITY;
+    TCB( T ).GLOBS	:= GLOBS;
+    if PCB( P ).FIRST_TSK = NO_TSK then
+      PCB( P ).FIRST_TSK := T;
+    end if;
+  end if;
+  return T;
+
+end	DECLARE_TSK;
+
+
+--______________________________________________________________________________________________________________________
+
+	procedure			SET_CUR_TSK			( T :TSK ) is			--| LE JETON TOOLBOX : TANT QU'UN SEUL PROGRAMME A LA FOIS
+												--| APPELLE LE TOOLBOX (LE BUREAU ATTEND L'APPLICATION),
+begin												--| CUR_TSK EST CELUI QUI DETIENT LE JETON
+  if T = NO_TSK then
+    raise NO_TSK_GIVEN;
+  end if;
+  CURRENT_TSK := T;
+
+end	SET_CUR_TSK;
+
+
 --|---------------------------------------------------------------------------------------------------------------------
 
 procedure SWITCH_READY_CUR_SLEEP ( CURRENTASLEEP :BOOLEAN ) is					--| RETIRE LA PREMIERE TACHE PRETE DE PLUS HAUTE PRIORITE ET ENDORT LA COURANTE SI DEMANDE
@@ -592,7 +628,11 @@ begin
     end if;
     PREC := P; P := TCB(P).TSK_CHAIN;							--| PASSER A LA SUIVANTE	
   end loop;
-  TCB(T).NEXT := FREE_TSK; FREE_TSK := T;						--| SIMPLE CHAINAGE DU LE BLOC LIBERE EN TETE DE LA FILE DES BLOCS LIBRES	
+  if TCB(T).EVENTS /= NO_NTRY then									--| RENDRE L'ENTREE DES EVENEMENTS SYSTEME (ALLOUEE PAR
+    NTB( TCB(T).EVENTS ).NEXT := FREE_NTRY; FREE_NTRY := TCB(T).EVENTS;					--| ALLOCATION ; DISPOSE_NTRY NE LA RENDAIT PAS : SON
+    TCB(T).EVENTS := NO_NTRY;										--| PROPRIETAIRE EST NO_TSK)
+  end if;
+  TCB(T).NEXT := FREE_TSK; FREE_TSK := T;								--| SIMPLE CHAINAGE DU LE BLOC LIBERE EN TETE DE LA FILE DES BLOCS LIBRES
   T := NO_TSK;
 
 end	DISPOSE_TSK;

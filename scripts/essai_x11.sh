@@ -5,7 +5,7 @@
 #         JOUE UN SCENARIO A LA SOURIS (XDOTOOL) ET ENREGISTRE CAPTURES ET TRACES.
 #         LE FICHIER FA DE TRAVAIL N'EST JAMAIS TOUCHE.
 #
-#         USAGE       scripts/essai_x11.sh [ bureau | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | corbeille | arret ]          (DEFAUT : bureau)
+#         USAGE       scripts/essai_x11.sh [ bureau | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret ]          (DEFAUT : bureau)
 #         SORTIE      essais/AAAAMMJJ_HHMMSS_SCENARIO/  (*.png, console.txt, resume.txt, piles.txt)
 #         PAQUETS     xvfb xdotool imagemagick xz-utils (gdb facultatif, pour piles.txt)
 #
@@ -31,6 +31,11 @@ done
 mkdir -p "$SORTIE"
 xz -dc "$RACINE/FA.xz" > "$TRAVAIL/FA"
 cp "$TRAVAIL/FA" "$TRAVAIL/FB"								#| SECOND DISQUE (LECTEUR FLOPPY_B, "I FB")
+if [ "$SCENARIO" = application ]; then							#| L'APPLICATION BONJOUR POSEE SUR FA (DEMONSTRATEUR 4)
+	{ "$RACINE/make_appli_x86_64_X11.sh" bonjour \
+	  && "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Bonjour "$RACINE/appli_x86_64_X11/libbonjour.so" BJOR; } \
+	  > "$SORTIE/appli.txt" 2>&1 || { echo "APPLICATION BONJOUR : CONSTRUCTION OU POSE EN ECHEC (VOIR appli.txt)"; exit 2; }
+fi
 
 #         ARRET PROPRE QUOI QU'IL ARRIVE
 arreter() {
@@ -94,8 +99,8 @@ fin()     {                                                             #| fin S
 }
 cpu()     { top -b -n 2 -d 2 -p $KPID | awk -v P=$KPID '$1==P {c=$9} END {print c}'; }
 
-#         POSITIONS CONNUES DU BUREAU (RELEVEES LE 02/12/2026)
-X_FILE=125;   X_EDITION=175;   X_CLEANUP=240;   X_POMME=92
+#         POSITIONS CONNUES DU BUREAU (RELEVEES LE 03/12/2026)
+X_FILE=135;   X_EDITION=195;   X_CLEANUP=260;   X_PLUME=96						#| BARRE DES MENUS EN FRANCAIS (LOT 3F)
 X_DISQUE=980; Y_DISQUE=72
 Y_RESTART=135; Y_SHUTDOWN=155; Y_EJECTER=82; Y_INITIALISER=100
 Y_NEW_FOLDER=30; Y_OPEN=48; Y_CLOSE=66; Y_INFO=101; Y_DUPLIQUER=119; Y_RANGER=30
@@ -113,7 +118,7 @@ case $SCENARIO in
 		;;
 	menus)
 		inserer
-		menu $X_POMME     30  pomme
+		menu $X_PLUME     30  plume
 		menu $X_FILE      30  file
 		menu $X_EDITION   30  edition
 		menu $X_CLEANUP   30  cleanup
@@ -273,6 +278,32 @@ case $SCENARIO in
 		taper Vierge;                   clic 106 168; attendre 8; capture initialise
 		clic 500 400;                   attendre 1; capture deselection	#| LES DEUX ICONES DE DISQUE INTACTES
 		;;
+	bureau_pose)
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
+		menu $X_FILE $Y_NEW_FOLDER new_folder; attendre 1; clic 400 300; attendre 1
+		tirer_vu $X_ICONE1 $Y_ICONE1 700 450 survol_bureau; attendre 2; capture pose	#| LE DOSSIER SORT DE LA FENETRE, POSE SUR LE BUREAU
+		menu $X_FILE $Y_CLOSE close;    attendre 2; capture fenetre_fermee
+		dbl_clic 700 450;               attendre 2; capture dossier_du_bureau_ouvert
+		menu $X_FILE $Y_CLOSE close2;   attendre 2
+		clic $X_DISQUE $Y_DISQUE;       attendre 1
+		menu $X_CLEANUP $Y_EJECTER eject; attendre 2; capture ejecte		#| LE DOSSIER POSE SE GRISE AVEC SON VOLUME
+		inserer;                        capture reinsere
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2; capture racine		#| LA RACINE NE LE MONTRE PAS : IL EST SUR LE BUREAU
+		tirer 700 450 300 250;          attendre 2; capture rentre		#| REMIS DANS LA FENETRE DU VOLUME
+		;;
+	remplacer)
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
+		menu $X_FILE $Y_NEW_FOLDER new_folder1; attendre 1; clic 400 300; attendre 1
+		menu $X_FILE $Y_NEW_FOLDER new_folder2; attendre 1; clic 400 300; attendre 1
+		dbl_clic 193 102;               attendre 2
+		menu $X_FILE $Y_NEW_FOLDER new_folder3; attendre 1; clic 400 300; attendre 1; capture meme_nom_dedans
+		menu $X_FILE $Y_CLOSE close;    attendre 2
+		tirer $X_ICONE1 $Y_ICONE1 193 102; attendre 2; capture remplacer		#| "SANS TITRE" EXISTE DANS "SANS TITRE 2" : REMPLACER ?
+		clic 116 168;                   attendre 2; capture remplace
+		dbl_clic 193 102;               attendre 2; capture contenu
+		;;
 	clignotement)
 		inserer
 		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2
@@ -341,6 +372,15 @@ case $SCENARIO in
 		inserer
 		menu $X_CLEANUP $Y_SHUTDOWN shutdown
 		fin 5
+		;;
+	application)										#| DEMONSTRATEUR 4 : UNE APPLICATION CHARGEE DE L'HOTE
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture volume
+		dbl_clic 98 100;                attendre 4; capture bonjour		#| L'ICONE DE L'APPLICATION, PREMIERE PLACE
+		clic 400 200;                   attendre 2; capture retour		#| CLIC DANS SA FENETRE : FIN NORMALE
+		dbl_clic 98 100;                attendre 3; capture relance		#| BIBLIOTHEQUE DEJA CHARGEE : LANCEMENT 2
+		taper e;                        attendre 2; capture alerte		#| EXCEPTION DANS L'APPLICATION
+		xdotool key Return;             attendre 2; capture apres_alerte
 		;;
 	*)
 		echo "SCENARIO INCONNU : $SCENARIO"; exit 2;;

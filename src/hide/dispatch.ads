@@ -36,7 +36,7 @@ with SYSTEM;										--| POUR ADDRESS
   NUMERO_UNITE_BIN_DEC	: constant := 15;
 --NUMERO_UNITE_INTL		: CONSTANT := 16;
   NUMERO_UNITE_STANDARD_FILE	: constant := 17;
---NUMERO_UNITE_SEG_LOAD	: CONSTANT := 18;
+  NUMERO_UNITE_SEG_LOAD	: constant := 18;
   NUMERO_UNITE_FILES	: constant := 19;
   NUMERO_UNITE_DEVICES	: constant := 20;
   NUMERO_UNITE_DISK_INIT	: constant := 21;

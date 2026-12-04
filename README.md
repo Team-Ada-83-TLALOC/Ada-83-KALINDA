@@ -1,6 +1,18 @@
  # Kalinda OS (Ada 83)
 
-This is a Mac plus like operating system written in Ada 83 language.
+KALINDA is an operating system written in Ada 83, inspired by the Macintosh Plus system and by the
+*Inside Macintosh* books (volumes I to IV), whose programming interfaces it reimplements from scratch.
+It contains no Apple code, ROM or system file.
+
+**Trademarks.** Apple, the Apple logo, Macintosh and Finder are trademarks of Apple Inc., registered in the
+U.S. and other countries. KALINDA is an independent project: it is not affiliated with, sponsored or endorsed
+by Apple Inc. These names are only used here to describe what KALINDA is inspired by. The desktop program of
+KALINDA is called *Bureau* and its system menu carries a feather, KALINDA's own symbol.
+
+**Graphic resources.** The bitmaps of the ROM resources (icons, cursors, patterns and the three system fonts,
+in `src/impl_sys/kalinda-resources-impl.adb`) were copied by hand from the original Macintosh ones a long time
+ago. They are to be redrawn before any public release; the inventory is in lot 3F
+(`KALINDA_LOT_3F.md`).
 
 ## Build and run (Linux, X11)
 
@@ -14,7 +26,7 @@ xz -dk FA.xz                         # once: working floppy volume FA from its c
 
 The X11 window shows the Kalinda screen; the shell window keeps the prompt, traces and `gdb`.
 
-Headless test bench (packages `xvfb xdotool imagemagick`): `scripts/essai_x11.sh [bureau|menus|ouvrir|double_clic|fenetre|dossier|renommer|volume|position|retaille|defilement|icones|edition|depots|dupliquer|deux_volumes|infos|ranger|copie_fb|clignotement|initialiser|illisible|corbeille|arret]`,
+Headless test bench (packages `xvfb xdotool imagemagick`): `scripts/essai_x11.sh [bureau|menus|ouvrir|double_clic|fenetre|dossier|renommer|volume|position|retaille|defilement|icones|edition|depots|dupliquer|deux_volumes|infos|ranger|copie_fb|clignotement|initialiser|illisible|bureau_pose|remplacer|corbeille|arret]`,
 screenshots and traces go to `essais/`.
 File system test without the Finder (catalogue B-tree, deletion, file growth, two sessions on one volume): `scripts/essai_catalogue.sh`.
 
@@ -54,9 +66,9 @@ KALINDA package contains specifications of OS API sub-packages whose bodies are 
 | RESOURCES | [kalinda-resources.adb](src/api_bdy/kalinda-resources.adb) | [kalinda-resources-impl.adb](src/impl_sys/kalinda-resources-impl.adb)|
 | DISK_INIT | [kalinda-disk_init.adb](src/api_bdy/kalinda-disk_init.adb) | [kalinda-disk_init-impl.adb](src/impl_sys/kalinda-disk_init-impl.adb)|
 
-## Finder program
+## Desktop program (Bureau)
 
-Desk management program is the first user visible part of the system. Its code is launched by SYSTEME through NOYAU.GO and its sources are :
+The desk management program, *Bureau* (the sources keep the historical package name FINDER_CODE), is the first user visible part of the system. Its code is launched by SYSTEME through NOYAU.GO and its sources are :
 
 
 | package | spécification | corps |

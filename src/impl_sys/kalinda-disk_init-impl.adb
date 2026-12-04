@@ -47,8 +47,9 @@ end	DI_UNLOAD;
 
 		procedure			DI_BADMOUNT			( WHERE :POINT; P :PERIPHERAL ) is
 
-  ILLISIBLE_STR	: constant STRING	:= "Ce disque est illisible: voulez vous l'initialiser?";			--| MESSAGE
-  NOMMER_STR	: constant STRING	:= "Veuillez nommer le volume:";					--| MESSAGE
+  ILLISIBLE_STR	: constant STRING	:= "Ce disque est illisible :" & ASCII.CR & "voulez-vous l'initialiser ?";	--| MESSAGE (RETOUR A LA LIGNE : LE "?"
+												--| SEUL SUR LA SECONDE LIGNE SINON)
+  NOMMER_STR	: constant STRING	:= "Veuillez nommer le volume :";					--| MESSAGE
   DLG		: DIALOG;										--| POUR LES DIALOGUES
   ITEM		: ITEM_NUM;
   ICN_DSK		: ICON_HDL		:= GET_ICON ( TOOL_UTILS.DISK_ICON_ID );			--| LA RESSOURCE ICON PARTAGEE : NE PAS LA DETRUIRE (LA DETRUIRE

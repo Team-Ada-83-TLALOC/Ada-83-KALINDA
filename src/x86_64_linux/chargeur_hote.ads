@@ -1,0 +1,34 @@
+--	CHARGEUR_HOTE		CHARGEMENT D'UNE APPLICATION CONSTRUITE HORS DE KALINDA (DEMONSTRATEUR 4)
+--
+--	VERSION LINUX : L'APPLICATION EST UNE BIBLIOTHEQUE PARTAGEE DE L'HOTE (make_appli_x86_64_X11.sh), OUVERTE PAR
+--	dlopen. C'EST LA SEULE UNITE DU SYSTEME QUI CONNAISSE LES CONVENTIONS DE GNAT POUR LES NOMS DE SYMBOLES ; UN
+--	AUTRE COMPILATEUR (TLALOC) OU UN AUTRE FORMAT (RESSOURCE CODE) AURA SON PROPRE CHARGEUR AVEC LA MEME SPECIFICATION.
+
+with SYSTEM;
+--======================================================================================================================
+
+	package			CHARGEUR_HOTE		is
+
+--======================================================================================================================
+
+  type POINTS_D_ENTREE		is record
+				  INIT			: SYSTEM.ADDRESS;				--| ELABORATION DE L'APPLICATION
+				  PRINCIPAL		: SYSTEM.ADDRESS;				--| SON PROGRAMME PRINCIPAL, SANS PARAMETRE
+				  FINAL			: SYSTEM.ADDRESS;				--| SA FINALISATION
+				  BIBLIOTHEQUE		: SYSTEM.ADDRESS;				--| POUR LA DECHARGER (dlclose)
+				end record;
+
+  CHARGEMENT_IMPOSSIBLE		: exception;							--| LA RAISON EST ECRITE DANS LA CONSOLE
+
+  function CHARGE ( CHEMIN :STRING; NOM :STRING; BASE_TOC :SYSTEM.ADDRESS ) return POINTS_D_ENTREE;
+										--| OUVRE LA BIBLIOTHEQUE CHEMIN, ECRIT BASE_TOC
+										--| (ADRESSE DU DICTIONNAIRE DES TABLES DU SYSTEME)
+										--| DANS SON DISPATCH.BASE_TOC, ET REND LES POINTS
+										--| D'ENTREE DU PROGRAMME PRINCIPAL NOM
+
+  procedure DECHARGE ( E :POINTS_D_ENTREE );						--| APRES LA FINALISATION (E.FINAL) : LA BIBLIOTHEQUE
+										--| EST RETIREE DU PROCESSUS ; UN NOUVEAU LANCEMENT
+										--| LA RELIT (ELLE A PU ETRE RECONSTRUITE ENTRE-TEMPS)
+
+--======================================================================================================================
+end	CHARGEUR_HOTE;

@@ -973,6 +973,18 @@ text_io.put_line( "MOUNT DVI.INFO.NBOFALB " & ALB_OFS'IMAGE( DVI.INFO.NBOFALB ) 
 text_io.put_line( "MOUNT amap size " & natural'image( MAP'size ) );
 text_io.put_line( "MOUNT amap first " & ALB_OFS'image( MAP'first ) );
 text_io.put_line( "MOUNT amap last " & ALB_OFS'image( MAP'last ) );
+      declare											--| LE COMPTE DES BLOCS LIBRES EST RECALCULE SUR LA CARTE :
+        LIBRES	: ALB_SIZ	:= 0;									--| LES VOLUMES ANTERIEURS AU LOT 2D NE LE TENAIENT PAS
+      begin
+        for B in MAP'RANGE loop
+          if not MAP( B ) then LIBRES := LIBRES + 1; end if;
+        end loop;
+        if LIBRES /= VCB( VOL ).DSK_INFO.INFO.NBOFFREEALB then
+          TEXT_IO.PUT_LINE( "MOUNT blocs libres recomptes " & ALB_SIZ'IMAGE( LIBRES )
+                          & " (le volume en annoncait " & ALB_SIZ'IMAGE( VCB( VOL ).DSK_INFO.INFO.NBOFFREEALB ) & ")" );
+          VCB( VOL ).DSK_INFO.INFO.NBOFFREEALB := LIBRES;
+        end if;
+      end;
     end;
 text_io.put_line( "MOUNT amap bmap'size " & INTEGER'IMAGE( BMAP'size ) );
 

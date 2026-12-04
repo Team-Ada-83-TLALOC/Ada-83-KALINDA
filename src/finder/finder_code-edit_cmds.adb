@@ -203,10 +203,10 @@ begin
       declare
         NOM	: constant STRING	:= ANCIEN_NOM.S( 1 .. NATURAL( ANCIEN_NOM.LEN ) );
       begin
-        if FI.ICON_ID = TOOL_UTILS.DISK_ICON_ID then
+        if EST_VOLUME( ELT_EN_EDITION ) then
           FILES.RENAME( ":", NEW_NAME, ROOT_FOLDER( VOLUMES_DU_BUREAU( ELT_EN_EDITION.IDX ) ) );			--| UN VOLUME : ":" DANS SA RACINE
         else
-          FILES.RENAME( ':' & NOM, NEW_NAME, ELT_EN_EDITION.LST.all.all.E.FOLD );				--| UN ELEMENT PAR ":NOM" DANS LE DOSSIER DE SA LISTE
+          FILES.RENAME( ':' & NOM, NEW_NAME, DOSSIER_DE( ELT_EN_EDITION ) );					--| UN ELEMENT PAR ":NOM" DANS SON DOSSIER
         end if;
       exception
         when IO_EXCEPTIONS.USE_ERROR =>									--| NOM DEJA PRIS (dupFNErr) :
@@ -243,7 +243,7 @@ begin
       SET_W_TITLE ( FI.WIN, NEW_NAME );									--| IL FAUT CHANGER LE NOM DE SA FENETRE
     end if;
     if NOM_PRIS then										--| COMME LE FINDER : "CE NOM EST DEJA PRIS..."
-      DIALOGS.PARAM_TEXT( "Ce nom est deja pris. Veuillez en choisir un autre." );
+      DIALOGS.PARAM_TEXT( "Ce nom est d" & E_AIGU & "j" & A_GRAVE & " pris. Veuillez en choisir un autre." );
       declare
         INUTILE	: DIALOGS.ITEM_ID		:= DIALOGS.STOP_ALERT( -1 );
       begin

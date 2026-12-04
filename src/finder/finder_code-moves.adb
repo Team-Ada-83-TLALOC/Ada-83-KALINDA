@@ -57,7 +57,8 @@ begin
       else
         DESKTOP_LIST.all.all.T( N ).INFO.FLAGS( IS_OFF_LINE ) := TRUE;
       end if;
-      exit;
+												--| TOUS LES ELEMENTS DU VOLUME : LE SIEN ET CEUX POSES SUR LE
+												--| BUREAU (GRISES A L'EJECTION, RETIRES AU DEMONTAGE)
     end if;
   end loop;
   SET_PORT( SAVE_PORT );
@@ -65,11 +66,15 @@ end	EJECT_THROW_VOLUME;
    
 procedure			DEPLACE_ELEMENTS	( WP, WFINALE :WINDOW; HITPOINT, OFFSETPT :POINT )		--| HITPOINT : CLIC DANS LE PORT DE DEPART ; OFFSETPT : RELACHE
 is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
-  LS		: FLIST		:= CUR_LIST;							--| LISTE DE DEPART : CELLE QUE DRAG A PARCOURUE
-  LD		: FLIST		:= null;								--| LISTE D'ARRIVEE : BUREAU OU FENETRE DOSSIER
-  D		: constant POINT	:= OFFSETPT - HITPOINT;						--| DECALAGE DE DEPOT
-  CIBLE	: constant FELT_REF	:= CIBLE_DEPOT;								--| DOSSIER, VOLUME OU CORBEILLE SOUS LE POINT DE DEPOT
-  SAVE_PORT	: GRAF_PORT	:= GET_PORT;
+  LS		: FLIST			:= CUR_LIST;						--| LISTE DE DEPART : CELLE QUE DRAG A PARCOURUE
+  LD		: FLIST			:= null;							--| LISTE D'ARRIVEE : BUREAU OU FENETRE DOSSIER
+  D		: constant POINT		:= OFFSETPT - HITPOINT;					--| DECALAGE DE DEPOT
+  CIBLE		: constant FELT_REF		:= CIBLE_DEPOT;						--| DOSSIER, VOLUME OU CORBEILLE SOUS LE POINT DE DEPOT
+  SAVE_PORT	: GRAF_PORT		:= GET_PORT;
+  DEPLACES	: BOOLEAN			:= FALSE;							--| QUELQUE CHOSE EST PARTI (POUR LE MENU VIDER LA CORBEILLE)
+  DEMANDE		: BOOLEAN			:= FALSE;							--| "REMPLACER ?" N'EST POSE QU'UNE FOIS PAR DEPOT
+  REMPLACER	: BOOLEAN			:= FALSE;							--| SA REPONSE
+  ANNULE		: BOOLEAN			:= FALSE;							--| ANNULER : LE DEPOT S'ARRETE
 
   function PORT_DE ( L :FLIST ) return GRAF_PORT is							--| LE BUREAU EST TRACE DANS LE PORT DU GESTIONNAIRE
   begin
@@ -100,16 +105,16 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
     end if;
   end RECADRE;
 
-  procedure ENREGISTRE_LIEU ( EL :FELT_REF ) is								--| REPORTER LE NOUVEAU LIEU DANS LE CATALOGUE (FDLOCATION),
-    FOLD	: constant FOLDER	:= EL.LST.all.all.E.FOLD;							--| COMME LA FERMETURE DE FENETRE : "NOM:" POUR UN VOLUME DU
-    LIEU	: constant POINT	:= EL.LST.all.all.T( EL.IDX ).INFO.ICON_LOCUS;					--| BUREAU, ":NOM" DANS LE DOSSIER DE LA LISTE SINON
-    NOM		: constant STRING	:= EL.LST.all.all.T( EL.IDX ).NAME.S( 1 .. NATURAL( EL.LST.all.all.T( EL.IDX ).NAME.LEN ) );
+  procedure ENREGISTRE_LIEU ( EL :FELT_REF ) is								--| REPORTER LE NOUVEAU LIEU DANS LE CATALOGUE (FDLOCATION) :
+    FOLD		: constant FOLDER		:= DOSSIER_DE( EL );					--| ":" DANS SA RACINE POUR UN VOLUME, ":NOM" DANS SON DOSSIER
+    LIEU		: constant POINT		:= EL.LST.all.all.T( EL.IDX ).INFO.ICON_LOCUS;			--| SINON (LA RACINE POUR UN ELEMENT POSE SUR LE BUREAU)
+    NOM		: constant STRING		:= EL.LST.all.all.T( EL.IDX ).NAME.S( 1 .. NATURAL( EL.LST.all.all.T( EL.IDX ).NAME.LEN ) );
     FI		: FINFO;
   begin
-    if EL.LST.all.all.T( EL.IDX ).INFO.ICON_ID = TOOL_UTILS.TRASH_ICON_ID then					--| LA CORBEILLE DU BUREAU N'EST PAS UN ELEMENT DU DISQUE
+    if EL.LST.all.all.T( EL.IDX ).INFO.ICON_ID = TOOL_UTILS.TRASH_ICON_ID then				--| LA CORBEILLE DU BUREAU N'EST PAS UN ELEMENT DU DISQUE
       return;
     end if;
-    if FOLD = NO_FOLDER then										--| UN VOLUME : ":" DANS SA RACINE
+    if EST_VOLUME( EL ) then
       GET_F_INFO( ":", ROOT_FOLDER( VOLUMES_DU_BUREAU( EL.IDX ) ), FI );
       FI.ICON_LOCUS := LIEU;
       SET_F_INFO( ":", ROOT_FOLDER( VOLUMES_DU_BUREAU( EL.IDX ) ), FI );
@@ -122,62 +127,195 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
     when IO_EXCEPTIONS.NAME_ERROR => null;								--| ELEMENT DISPARU DU DISQUE : LE LIEU RESTE EN MEMOIRE
   end ENREGISTRE_LIEU;
 
-  procedure TRANSFERE ( VERS :FOLDER; LV :FLIST; PLACER :BOOLEAN ) is						--| PASSER LES ELEMENTS SELECTIONNES DE LS DANS LE DOSSIER VERS
-    DEPLACES	: BOOLEAN	:= FALSE;									--| (CAT_MOVE). LV : LA LISTE OUVERTE SUR VERS, OU null. PLACER :
-    COPIER	: BOOLEAN;									--| D'UN VOLUME A UN AUTRE : COPIE (COPIE_FICHIERS), L'ORIGINAL RESTE
-  begin												--| GARDER LA DISPOSITION AU POINT DE DEPOT, SINON PLACE LIBRE
-    if LS = DESKTOP_LIST or else LS.all.all.E.FOLD = VERS then						--| LES VOLUMES DU BUREAU NE SE DEPLACENT PAS (COPIE OU EJECTION,
-      return;											--| PLUS TARD) ; DEJA DANS CE DOSSIER : RIEN A FAIRE
+  procedure DETRUIT ( NOM :STRING; DANS :FOLDER ) is							--| DETRUIRE UN ELEMENT ET, POUR UN DOSSIER, TOUT SON CONTENU ;
+    CI		: constant CATINFO		:= GET_CAT_INFO( ":" & NOM, DANS );				--| POUR UN FICHIER, AUSSI SA PARTIE RESSOURCES "#NOM"
+    F		: FOLDER			:= DANS;
+  begin
+    if CI.ELTTYPE = FOLDER_ELT then
+      declare
+        CONTENU	: constant FOLDER		:= ACCESS_FOLDER( ":" & NOM, DANS );
+      begin
+        loop
+          declare
+            C	: CATINFO;
+          begin
+            begin
+              C := GET_CAT_INFO( ":", CONTENU, 1 );						--| TOUJOURS LE PREMIER : LE PRECEDENT VIENT D'ETRE DETRUIT
+            exception
+              when IO_EXCEPTIONS.END_ERROR => exit;
+            end;
+            DETRUIT( C.NAME.S( 1 .. NATURAL( C.NAME.LEN ) ), CONTENU );
+          end;
+        end loop;
+      end;
+    else
+      begin
+        CAT_DELETE( ":#" & NOM, F );
+      exception
+        when IO_EXCEPTIONS.NAME_ERROR => null;							--| PAS DE PARTIE RESSOURCES
+      end;
     end if;
-    COPIER := PARVOL( LS.all.all.E.FOLD ) /= PARVOL( VERS );
-    for NELT in LS.all.all.T'RANGE loop									--| PAS DE renames SUR LES ELEMENTS : LES ALLOCATIONS PEUVENT
-      if LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )							--| DEPLACER LES BLOCS DES LISTES. UN DOSSIER OUVERT (FENETRE
-         and then not LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE )						--| AFFICHEE) N'EST PAS DEPLACE
-         and then ( COPIER or else not LS.all.all.T( NELT ).INFO.FLAGS( OPENED ) ) then				--| (UN DOSSIER OUVERT PEUT ETRE COPIE)
-        declare
-          NOM		: constant STRING	:= LS.all.all.T( NELT ).NAME.S( 1 .. NATURAL( LS.all.all.T( NELT ).NAME.LEN ) );
-          FI		: FINFO;
-          NOUVEL	: FELT_REF;
-        begin
-          if COPIER then
-            COPIE_FICHIERS.COPIE( NOM, LS.all.all.E.FOLD, NOM, VERS );					--| MEME NOM ; USE_ERROR S'IL EST PRIS A L'ARRIVEE
-          else
-            CAT_MOVE( ":" & NOM, LS.all.all.E.FOLD, VERS );							--| LE DEPLACEMENT SUR LE DISQUE D'ABORD
-            INVALIDE( (LS, NELT) );									--| PLACE QUITTEE ; L'ELEMENT RESTE DANS LA LISTE DE DEPART,
-            LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )  := FALSE;						--| INVISIBLE : LES INDICES DES ELEMENTS (ET LES ORIGINES DES
-            LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE ) := TRUE;						--| FENETRES FILLES) NE BOUGENT PAS
-          end if;
-          GET_F_INFO( ":" & NOM, VERS, FI );
-          FI.FLAGS( SELECTED )      := FALSE;
-          FI.FLAGS( MOUSE_IS_OVER ) := FALSE;
-          if PLACER then
-            FI.ICON_LOCUS := LS.all.all.T( NELT ).INFO.ICON_LOCUS + D;
-          else
-            FI.ICON_LOCUS := (0, 0);									--| PLACE LIBRE CHOISIE A L'OUVERTURE DU DOSSIER
-          end if;
-          if LV /= null then										--| LE DOSSIER EST OUVERT : L'AJOUTER A SA FENETRE
-            ADD( FI, NOM, LV, NOUVEL );
-            if not PLACER then
-              LV.all.all.T( NOUVEL.IDX ).INFO.ICON_LOCUS :=
-                NEW_LOC_IN_LIST( LV, NOUVEL.IDX, ZONE_ICONES( PORT_DE( LV ).all.all.O.PORT_RECT ) );
-              FI.ICON_LOCUS := LV.all.all.T( NOUVEL.IDX ).INFO.ICON_LOCUS;
-            end if;
-            INVALIDE( NOUVEL );
-          end if;
-          SET_F_INFO( ":" & NOM, VERS, FI );								--| LE LIEU DANS LE DOSSIER D'ARRIVEE
-          DEPLACES := TRUE;
-        exception
-          when IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.NAME_ERROR => null;					--| REFUSE PAR FILES (NOM DEJA PRIS, DOSSIER DANS SA PROPRE
-        end;											--| DESCENDANCE, FICHIER OUVERT) : L'ELEMENT RESTE A SA PLACE
+    F := DANS;
+    CAT_DELETE( ":" & NOM, F );
+  end DETRUIT;
+
+  function CONTIENT ( ID :FOL_ID; F :FOLDER ) return BOOLEAN is						--| LE DOSSIER D'IDENTIFICATEUR ID EST-IL F OU UN DE SES
+    X		: FOLDER			:= F;							--| ASCENDANTS ? (REMPLACER UN DOSSIER QUI CONTIENT L'ELEMENT
+  begin												--| DEPLACE DETRUIRAIT CET ELEMENT)
+    for PROFONDEUR in 1 .. 64 loop									--| BORNE : UN CHEMIN QUI NE REMONTERAIT PAS
+      declare
+        CI	: constant CATINFO		:= GET_CAT_INFO( ":", X );					--| LE DOSSIER LUI-MEME, DANS SON PARENT
+      begin
+        if CI.IFOL = ID then
+          return TRUE;
+        end if;
+        if CI.IFOL = 1 then
+          return FALSE;
+        end if;
+        X := ACCESS_FOLDER( "::", X );
+      end;
+    end loop;
+    return TRUE;
+  exception
+    when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.END_ERROR => return TRUE;				--| DANS LE DOUTE, NE PAS REMPLACER
+  end CONTIENT;
+
+  procedure RETIRE ( LV :FLIST; NOM :STRING ) is							--| L'ELEMENT REMPLACE QUITTE LA FENETRE OUVERTE SUR LE DOSSIER
+  begin
+    if LV = null then
+      return;
+    end if;
+    for N in LV.all.all.T'RANGE loop
+      if not LV.all.all.T( N ).INFO.FLAGS( INVISIBLE )
+         and then LV.all.all.T( N ).NAME.S( 1 .. NATURAL( LV.all.all.T( N ).NAME.LEN ) ) = NOM then
+        INVALIDE( (LV, N) );
+        LV.all.all.T( N ).INFO.FLAGS( SELECTED )  := FALSE;
+        LV.all.all.T( N ).INFO.FLAGS( INVISIBLE ) := TRUE;
       end if;
     end loop;
-    RECADRE( LS );
-    RECADRE( LV );
-    if DEPLACES and then VERS = CORBEILLE_DE( PARVOL( VERS ) ) then						--| IL Y A DE QUOI VIDER LA CORBEILLE
-      ENABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( VIDE_CORBEILLE ) );
+  end RETIRE;
+
+  function OUVERT_DANS ( LV :FLIST; NOM :STRING ) return BOOLEAN is					--| L'ELEMENT DE CE NOM A UNE FENETRE OUVERTE
+  begin
+    if LV /= null then
+      for N in LV.all.all.T'RANGE loop
+        if not LV.all.all.T( N ).INFO.FLAGS( INVISIBLE )
+           and then LV.all.all.T( N ).NAME.S( 1 .. NATURAL( LV.all.all.T( N ).NAME.LEN ) ) = NOM then
+          return LV.all.all.T( N ).INFO.FLAGS( OPENED );
+        end if;
+      end loop;
     end if;
+    return FALSE;
+  end OUVERT_DANS;
+
+  function DEMANDE_REMPLACER return BOOLEAN is							--| COMME LE FINDER : "REMPLACER LES ELEMENTS DE MEME NOM ?"
+    ICN		: constant ICON_HDL		:= GET_ICON( TOOL_UTILS.CAUTION_ICON_ID );
+    DLG		: DIALOGS.DIALOG;
+    ITEM		: DIALOGS.ITEM_NUM;
+  begin
+    DIALOGS.PARAM_TEXT( "Remplacer les " & E_AIGU & "l" & E_AIGU & "ments de m" & E_CIRC & "me nom par ceux qui sont s" & E_AIGU & "lectionn" & E_AIGU & "s ?" );
+    DLG := DIALOGS.GET_NEW_DIALOG( -2 );
+    DIALOGS.DRAW_DIALOG( DLG );
+    PLOT_ICON( ( (H=> 20, V=> 10), (H=> 52, V=> 42) ), ICN );
+    ITEM := DIALOGS.MODAL_DIALOG( DLG );
+    DIALOGS.DISPOSE_DIALOG( DLG );
+    return DIALOGS."="( ITEM, DIALOGS.OK );
+  end DEMANDE_REMPLACER;
+
+  procedure TRANSFERE_UN ( NELT :FELT_IDX; VERS :FOLDER; LV :FLIST; PLACER, AU_BUREAU :BOOLEAN ) is	--| UN ELEMENT DE LS DANS LE DOSSIER VERS : DEPLACE (CAT_MOVE),
+    DE		: constant FOLDER		:= DOSSIER_DE( (LS, NELT) );					--| OU COPIE D'UN VOLUME A L'AUTRE (L'ORIGINAL RESTE). LV : LA
+    NOM		: constant STRING		:= LS.all.all.T( NELT ).NAME.S( 1 .. NATURAL( LS.all.all.T( NELT ).NAME.LEN ) );
+    COPIER	: constant BOOLEAN		:= PARVOL( DE ) /= PARVOL( VERS );				--| LISTE OUVERTE SUR VERS (OU null) ; PLACER : AU POINT DE
+    SUR_PLACE	: constant BOOLEAN		:= DE = VERS;						--| DEPOT ; AU_BUREAU : POSE SUR LE BUREAU (RANGE DANS LA RACINE
+    FI		: FINFO;										--| DE SON VOLUME, MARQUE ON_DESK, SON DOSSIER D'ORIGINE NOTE)
+    NOUVEL	: FELT_REF;
+  begin
+    if ANNULE
+       or else ( SUR_PLACE and then LS /= DESKTOP_LIST and then not AU_BUREAU )			--| DEJA DANS CE DOSSIER : RIEN A FAIRE
+       or else ( LS.all.all.T( NELT ).INFO.FLAGS( OPENED ) and then not COPIER ) then		--| UN DOSSIER OUVERT NE SE DEPLACE PAS (IL PEUT ETRE COPIE)
+      return;
+    end if;
+
+    if not SUR_PLACE then
+      NOM_PRIS:
+      declare
+        CI	: CATINFO;
+      begin
+        CI := GET_CAT_INFO( ":" & NOM, VERS );							--| NAME_ERROR : LE NOM EST LIBRE A L'ARRIVEE
+        if not DEMANDE then
+          DEMANDE   := TRUE;
+          REMPLACER := DEMANDE_REMPLACER;
+          ANNULE    := not REMPLACER;
+        end if;
+        if not REMPLACER
+           or else OUVERT_DANS( LV, NOM )							--| PAS UN DOSSIER QUI A SA FENETRE,
+           or else ( CI.ELTTYPE = FOLDER_ELT and then not COPIER and then CONTIENT( CI.IFOL, DE ) ) then	--| NI UN DOSSIER QUI CONTIENT L'ELEMENT
+          return;
+        end if;
+        DETRUIT( NOM, VERS );
+        RETIRE( LV, NOM );
+      exception
+        when IO_EXCEPTIONS.NAME_ERROR => null;
+      end NOM_PRIS;
+    end if;
+
+    if COPIER then
+      COPIE_FICHIERS.COPIE( NOM, DE, NOM, VERS );
+    else
+      if not SUR_PLACE then
+        CAT_MOVE( ":" & NOM, DE, VERS );								--| LE DEPLACEMENT SUR LE DISQUE D'ABORD
+      end if;
+      INVALIDE( (LS, NELT) );										--| PLACE QUITTEE ; L'ELEMENT RESTE DANS LA LISTE DE DEPART,
+      LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )  := FALSE;					--| INVISIBLE : LES INDICES DES ELEMENTS (ET LES ORIGINES DES
+      LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE ) := TRUE;					--| FENETRES FILLES) NE BOUGENT PAS
+      if LS = DESKTOP_LIST then
+        VOLUMES_DU_BUREAU( NELT ) := NO_VOLUME;
+      end if;
+    end if;
+    GET_F_INFO( ":" & NOM, VERS, FI );
+    FI.FLAGS( SELECTED )      := FALSE;
+    FI.FLAGS( MOUSE_IS_OVER ) := FALSE;
+    FI.FLAGS( ON_DESK )       := AU_BUREAU;
+    if AU_BUREAU then											--| LE DOSSIER D'ORIGINE (POUR LE RANGER PLUS TARD, COMME LE
+      begin												--| "PUT AWAY" DU FINDER)
+        FI.AWAY_FROM := GET_CAT_INFO( ":", DE ).IFOL;
+      exception
+        when IO_EXCEPTIONS.NAME_ERROR => FI.AWAY_FROM := 1;
+      end;
+    end if;
+    if PLACER then
+      FI.ICON_LOCUS := LS.all.all.T( NELT ).INFO.ICON_LOCUS + D;
+    else
+      FI.ICON_LOCUS := (0, 0);										--| PLACE LIBRE CHOISIE A L'OUVERTURE DU DOSSIER
+    end if;
+    if LV /= null then											--| LE DOSSIER EST OUVERT (OU LE BUREAU) : L'Y AJOUTER
+      ADD( FI, NOM, LV, NOUVEL );
+      if LV = DESKTOP_LIST then
+        VOLUMES_DU_BUREAU( NOUVEL.IDX ) := PARVOL( VERS );
+      end if;
+      if not PLACER then
+        LV.all.all.T( NOUVEL.IDX ).INFO.ICON_LOCUS :=
+          NEW_LOC_IN_LIST( LV, NOUVEL.IDX, ZONE_ICONES( PORT_DE( LV ).all.all.O.PORT_RECT ) );
+        FI.ICON_LOCUS := LV.all.all.T( NOUVEL.IDX ).INFO.ICON_LOCUS;
+      end if;
+      INVALIDE( NOUVEL );
+    end if;
+    SET_F_INFO( ":" & NOM, VERS, FI );									--| LE LIEU DANS LE DOSSIER D'ARRIVEE
+    DEPLACES := TRUE;
   exception
-    when IO_EXCEPTIONS.NAME_ERROR => null;								--| VOLUME SANS CORBEILLE
+    when IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.NAME_ERROR => null;					--| REFUSE PAR FILES (DOSSIER DANS SA PROPRE DESCENDANCE,
+  end TRANSFERE_UN;											--| FICHIER OUVERT) : L'ELEMENT RESTE A SA PLACE
+
+  procedure TRANSFERE ( VERS :FOLDER; LV :FLIST; PLACER, AU_BUREAU :BOOLEAN ) is			--| LES ELEMENTS SELECTIONNES DE LS (NI VOLUMES NI CORBEILLE)
+  begin												--| VERS LE DOSSIER VERS. PAS DE renames SUR LES ELEMENTS : LES
+    for NELT in LS.all.all.T'RANGE loop									--| ALLOCATIONS PEUVENT DEPLACER LES BLOCS DES LISTES
+      if LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )
+         and then not LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE )
+         and then not EST_VOLUME( (LS, NELT) )
+         and then LS.all.all.T( NELT ).INFO.ICON_ID /= TOOL_UTILS.TRASH_ICON_ID then
+        TRANSFERE_UN( NELT, VERS, LV, PLACER, AU_BUREAU );
+      end if;
+    end loop;
   end TRANSFERE;
 
 begin
@@ -186,31 +324,34 @@ begin
   end if;
 
   if CIBLE.LST /= null then										--| DEPOT SUR UN DOSSIER, UN VOLUME OU LA CORBEILLE (FERMES OU
-    declare											--| OUVERTS)
-      NOM		: constant STRING	:= CIBLE.LST.all.all.T( CIBLE.IDX ).NAME.S( 1 .. NATURAL( CIBLE.LST.all.all.T( CIBLE.IDX ).NAME.LEN ) );
-      LV		: constant FLIST	:= LISTE_OUVERTE( CIBLE );
+    declare												--| OUVERTS, DANS UNE FENETRE OU SUR LE BUREAU)
+      NOM		: constant STRING		:= CIBLE.LST.all.all.T( CIBLE.IDX ).NAME.S( 1 .. NATURAL( CIBLE.LST.all.all.T( CIBLE.IDX ).NAME.LEN ) );
+      LV		: constant FLIST		:= LISTE_OUVERTE( CIBLE );
     begin
-      if CIBLE.LST = DESKTOP_LIST then
-        if CIBLE.LST.all.all.T( CIBLE.IDX ).INFO.ICON_ID = TOOL_UTILS.TRASH_ICON_ID then
-          if LS /= DESKTOP_LIST then									--| CHAQUE ELEMENT VA DANS LA CORBEILLE DE SON VOLUME
-            TRANSFERE( CORBEILLE_DE( PARVOL( LS.all.all.E.FOLD ) ), LV, FALSE );
-          else											--| DES VOLUMES DU BUREAU JETES A LA CORBEILLE : EJECTES ET
-            for NELT in LS.all.all.T'RANGE loop								--| DEMONTES (LEUR ICONE DISPARAIT)
-              if LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )
-                 and then not LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE )
-                 and then LS.all.all.T( NELT ).INFO.ICON_ID /= TOOL_UTILS.TRASH_ICON_ID then
-                EJECT_THROW_VOLUME( VOLUMES_DU_BUREAU( NELT ), EJECT => TRUE, UNMOUNT => TRUE );
-              end if;
-            end loop;
+      if CIBLE.LST = DESKTOP_LIST and then CIBLE.LST.all.all.T( CIBLE.IDX ).INFO.ICON_ID = TOOL_UTILS.TRASH_ICON_ID then
+        for NELT in LS.all.all.T'RANGE loop								--| LA CORBEILLE : CHAQUE ELEMENT VA DANS CELLE DE SON VOLUME ;
+          if LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )						--| UN VOLUME DU BUREAU EST EJECTE ET DEMONTE (SON ICONE
+             and then not LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE )					--| DISPARAIT)
+             and then LS.all.all.T( NELT ).INFO.ICON_ID /= TOOL_UTILS.TRASH_ICON_ID then
+            if EST_VOLUME( (LS, NELT) ) then
+              EJECT_THROW_VOLUME( VOLUMES_DU_BUREAU( NELT ), EJECT => TRUE, UNMOUNT => TRUE );
+            else
+              begin
+                TRANSFERE_UN( NELT, CORBEILLE_DE( PARVOL( DOSSIER_DE( (LS, NELT) ) ) ), LV, FALSE, FALSE );
+              exception
+                when IO_EXCEPTIONS.NAME_ERROR => null;						--| VOLUME SANS CORBEILLE
+              end;
+            end if;
           end if;
-        else
-          TRANSFERE( ROOT_FOLDER( VOLUMES_DU_BUREAU( CIBLE.IDX ) ), LV, FALSE );				--| SUR UN VOLUME : DANS SA RACINE
-        end if;
+        end loop;
+      elsif EST_VOLUME( CIBLE ) then
+        TRANSFERE( ROOT_FOLDER( VOLUMES_DU_BUREAU( CIBLE.IDX ) ), LV, FALSE, FALSE );		--| SUR UN VOLUME : DANS SA RACINE
       else
-        TRANSFERE( ACCESS_FOLDER( ":" & NOM, CIBLE.LST.all.all.E.FOLD ), LV, FALSE );
+        TRANSFERE( ACCESS_FOLDER( ":" & NOM, DOSSIER_DE( CIBLE ) ), LV, FALSE, FALSE );		--| SUR UN DOSSIER (D'UNE FENETRE OU POSE SUR LE BUREAU)
       end if;
+      RECADRE( LV );
     exception
-      when IO_EXCEPTIONS.NAME_ERROR => null;								--| CORBEILLE OU DOSSIER INTROUVABLE
+      when IO_EXCEPTIONS.NAME_ERROR => null;								--| DOSSIER INTROUVABLE
     end;
 
   else
@@ -229,11 +370,34 @@ begin
           ENREGISTRE_LIEU( (LS, NELT) );
         end if;
       end loop;
-      RECADRE( LS );
 
-    elsif LD /= null and then LD /= DESKTOP_LIST then							--| DANS LA FENETRE D'UN AUTRE DOSSIER (OU DE LA CORBEILLE) :
-      TRANSFERE( LD.all.all.E.FOLD, LD, TRUE );								--| LES ELEMENTS Y SONT POSES AU POINT DE DEPOT
-    end if;											--| (POSER SUR LE BUREAU UN ELEMENT D'UNE FENETRE : PLUS TARD)
+    elsif LD = DESKTOP_LIST then									--| POSER SUR LE BUREAU LES ELEMENTS D'UNE FENETRE : ILS SONT
+      TRANSFERE( ROOT_FOLDER( PARVOL( LS.all.all.E.FOLD ) ), DESKTOP_LIST, TRUE, TRUE );		--| RANGES DANS LA RACINE DE LEUR VOLUME, MARQUES ON_DESK
+
+    elsif LD /= null then										--| DANS LA FENETRE D'UN AUTRE DOSSIER (OU DE LA CORBEILLE) :
+      TRANSFERE( LD.all.all.E.FOLD, LD, TRUE, FALSE );							--| LES ELEMENTS Y SONT POSES AU POINT DE DEPOT
+    end if;
+  end if;
+
+  RECADRE( LS );
+  RECADRE( LD );
+  if DEPLACES then
+    declare
+      V		: VOLUME			:= FIRST_VOLUME;
+    begin
+      while V /= NO_VOLUME loop										--| IL Y A PEUT-ETRE DE QUOI VIDER LA CORBEILLE
+        begin
+          declare
+            C	: constant CATINFO		:= GET_CAT_INFO( ":", CORBEILLE_DE( V ), 1 );			--| END_ERROR : CORBEILLE VIDE
+          begin
+            ENABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( VIDE_CORBEILLE ) );
+          end;
+        exception
+          when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.END_ERROR => null;
+        end;
+        V := NEXT_VOL( V );
+      end loop;
+    end;
   end if;
   SET_PORT( SAVE_PORT );
 end	DEPLACE_ELEMENTS;

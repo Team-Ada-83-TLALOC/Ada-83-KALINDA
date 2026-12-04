@@ -7,46 +7,46 @@ separate ( FINDER_CODE )
 --======================================================================================================================
 
   CHN_FICHIER		: constant STRING	:=							--| CHAINE  DE L ENTETE DE MENU FICHIER
-    		"File";
+    		"Fichier";
   CHN_MENU_FICHIER		: constant STRING	:=							--| CHAINE DEFINITION DU MENU FICHIER
-      		"New Folder"	& "/N(;"
-      	&	"Open"		& "/O(;"
-      	&	"Close"		& "/W(;"
+      		"Nouveau dossier"	& "/N(;"
+      	&	"Ouvrir"		& "/O(;"
+      	&	"Fermer"		& "/W(;"
       	&	"#;"
-      	&	"Informations"	& "/I(;"
-      	&	"Duplicate"	& "/D(;"
+      	&	"Lire les informations"	& "/I(;"
+      	&	"Dupliquer"	& "/D(;"
       	&	"#;"
-      	&	"Search"		& "/F(;"
+      	&	"Rechercher"	& "/F(;"
       	&	"#;"
-      	&	"Print Format;"
-      	&	"Print"		& "/P("
+      	&	"Format d'impression;"
+      	&	"Imprimer"	& "/P("
 	;
 
   CHN_EDITION		: constant STRING	:=							--| CHAINE DE L ENTETE DE MENU EDITION
-      		"Edition";
+      		"Edition";									--| PAS DE E MAJUSCULE ACCENTUE DANS CHICAGO
   CHN_MENU_EDITION		: constant STRING	:=							--| CHAINE DEFINITION DU MENU EDITION
-      		"Cancel"		& "/Z(;"
+      		"Annuler"		& "/Z(;"
       	&	"#;"
-      	&	"Cut"		& "/X(;"
-      	&	"Copy"		& "/C(;"
-      	&	"Paste"		& "/V(;"
-      	&	"Erase"		& "(;"
-      	&	"Select All"	& "/A(;"
+      	&	"Couper"		& "/X(;"
+      	&	"Copier"		& "/C(;"
+      	&	"Coller"		& "/V(;"
+      	&	"Effacer"		& "(;"
+      	&	"Tout s" & E_AIGU & "lectionner"	& "/A(;"
       	&	"#;"
-      	&	"Clipboard"
+      	&	"Presse-papiers"
 	;
 
   CHN_RANGEMENT		: constant STRING	:=							--| CHAINE DE L ENTETE DE MENU RANGEMENT
-      		"Cleanup";
+      		"Rangement";
   CHN_MENU_RANGEMENT	: constant STRING	:=							--| CHAINE DEFINITION DU MENU RANGEMENT
-      		"Clean window"	& "(;"
-      	&	"Empty trash..."	& "(;"
+      		"Ranger la fen" & E_CIRC & "tre"	& "(;"
+      	&	"Vider la Corbeille..."	& "(;"
       	&	"#;"
-      	&	"Eject"		& "/E(;"
-      	&	"Initialize"	& "(;"
+      	&	"Ejecter"		& "/E(;"
+      	&	"Initialiser..."	& "(;"
       	&	"#;"
-      	&	"Restart"		& ";"
-      	&	"Shutdown"
+      	&	"Red" & E_AIGU & "marrer;"
+      	&	"Eteindre"
 	;
 
 
@@ -67,7 +67,7 @@ end	DISPOSE_ALL_MENUS;
 
   
 begin
-  DESK_MBAR := GET_MENU_BAR;										--| RECOPIE DE LA BARRE SYSTEME MINIMALE (APPLI ET SYSTEME "POMME")
+  DESK_MBAR := GET_MENU_BAR;										--| RECOPIE DE LA BARRE SYSTEME MINIMALE (PROGRAMME ET SYSTEME "PLUME")
   SET_MENU_BAR( DESK_MBAR );										--| SE METTRE SUR CETTE COPIE
 
   M_FICHIER := NEW_MENU( ELT_MENU_BUREAU'POS( MENU_FICHIER ), CHN_FICHIER );					--| CREER LE MENU FICHIER
