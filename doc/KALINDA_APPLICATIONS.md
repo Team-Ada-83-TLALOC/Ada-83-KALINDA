@@ -95,7 +95,7 @@ Le modèle est celui de MultiFinder : **coopératif**. Une seule tâche tient le
 - **Événements de passage.** Un programme qui passe derrière reçoit `EN_ARRIERE_PLAN`, celui qui passe devant reçoit `EN_AVANT_PLAN`. Une application peut les ignorer.
 - **Un seul exemplaire.** Une application ne tourne qu'une fois. La relancer (double-clic, Ouvrir), ou lancer une copie qui désigne la même bibliothèque, ramène celle qui tourne au premier plan. Les documents ouverts alors lui sont donnés par `OPEN_EVENT` (avec `APP_OPEN` ou `APP_PRINT`) : une application à plusieurs documents, comme un traitement de texte, les ouvre tous dans le même exemplaire.
 - **Fin.** Quand une application se termine, au premier plan ou derrière, ses fenêtres disparaissent et le programme le plus récemment quitté revient devant. Le Bureau signale ensuite une fin sur exception par une alerte.
-- **Éteindre** demande leur fin aux programmes ouverts **un par un** (`STOP_EVENT`), comme le Finder de MultiFinder : chacun passe d'abord au premier plan, pour pouvoir poser sa question. Quand ils ont tous fini, KALINDA s'arrête. Un programme qui refuse (`CANCEL_SHUTDOWN`) fait renoncer à éteindre. Si un programme ne s'est pas terminé au bout de cinq secondes, une alerte du Bureau le nomme : OK impose sa fin (à son prochain `GET_NEXT_EVENT`, comme un `EXIT_TO_SHELL`), Annuler renonce à éteindre. Le temps passé dans un dialogue modal ne compte pas : le programme parle à l'utilisateur. La demande n'est d'ailleurs rendue qu'en dehors d'un dialogue modal, où elle serait perdue. Bonjour pose une question (OK : quitter, Annuler : ne pas éteindre) ; avec la touche I, il ignore la demande, pour montrer la fin imposée.
+- **Éteindre** demande leur fin aux programmes ouverts **un par un** (`STOP_EVENT`), comme le Finder de MultiFinder : chacun passe d'abord au premier plan, pour pouvoir poser sa question. Quand ils ont tous fini, KALINDA s'arrête. Un programme qui refuse (`CANCEL_SHUTDOWN`) fait renoncer à éteindre. Si un programme ne s'est pas terminé au bout de cinq secondes, une alerte du Bureau le nomme : OK impose sa fin (à son prochain `GET_NEXT_EVENT`, comme un `EXIT_TO_SHELL`), Annuler renonce à éteindre. Le temps passé dans un dialogue modal ne compte pas : le programme parle à l'utilisateur. La demande n'est d'ailleurs rendue qu'en dehors d'un dialogue modal, où elle serait perdue. Bonjour pose une question (OK : quitter, Annuler : ne pas éteindre) ; avec la touche I, il ignore la demande, pour montrer la fin imposée. Pendant la question, son filtre retrace sa fenêtre (touche F : hors service).
 - **Barre des menus.** Chacun a la sienne : l'écran montre celle du programme au premier plan.
 
 ## 7. Les accessoires de bureau : le menu plume
@@ -117,6 +117,8 @@ Les opérations du Bureau traitent les deux parties d'un fichier, la partie donn
 - vider la Corbeille.
 
 Le type, le créateur et la taille mémoire suivent. Une copie d'application désigne **la même bibliothèque** de l'hôte. Une copie de document s'ouvre avec la même application. Dupliquer pose la copie en léger décalage de l'original (16 points en bas à droite).
+
+**Un dossier ouvert se range aussi**, comme dans le Finder. Rangé dans un dossier que le Bureau montre (une fenêtre ouverte, ou le bureau lui-même), il garde sa fenêtre. Rangé dans un dossier fermé ou jeté à la Corbeille, ses fenêtres se ferment, les filles d'abord. Il en va de même quand c'est un programme qui le déplace (`CAT_MOVE`) : le Bureau le voit au changement du catalogue.
 
 ## 9. Ouvrir et enregistrer : Standard File
 
@@ -170,7 +172,7 @@ Bonjour s'en sert : « Ouvrir... » (Commande-O) lit un document TEXT, « Enregi
 
 **Le volume d'une application qui tourne** ne s'éjecte pas, ne se jette pas à la Corbeille et ne s'initialise pas : sa partie ressources y est ouverte. Le Bureau le dit par une alerte.
 
-**Dialogues et alertes dans une application.** `MODAL_DIALOG` et les alertes s'appellent sans filtre (`SYSTEM.NULL_ADDRESS`, ou la valeur par défaut) : le filtre standard est pris, comme avec un `filterProc` nul sur le Macintosh. Pendant le dialogue, les mises à jour des autres fenêtres du programme sont différées : elles reviennent à sa fin.
+**Dialogues et alertes dans une application.** `MODAL_DIALOG` et les alertes s'appellent sans filtre (`SYSTEM.NULL_ADDRESS`, ou la valeur par défaut) : le filtre standard est pris, comme avec un `filterProc` nul sur le Macintosh. Pendant le dialogue, les mises à jour des autres fenêtres du programme sont différées : elles reviennent à sa fin. Pour les retracer tout de suite, le programme donne son propre filtre, une procédure **de niveau bibliothèque** (elle est appelée par son adresse, sans lien statique : une procédure imbriquée ne verrait pas les variables de son englobant). Sur la mise à jour d'une de ses fenêtres, le filtre la trace (`BEGIN_UPDATE` … `END_UPDATE`) et rend faux : le dialogue continue, et rien n'est retracé une seconde fois à la fin. Un filtre remplace le filtre standard : il traite aussi la touche Retour (OK). C'est ce que fait Bonjour pour sa question d'arrêt (paquetage `BONJOUR_FENETRE`, procédure `FILTRE`) ; la touche F le met hors service, pour comparer.
 
 ## Limites actuelles
 

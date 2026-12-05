@@ -18,10 +18,13 @@
 --	LOT 5F : A LA DEMANDE DE FIN DU BUREAU, BONJOUR DEMANDE CONFIRMATION, COMME UNE APPLICATION QUI AURAIT UN
 --	DOCUMENT A ENREGISTRER : OK, IL SE TERMINE ; ANNULER, IL RESTE ET LE BUREAU RENONCE A ETEINDRE (CANCEL_SHUTDOWN).
 --	LA TOUCHE I LUI FAIT IGNORER LA DEMANDE (LE COMPORTEMENT DU LOT 5B) : LE BUREAU DOIT ALORS IMPOSER SA FIN.
+--	LOT 5G : LA FENETRE ET CE QU'ELLE MONTRE PASSENT DANS LE PAQUETAGE BONJOUR_FENETRE, POUR QUE LA QUESTION D'ARRET
+--	AIT UN FILTRE (FILTRE) QUI RETRACE LA FENETRE PENDANT LE DIALOGUE, AU LIEU D'ATTENDRE SA FIN ; LA TOUCHE F
+--	LE MET EN SERVICE OU HORS SERVICE.
 
 with UNCHECKED_CONVERSION, SYSTEM;
-with CALENDAR, TYPES, MEMORY, KALINDA, COMPTEUR;
-use  TYPES, KALINDA;
+with CALENDAR, TYPES, MEMORY, KALINDA, COMPTEUR, BONJOUR_FENETRE;
+use  TYPES, KALINDA, BONJOUR_FENETRE;
 
 	procedure		BONJOUR			is
 
@@ -30,58 +33,14 @@ use  TYPES, KALINDA;
   function TO_WINDOW		is new UNCHECKED_CONVERSION( MEMORY.HDL, WINDOW );
 
   CADRE				: constant RECT		:= ( TOP_LEFT=> ( H=> 150, V=> 110 ), BOT_RIGHT=> ( H=> 510, V=> 338 ) );
-  W				: WINDOW;
   E				: EVENT_RECORD;
   FINI				: BOOLEAN		:= FALSE;
-  NB_DOCS			: NATURAL		:= 0;
   MESSAGE_RECU		: APP_MESSAGE		:= APP_OPEN;
-  DOC_NOM			: FILNAM;
-  DOC_TEXTE			: STRING( 1 .. 50 )	:= ( others => ' ' );
-  DOC_LONGUEUR			: NATURAL		:= 0;
-  IGNORE_ARRET			: BOOLEAN		:= FALSE;			--| LOT 5F : TOUCHE I
 
   procedure LIS			is new FILES.INPUT( CHARACTER );
   procedure ECRIS		is new FILES.OUTPUT( CHARACTER );
   FICHIER			: MENUS.MENU;
   MENU_FICHIER			: constant MENUS.MENU_ID	:= 3;				--| APRES LE MENU DES PROGRAMMES ET LA PLUME
-
-
-  function IMAGE ( N :NATURAL ) return STRING is
-    I				: constant STRING	:= NATURAL'IMAGE( N );
-  begin
-    return I( 2 .. I'LAST );
-  end IMAGE;
-
-
-  procedure LIGNE ( V :SHORT; S :STRING ) is
-  begin
-    MOVE_TO( ( H=> 16, V=> V ) );
-    DRAW_STRING( S );
-  end LIGNE;
-
-
-  procedure DESSINE is
-  begin
-    LIGNE(  24, "Bonjour ! Je suis une application charg" & E_AIGU & "e" );
-    LIGNE(  42, "depuis l'h" & O_CIRC & "te, lancement num" & E_AIGU & "ro " & IMAGE( COMPTEUR.LANCEMENTS ) & "." );
-    LIGNE(  60, "Ma zone : " & IMAGE( NATURAL( MEMORY."/"( MEMORY.FREE_MEM, 1024 ) ) ) & " Ko libres." );
-    LIGNE(  90, "Clic dans la fen" & E_CIRC & "tre ou Commande-Q : fin normale." );
-    LIGNE( 108, "Case de fermeture : EXIT_TO_SHELL." );
-    LIGNE( 126, "Touche E : exception non trait" & E_AIGU & "e." );
-    if IGNORE_ARRET then
-      LIGNE( 144, "Demande de fin du Bureau : ignor" & E_AIGU & "e (touche I)." );
-    else
-      LIGNE( 144, "Demande de fin du Bureau : question (touche I)." );
-    end if;
-    LIGNE( 162, "Commande-O : ouvrir, Commande-S : enregistrer." );
-    if NB_DOCS = 0 then
-      LIGNE( 192, "Aucun document." );
-    else
-      LIGNE( 192, "Document : " & DOC_NOM.S( 1 .. NATURAL( DOC_NOM.LEN ) )
-                  & " (" & IMAGE( NB_DOCS ) & " en tout)" );
-      LIGNE( 210, '"' & DOC_TEXTE( 1 .. DOC_LONGUEUR ) & '"' );
-    end if;
-  end DESSINE;
 
 
   procedure LIS_FICHIER ( NOM :FILNAM; DOSSIER :FILES.FOLDER ) is			--| LA PREMIERE LIGNE D'UN DOCUMENT (LOT 5D : COMMUNE
@@ -209,7 +168,7 @@ use  TYPES, KALINDA;
     DLG := GET_NEW_DIALOG( -2 );
     DRAW_DIALOG( DLG );
     TOOL_UTILS.PLOT_ICON( ( ( H=> 20, V=> 10 ), ( H=> 52, V=> 42 ) ), TOOL_UTILS.GET_ICON( TOOL_UTILS.CAUTION_ICON_ID ) );
-    ITEM := MODAL_DIALOG( DLG );
+    ITEM := MODAL_DIALOG( DLG, FILTRE'ADDRESS );								--| LOT 5G : LE FILTRE DE BONJOUR_FENETRE
     DISPOSE_DIALOG( DLG );
     if ITEM = OK then
       FINI := TRUE;
@@ -263,10 +222,7 @@ begin
     case E.WHAT is
     when UPDATE_EVENT =>
       if TO_WINDOW( E.MESSAGE ) = W then							--| LES MISES A JOUR DES FENETRES DU BUREAU
-        BEGIN_UPDATE( W );									--| ATTENDRONT LE RETOUR AU BUREAU
-        ERASE_RECT( PORT_OF( W ).all.all.O.PORT_RECT );					--| LOT 5E : EFFACER AVANT DE TRACER (LIMITE A LA
-        DESSINE;										--| REGION A METTRE A JOUR) : LE TEXTE CHANGE
-        END_UPDATE( W );
+        METS_A_JOUR;										--| ATTENDRONT LE RETOUR AU BUREAU
       end if;
     when MOUSE_DOWN =>
       declare
@@ -293,6 +249,9 @@ begin
         EXCEPTION_VOLONTAIRE( E.VALUE );
       elsif E.VALUE mod 256 = CHARACTER'POS( 'i' ) or E.VALUE mod 256 = CHARACTER'POS( 'I' ) then
         IGNORE_ARRET := not IGNORE_ARRET;						--| LOT 5F : REPONDRE OU NON A LA DEMANDE DE FIN
+        INVAL_RECT( PORT_OF( W ).all.all.O.PORT_RECT );
+      elsif E.VALUE mod 256 = CHARACTER'POS( 'f' ) or E.VALUE mod 256 = CHARACTER'POS( 'F' ) then
+        RETRACE := not RETRACE;									--| LOT 5G : LE FILTRE DE LA QUESTION D'ARRET
         INVAL_RECT( PORT_OF( W ).all.all.O.PORT_RECT );
       end if;
     when OPEN_EVENT =>									--| DES DOCUMENTS ARRIVENT (LOT 5B)

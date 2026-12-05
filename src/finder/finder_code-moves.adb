@@ -228,10 +228,10 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
     FI		: FINFO;										--| DE SON VOLUME, MARQUE ON_DESK, SON DOSSIER D'ORIGINE NOTE)
     NOUVEL	: FELT_REF;
     RESSOURCES_PARTIES		: BOOLEAN			:= FALSE;					--| "#NOM" DEJA DEPLACEE (LOT 5C)
+    OUVERT			: BOOLEAN			:= FALSE;					--| LOT 5G : UN DOSSIER OUVERT QUI GARDE SA FENETRE
   begin
     if ANNULE
-       or else ( SUR_PLACE and then LS /= DESKTOP_LIST and then not AU_BUREAU )			--| DEJA DANS CE DOSSIER : RIEN A FAIRE
-       or else ( LS.all.all.T( NELT ).INFO.FLAGS( OPENED ) and then not COPIER ) then		--| UN DOSSIER OUVERT NE SE DEPLACE PAS (IL PEUT ETRE COPIE)
+       or else ( SUR_PLACE and then LS /= DESKTOP_LIST and then not AU_BUREAU ) then				--| DEJA DANS CE DOSSIER : RIEN A FAIRE
       return;
     end if;
 
@@ -280,11 +280,23 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
             raise;
         end;
       end if;
-      INVALIDE( (LS, NELT) );										--| PLACE QUITTEE ; L'ELEMENT RESTE DANS LA LISTE DE DEPART,
-      LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )  := FALSE;					--| INVISIBLE : LES INDICES DES ELEMENTS (ET LES ORIGINES DES
-      LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE ) := TRUE;					--| FENETRES FILLES) NE BOUGENT PAS
-      if LS = DESKTOP_LIST then
-        VOLUMES_DU_BUREAU( NELT ) := NO_VOLUME;
+      if LS.all.all.T( NELT ).INFO.FLAGS( OPENED ) then							--| LOT 5G : UN DOSSIER OUVERT SE DEPLACE, COMME DANS LE
+        OUVERT := LV /= null and then LV /= TRASH_LIST;							--| FINDER (IL ETAIT REFUSE). RANGE DANS UN DOSSIER QUE LE
+        while not OUVERT and then LISTE_OUVERTE( (LS, NELT) ) /= null loop					--| BUREAU MONTRE, IL GARDE SA FENETRE (REATTACHE, PLUS
+          declare											--| BAS) ; DANS UN DOSSIER FERME OU DANS LA CORBEILLE,
+            F		: WINDOW		:= FENETRE_FEUILLE( LS.all.all.T( NELT ).INFO.WIN );		--| SES FENETRES SE FERMENT, LES FILLES D'ABORD
+          begin
+            EXEC_FERMETURE( F, TRUE );
+          end;
+        end loop;
+      end if;
+      if not OUVERT then
+        INVALIDE( (LS, NELT) );									--| PLACE QUITTEE ; L'ELEMENT RESTE DANS LA LISTE DE DEPART,
+        LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )  := FALSE;						--| INVISIBLE : LES INDICES DES ELEMENTS (ET LES ORIGINES DES
+        LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE ) := TRUE;						--| FENETRES FILLES) NE BOUGENT PAS
+        if LS = DESKTOP_LIST then
+          VOLUMES_DU_BUREAU( NELT ) := NO_VOLUME;
+        end if;
       end if;
     end if;
     GET_F_INFO( ":" & NOM, VERS, FI );
@@ -303,7 +315,10 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
     else
       FI.ICON_LOCUS := (0, 0);										--| PLACE LIBRE CHOISIE A L'OUVERTURE DU DOSSIER
     end if;
-    if LV /= null then											--| LE DOSSIER EST OUVERT (OU LE BUREAU) : L'Y AJOUTER
+    if OUVERT then											--| LOT 5G : L'ELEMENT PASSE DANS LV AVEC SA FENETRE (UNE
+      REATTACHE( (LS, NELT), LV, NOM, FI, NOUVEL );							--| PLACE LIBRE SI LE LIEU EST (0,0))
+      FI.ICON_LOCUS := LV.all.all.T( NOUVEL.IDX ).INFO.ICON_LOCUS;
+    elsif LV /= null then										--| LE DOSSIER EST OUVERT (OU LE BUREAU) : L'Y AJOUTER
       ADD( FI, NOM, LV, NOUVEL );
       if LV = DESKTOP_LIST then
         VOLUMES_DU_BUREAU( NOUVEL.IDX ) := PARVOL( VERS );

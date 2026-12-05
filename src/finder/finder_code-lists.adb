@@ -635,6 +635,97 @@ end	FENETRE_DU_VOLUME;
 
 
 
+	function			FENETRE_FEUILLE		( W :WINDOW )
+	return WINDOW										--| LOT 5G : LA FENETRE FILLE OUVERTE LA PLUS PROFONDE DE W,
+is												--| W ELLE-MEME SI ELLE N'EN A PAS (ON NE FERME JAMAIS UN
+  LF	: constant FLIST	:= LIST_OF( W );								--| DOSSIER DONT UNE FENETRE FILLE RESTE OUVERTE)
+begin
+  for N in LF.all.all.T'RANGE loop
+    if not LF.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then LISTE_OUVERTE( (LF, N) ) /= null then
+      return FENETRE_FEUILLE( LF.all.all.T( N ).INFO.WIN );
+    end if;
+  end loop;
+  return W;
+end	FENETRE_FEUILLE;
+
+
+
+
+	procedure			REATTACHE		( EL :FELT_REF; VERS :FLIST; NOM :STRING; FI :FINFO;
+							  NOUVEL :out FELT_REF )
+is												--| LOT 5G : LE DOSSIER OUVERT EL A ETE DEPLACE (PAR LE BUREAU
+  SAVE_PORT	: constant GRAF_PORT	:= GET_PORT;						--| OU PAR UN PROGRAMME) DANS LE DOSSIER QUE MONTRE LA LISTE
+  W		: constant WINDOW	:= EL.LST.all.all.T( EL.IDX ).INFO.WIN;					--| VERS. COMME LE FINDER, SA FENETRE RESTE OUVERTE : SON
+  LF		: constant FLIST	:= LIST_OF( W );							--| ELEMENT PASSE DANS VERS (OUVERT, AVEC SA FENETRE), CELUI
+  ANCIEN	: constant STRING	:= EL.LST.all.all.T( EL.IDX ).NAME.S( 1 .. NATURAL( EL.LST.all.all.T( EL.IDX ).NAME.LEN ) );
+  INFO		: FINFO			:= EL.LST.all.all.T( EL.IDX ).INFO;				--| DE DEPART DEVIENT INVISIBLE (LES INDICES NE BOUGENT PAS)
+  R		: FELT_REF;									--| ET LA LISTE DE LA FENETRE DESIGNE SA NOUVELLE ORIGINE.
+												--| FI : L'INFORMATION DU CATALOGUE A L'ARRIVEE ; SON LIEU
+  function PORT_DE ( L :FLIST ) return GRAF_PORT is							--| (0,0) OU NON PLACE : UNE PLACE LIBRE DANS VERS
+  begin
+    if L = DESKTOP_LIST then return GET_W_MGR_PORT; end if;
+    return L.all.all.E.DRAW_PORT;
+  end PORT_DE;
+
+  procedure INVALIDE ( ELT :FELT_REF ) is
+    RGN	: RGN_HDL;
+  begin
+    SET_PORT( PORT_DE( ELT.LST ) );
+    RGN := BOUNDARY( ELT );
+    OFFSET_RGN( RGN, ELT.LST.all.all.T( ELT.IDX ).INFO.ICON_LOCUS );
+    INVAL_RGN( RGN );
+    DISPOSE_RGN( RGN );
+  end INVALIDE;
+
+  procedure RECADRE ( L :FLIST ) is									--| L'ENGLOBANT ET LES BARRES D'UNE FENETRE
+  begin
+    if L /= DESKTOP_LIST then
+      CALC_BOX( L );
+      ACTIVATE_SCROLLERS( L.all.all.NEXT.all.all.T( L.all.all.E.ORIG_ELT_IDX ).INFO.WIN );
+    end if;
+  end RECADRE;
+
+begin
+  INVALIDE( EL );											--| LA PLACE QUITTEE
+  EL.LST.all.all.T( EL.IDX ).INFO.FLAGS( SELECTED )  := FALSE;
+  EL.LST.all.all.T( EL.IDX ).INFO.FLAGS( OPENED )    := FALSE;
+  EL.LST.all.all.T( EL.IDX ).INFO.FLAGS( INVISIBLE ) := TRUE;
+  EL.LST.all.all.T( EL.IDX ).INFO.WIN                := NO_WINDOW;
+  if EL.LST = DESKTOP_LIST then
+    VOLUMES_DU_BUREAU( EL.IDX ) := NO_VOLUME;
+  end if;
+
+  INFO.ICON_LOCUS		:= FI.ICON_LOCUS;								--| OUVERT, AVEC SA FENETRE, SON RECTANGLE ET SON
+  INFO.AWAY_FROM		:= FI.AWAY_FROM;								--| DEFILEMENT ; LE LIEU ET LA POSE SUR LE BUREAU SONT
+  INFO.FLAGS( ON_DESK )		:= FI.FLAGS( ON_DESK );						--| CEUX DU CATALOGUE
+  INFO.FLAGS( SELECTED )	:= FALSE;
+  INFO.FLAGS( MOUSE_IS_OVER )	:= FALSE;
+  ADD( INFO, NOM, VERS, R );
+  if VERS = DESKTOP_LIST then
+    VOLUMES_DU_BUREAU( R.IDX ) := PARVOL( LF.all.all.E.FOLD );
+  end if;
+  if FI.ICON_LOCUS = (0, 0) or FI.ICON_LOCUS = (-32768, -32768) then
+    VERS.all.all.T( R.IDX ).INFO.ICON_LOCUS :=
+      NEW_LOC_IN_LIST( VERS, R.IDX, ZONE_ICONES( PORT_DE( VERS ).all.all.O.PORT_RECT ) );
+    VERS.all.all.E.MODIFIED := TRUE;									--| LIEU NOTE AU CATALOGUE A LA FERMETURE
+  end if;
+  INVALIDE( R );											--| LA PLACE OCCUPEE
+
+  LF.all.all.NEXT		:= VERS;									--| LA FENETRE A UNE NOUVELLE ORIGINE
+  LF.all.all.E.ORIG_ELT_IDX	:= R.IDX;
+  if NOM /= ANCIEN then										--| RENOMME AUSSI (PAR UN PROGRAMME) : LE TITRE
+    SET_W_TITLE( W, NOM );
+  end if;
+
+  RECADRE( EL.LST );
+  RECADRE( VERS );
+  SET_PORT( SAVE_PORT );
+  NOUVEL := R;
+end	REATTACHE;
+
+
+
+
 	procedure			RELIT_FENETRES							--| LOT 5E : UN PROGRAMME A CHANGE LE CATALOGUE
 is												--| (GLOBALES.VERSION_CATALOGUE) : CHAQUE FENETRE DE
   SAVE_PORT	: constant GRAF_PORT	:= GET_PORT;						--| DOSSIER OUVERTE EST COMPAREE A SON DOSSIER. UN
@@ -777,18 +868,9 @@ is												--| (GLOBALES.VERSION_CATALOGUE) : CHAQUE FENETRE DE
   end PARCOURS;
 
   function FENETRE_PERDUE return WINDOW is								--| LOT 5F : LA FENETRE D'UN DOSSIER DETRUIT PAR UN
-												--| PROGRAMME, OU DEPLACE HORS DU DOSSIER OU LE BUREAU
-    function FEUILLE ( W :WINDOW ) return WINDOW is							--| LE MONTRE ; S'IL A DES FENETRES FILLES OUVERTES, LA
-      LF	: constant FLIST	:= LIST_OF( W );								--| PLUS PROFONDE (ON NE FERME JAMAIS UN DOSSIER DONT
-    begin												--| UNE FENETRE FILLE RESTE OUVERTE)
-      for N in LF.all.all.T'RANGE loop
-        if not LF.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then LISTE_OUVERTE( (LF, N) ) /= null then
-          return FEUILLE( LF.all.all.T( N ).INFO.WIN );
-        end if;
-      end loop;
-      return W;
-    end FEUILLE;
-
+							--| PROGRAMME, OU DEPLACE HORS DU DOSSIER OU LE BUREAU
+							--| LE MONTRE (LOT 5G : ELLE-MEME, ET NON PLUS SA
+							--| FENETRE FILLE LA PLUS PROFONDE ; VOIR FERMETURES)
     function PERDU ( L, LF :FLIST ) return BOOLEAN is							--| LE DOSSIER DE LF N'EXISTE PLUS, OU N'EST PLUS DANS
       F	: constant FOLDER	:= LF.all.all.E.FOLD;							--| CELUI DE L (SAUF AU NIVEAU DU BUREAU : VOLUMES ET
     begin												--| ELEMENTS POSES)
@@ -814,7 +896,7 @@ is												--| (GLOBALES.VERSION_CATALOGUE) : CHAQUE FENETRE DE
         if not L.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then LISTE_OUVERTE( (L, N) ) /= null then
           W := L.all.all.T( N ).INFO.WIN;
           if PERDU( L, LIST_OF( W ) ) then
-            return FEUILLE( W );
+            return W;
           end if;
           R := DANS( LIST_OF( W ) );
           if R /= NO_WINDOW then
@@ -828,14 +910,68 @@ is												--| (GLOBALES.VERSION_CATALOGUE) : CHAQUE FENETRE DE
     return DANS( DESKTOP_LIST );
   end FENETRE_PERDUE;
 
+  function LISTE_DU_DOSSIER ( FOLD :FOLDER; SAUF :WINDOW ) return FLIST is					--| LOT 5G : LA LISTE DE LA FENETRE OUVERTE SUR FOLD,
+    function DANS ( L :FLIST ) return FLIST is								--| HORS DE LA FENETRE SAUF ET DE SES FILLES ; null SI
+      R		: FLIST;										--| LE BUREAU NE MONTRE PAS CE DOSSIER
+    begin
+      for N in L.all.all.T'RANGE loop
+        if not L.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then LISTE_OUVERTE( (L, N) ) /= null
+           and then L.all.all.T( N ).INFO.WIN /= SAUF then
+          if LIST_OF( L.all.all.T( N ).INFO.WIN ).all.all.E.FOLD = FOLD then
+            return LIST_OF( L.all.all.T( N ).INFO.WIN );
+          end if;
+          R := DANS( LIST_OF( L.all.all.T( N ).INFO.WIN ) );
+          if R /= null then
+            return R;
+          end if;
+        end if;
+      end loop;
+      return null;
+    end DANS;
+  begin
+    return DANS( DESKTOP_LIST );
+  end LISTE_DU_DOSSIER;
+
+  function RATTACHEE ( W :WINDOW ) return BOOLEAN is							--| LOT 5G : LA FENETRE PERDUE W EST CELLE D'UN DOSSIER
+    LF		: constant FLIST	:= LIST_OF( W );							--| DEPLACE PAR UN PROGRAMME DANS UN DOSSIER QUE LE
+    EL		: constant FELT_REF	:= ( LF.all.all.NEXT, LF.all.all.E.ORIG_ELT_IDX );			--| BUREAU MONTRE : COMME LE FINDER, ELLE RESTE OUVERTE
+    PARENT	: FOLDER;										--| ET SON ELEMENT PASSE DANS LA LISTE DE CE DOSSIER.
+    VERS	: FLIST;											--| FAUX : DOSSIER DETRUIT, OU RANGE DANS UN DOSSIER
+    CI		: CATINFO;									--| QUI N'EST PAS MONTRE (LA FENETRE SE FERME ALORS)
+    FI		: FINFO;
+    NOUVEL	: FELT_REF;
+  begin
+    PARENT := ACCESS_FOLDER( "::", LF.all.all.E.FOLD );
+    VERS   := LISTE_DU_DOSSIER( PARENT, W );
+    if VERS = null then
+      return FALSE;
+    end if;
+    CI := GET_CAT_INFO( ":", LF.all.all.E.FOLD );
+    declare
+      NOM	: constant STRING	:= CI.NAME.S( 1 .. NATURAL( CI.NAME.LEN ) );
+    begin
+      GET_F_INFO( ":" & NOM, PARENT, FI );
+      if FI.FLAGS( INVISIBLE ) or FI.FLAGS( ON_DESK ) then							--| PAS MONTRE DANS CETTE FENETRE
+        return FALSE;
+      end if;
+      REATTACHE( EL, VERS, NOM, FI, NOUVEL );
+    end;
+    return TRUE;
+  exception
+    when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR => return FALSE;
+  end RATTACHEE;
+
 begin
   FERMETURES:											--| LOT 5F : D'ABORD FERMER LES FENETRES PERDUES, UNE
     loop												--| PAR TOUR (FERMER CHANGE LES LISTES) ; LEUR ELEMENT
-      declare											--| DEVIENT ENSUITE INVISIBLE DANS SA LISTE (RELIT)
-        F	: WINDOW	:= FENETRE_PERDUE;
-      begin
-        exit FERMETURES when F = NO_WINDOW;
-        EXEC_FERMETURE( F, TRUE );
+      declare											--| DEVIENT ENSUITE INVISIBLE DANS SA LISTE (RELIT).
+        F	: WINDOW	:= FENETRE_PERDUE;									--| LOT 5G : UNE FENETRE QUI SE RATTACHE AU DOSSIER QUI
+      begin											--| CONTIENT MAINTENANT LE SIEN RESTE OUVERTE ; SINON SES
+        exit FERMETURES when F = NO_WINDOW;								--| FILLES SE FERMENT D'ABORD, PUIS ELLE
+        if not RATTACHEE( F ) then
+          F := FENETRE_FEUILLE( F );
+          EXEC_FERMETURE( F, TRUE );
+        end if;
       end;
     end loop FERMETURES;
   PARCOURS( DESKTOP_LIST );

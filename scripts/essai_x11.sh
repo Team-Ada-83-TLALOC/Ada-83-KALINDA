@@ -5,7 +5,7 @@
 #         JOUE UN SCENARIO A LA SOURIS (XDOTOOL) ET ENREGISTRE CAPTURES ET TRACES.
 #         LE FICHIER FA DE TRAVAIL N'EST JAMAIS TOUCHE.
 #
-#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus ]          (DEFAUT : bureau)
+#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus | ouverts ]          (DEFAUT : bureau)
 #         SORTIE      essais/AAAAMMJJ_HHMMSS_SCENARIO/  (*.png, console.txt, resume.txt, piles.txt)
 #         PAQUETS     xvfb xdotool imagemagick xz-utils (gdb facultatif, pour piles.txt)
 #
@@ -51,7 +51,7 @@ if [ "$SCENARIO" = fichiers ]; then							#| UNE NOTE RANGEE DANS LE DOSSIER Pap
 	KALINDA_DOSSIER=Papiers "$RACINE/scripts/pose_document.sh" "$TRAVAIL/FA" Note TEXT BJOR "Une note rang"$'\xe9'"e dans Papiers." \
 	  >> "$SORTIE/appli.txt" 2>&1 || { echo "NOTE : POSE EN ECHEC (VOIR appli.txt)"; exit 2; }
 fi
-if [ "$SCENARIO" = dossiers ] || [ "$SCENARIO" = liste ]; then				#| L'APPLICATION D'ESSAI Dossiers ET TROIS DOSSIERS (LOT 5F)
+if [ "$SCENARIO" = dossiers ] || [ "$SCENARIO" = liste ] || [ "$SCENARIO" = ouverts ]; then				#| L'APPLICATION D'ESSAI Dossiers ET TROIS DOSSIERS (LOT 5F)
 	{ "$RACINE/make_appli_x86_64_X11.sh" dossiers \
 	  && "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Dossiers "$RACINE/appli_x86_64_X11/libdossiers.so" DOSS 128 \
 	  && for D in Ancien Partant Vide; do
@@ -572,8 +572,26 @@ case $SCENARIO in
 		dbl_clic 176 452;               attendre 2
 		dbl_clic 93 452;                attendre 2; capture trois_fenetres
 		clic 900 600;                   attendre 2				#| L'APPLICATION DEVANT ; SON CLIC CHANGE LE CATALOGUE
-		clic 900 600;                   attendre 4; capture apres		#| Vide ET Partant FERMES ; Ancien DEVIENT Renomme ET
-		clic 900 600;                   attendre 3; capture fin			#| MONTRE Partant
+		clic 900 600;                   attendre 4; capture apres		#| Vide FERME ; Ancien DEVIENT Renomme ; Partant Y PASSE
+		clic 900 600;                   attendre 3; capture fin			#| ET GARDE SA FENETRE (LOT 5G)
+		;;
+	ouverts)									#| LOT 5G : LE BUREAU DEPLACE DES DOSSIERS OUVERTS
+		inserer									#| (VIDE 93, ANCIEN 176, DOSSIERS 260, PARTANT 338)
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3
+		tirer 250 70 250 420;           attendre 2				#| LA FENETRE DU VOLUME DESCEND : SES ICONES EN 452
+		dbl_clic 338 452;               attendre 2
+		dbl_clic 176 452;               attendre 2; capture deux_fenetres	#| Partant ET Ancien OUVERTS
+		clic 400 620;                   attendre 1
+		tirer 338 452 300 250;          attendre 2; capture partant_dans_ancien	#| Partant DANS LA FENETRE D'Ancien : IL GARDE LA SIENNE
+		clic 400 620;                   attendre 1
+		tirer 176 452 700 300;          attendre 2; capture ancien_sur_bureau	#| Ancien POSE SUR LE BUREAU, SA FENETRE RESTE
+		dbl_clic 93 452;                attendre 2
+		clic 400 620;                   attendre 1
+		tirer 93 452 960 705;           attendre 2; capture vide_a_la_corbeille	#| Vide, OUVERT, A LA CORBEILLE : SA FENETRE SE FERME
+		tirer $X_DISQUE $Y_DISQUE 960 705; attendre 4; capture ejecte		#| LE VOLUME JETE : TOUTES SES FENETRES SE FERMENT
+		inserer;                        attendre 2; capture reinsere		#| Ancien EST TOUJOURS SUR LE BUREAU
+		dbl_clic 700 300;               attendre 3; capture ancien_rouvert	#| Partant Y EST, FERME
+		dbl_clic 300 250;               attendre 3; capture partant_rouvert
 		;;
 	liste)										#| LOT 5F : STANDARD FILE SUIT LE CATALOGUE CHANGE PAR
 		inserer									#| UN AUTRE PROGRAMME (BONJOUR 258, DOSSIERS 340)
@@ -616,11 +634,13 @@ case $SCENARIO in
 		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3
 		dbl_clic 178 100;               attendre 4; capture bonjour
 		clic 60 200;                    attendre 2				#| LE BUREAU DEVANT
-		menu $X_CLEANUP $Y_SHUTDOWN eteindre; attendre 3; capture question	#| BONJOUR PASSE DEVANT ET POSE SA QUESTION
+		menu $X_CLEANUP $Y_SHUTDOWN eteindre; attendre 3; capture question	#| BONJOUR PASSE DEVANT ET POSE SA QUESTION ; SON FILTRE RETRACE
+										#| SA FENETRE PENDANT LE DIALOGUE (LOT 5G)
 		attendre 6;                     capture attente				#| LE BUREAU NE PROPOSE PAS DE FORCER : BONJOUR PARLE
 		clic 471 288;                   attendre 3; capture refus		#| ANNULER : BONJOUR RESTE, KALINDA NE S'ETEINT PAS
+		taper f;                        attendre 1; capture sans_filtre		#| LOT 5G : TOUCHE F, BONJOUR SANS SON FILTRE
 		clic 60 200;                    attendre 2
-		menu $X_CLEANUP $Y_SHUTDOWN eteindre2; attendre 3; capture question2
+		menu $X_CLEANUP $Y_SHUTDOWN eteindre2; attendre 3; capture question2	#| SA FENETRE ATTEND LA FIN DU DIALOGUE
 		clic 377 288								#| OK : BONJOUR FINIT, L'ARRET SE FAIT
 		fin 10
 		;;

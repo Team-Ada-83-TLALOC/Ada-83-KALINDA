@@ -445,12 +445,17 @@ function MODAL_DIALOG ( D :DIALOG; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) ret
 												--| REVENAIT SANS FIN), PUIS DEMANDEE DE NOUVEAU A LA FIN,
 												--| COMME LE FAIT STANDARD FILE (AUTRE_FENETRE)
   procedure NOTE_AUTRE ( W :WINDOW ) is
+    VIDE	: BOOLEAN;
   begin
     if W = NO_WINDOW then										--| LE FOND DU BUREAU (MISE A JOUR SANS FENETRE) : RIEN
       return;											--| A DIFFERER
     end if;
     BEGIN_UPDATE( W );
-    END_UPDATE( W );
+    VIDE := EMPTY_RGN( PORT_OF( W ).all.all.O.VIS_RGN );							--| LOT 5G : RIEN DE VISIBLE A TRACER : LE FILTRE DU
+    END_UPDATE( W );										--| PROGRAMME L'A FAIT (BONJOUR), OU TOUT EST SOUS LE
+    if VIDE then											--| DIALOGUE (SA DISPARITION LE DECOUVRIRA) : PAS DE
+      return;											--| SECOND TRACE A LA FIN
+    end if;
     for I in 1 .. NB_AUTRES loop
       if AUTRES( I ) = W then
         return;
