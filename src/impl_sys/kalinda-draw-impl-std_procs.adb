@@ -681,7 +681,7 @@ begin
          
   declare use COLLECTEURS;
   begin
-    if PORT.RGN_SAVE /= null then									--| IL Y A UNE SAUVEGARDE DE REGION	
+    if PORT.RGN_SAVE /= null and VERB = VFRAME then							--| LOT 6B : IL Y A UNE SAUVEGARDE DE REGION, ET C'EST UN CADRE
       PTSUPL	 := ( V =>R.TOP_LEFT.V ,  H =>R.BOT_RIGHT.H );
       AJOUTE_SEGMENT( R.TOP_LEFT, PTSUPL );
       PTSUPL         := ( V =>R.BOT_RIGHT.V , H =>R.TOP_LEFT.H  );

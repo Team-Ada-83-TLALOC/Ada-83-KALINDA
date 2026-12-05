@@ -372,7 +372,9 @@ separate ( KALINDA.DRAW )
   function  DECOMPOSE		( P :POINT_2D )					return POINT;	--| TRANSFORMATION INVERSE
   procedure TRIER			( C :in out COLLECTEUR );						--| TRIER DOUBLEMENT LES POINTS EXTREMITES DE SEGMENTS PAR CLE V ET SOUS CLE H	
   procedure FABRIQUER		( LA_REGION :in out RGN_HDL; C :COLLECTEUR );				--| FABRIQUE LA REGION DEFINITIVE AU FORMAT V1 H1 H1' H2 H2' ... M V2 HH ... M M	 
-  procedure DEVELOPPE_EN_POINTS	( LA_REGION :RGN_HDL; C :out COLLECTEUR );				--| OPERATION INVERSE UTILE AU RETRECISSEMENT DE REGION
+    procedure DEVELOPPE_EN_POINTS ( LA_REGION :RGN_HDL; C :out COLLECTEUR );					--| OPERATION INVERSE UTILE AU RETRECISSEMENT DE REGION
+    procedure NORMALISER	  ( LA_REGION :in out RGN_HDL );						--| LOT 6B : RECTANGLE ET REGION VIDE SANS DONNEES, VIDE EN ((0,0),(0,0))
+    procedure TRANSFEREREGION	  ( S :SEGMENTS; IFIN :SHORT; R :in out RGN_HDL );				--| LOT 6B : COPIE S( 1 .. IFIN ) DANS R, CADRE ET FORME NORMALE
   procedure XOR_SEGMENTS_LIGNE	( SA, SB :SEGMENTS; SR :in out SEGMENTS; IA, IB, IR :SHORT );		--| MET DANS SR EN IR LA COMBINAISON EN OU EXCLUSIF DES LIGNES A ET B DE SEGMENTS DEBUTANT EN IA ET IB DANS LES TABLES SA ET SB
   procedure XOR_SEGMENTS_LIGNE_LR	( SA, SB :SEGMENTS; SR :in out SEGMENTS; IA, IB :SHORT; IR :in out SHORT );
   procedure XOR_ACCU		( SA :SEGMENTS; SQ, ST :in out SEGMENTS; IA :in out SHORT; IQ, TMP :SHORT );
@@ -439,6 +441,7 @@ end V_PT;
 begin
   if PORT = null then										--| PAS DE PORT A INITIALISER
     PORT := GRAF_PORTS.NEW_HANDLE;									--| EN ALLOUER UN
+    MEMORY.HLOCK( GRAF_PORTS.TO_HDL( PORT ) );								--| LOT 6B : VERROUILLE, IL NE BOUGERA PAS (DRAW LE RENOMME)
   end if;
   PORT.all.all.NEXT := null;										--| PAS DE CHAINAGE DE L'OBJET PORT
   PORT.all.all.O :=	(
@@ -1050,15 +1053,15 @@ end;
 --|	FUNCTION PT_IN_RECT
 function PT_IN_RECT ( PT :POINT; R :RECT ) return BOOLEAN is
 begin
-  return not (
-    (PT.V < R.TOP_LEFT.V) or else (PT.V > R.BOT_RIGHT.V) or else (PT.H < R.TOP_LEFT.H) or else (PT.H > R.BOT_RIGHT.H)
-  );
+  return PT.V >= R.TOP_LEFT.V and then PT.V < R.BOT_RIGHT.V and then PT.H >= R.TOP_LEFT.H and then PT.H < R.BOT_RIGHT.H;	--| LOT 6B : LE BORD BAS ET LE BORD DROIT SONT DEHORS
 end;
 --|#################################################################################################
 --|	PROCEDURE PT_2_RECT
 procedure PT_2_RECT ( PT1, PT2 :POINT; DST_RECT :out RECT ) is
 begin
-  DST_RECT := ( PT1, PT2 );
+  DST_RECT := ( PT1, PT2 );										--| LOT 6B : NORMALISE (C'ETAIT ( PT1, PT2 ))
+  if PT2.H < PT1.H then DST_RECT.TOP_LEFT.H := PT2.H; DST_RECT.BOT_RIGHT.H := PT1.H; end if;
+  if PT2.V < PT1.V then DST_RECT.TOP_LEFT.V := PT2.V; DST_RECT.BOT_RIGHT.V := PT1.V; end if;
 end;
 --|#################################################################################################
 --|	PROCEDURE PTTOANGLE
@@ -1277,39 +1280,37 @@ end;
 procedure CLOSE_RGN ( DST_RGN :in out RGN_HDL ) is
   use COLLECTEURS;
   NB_POINTS		: SHORT;
+  COLL			  : COLLECTEUR;								--| LOT 6B : LE COLLECTEUR, PRIS AU PORT
   PORT		: GRAF_REC	renames GET_PORT.all.all.O;
 
   procedure ELIMINER_LES_REDONDANTS ( C :in out COLLECTEUR ) is					--| ELIMINATION DE POINTS IDENTIQUES (SEGMENTS BOUT A BOUT)
-    NP1		: SHORT	:= POSITIVE_SHORT'FIRST;
-    NP2, NRECOPIE		: SHORT	:= NP1+1;
-    PT		: POINT_2D;						--| TEMPORAIRE POUR EVITER UNE RELECTURE
-  begin
-    while NP2 <= C.all.all.E loop
-      PT := C.all.all.T(NP2);							--| LIRE LE POINT SUR L'INDICE DE PARCOURS
-      if C.all.all.T(NP1) = PT then							--| LE POINT SUIVANT EST IDENTIQUE AU PRECEDENT
-        NRECOPIE := NP1; NP1 := NP1 - 1;						--| LA RECOPIE SE FERA EN ECRASANT LE PREMIER DES DEUX IDENTIQUES (ELIMINE DEUX POINTS PAR PAIRE)
-        NP2 := NP2 + 1;							--| GLISSER LE POINTEUR D'EXPLORATION AU SEGMENT SUIVANT
-        NB_POINTS := NB_POINTS - 2;							--| DEUX POINTS ONT DISPARU PAR REDUCTION
-      else								--| LES DEUX POINTS DIFFERENT
-        if NRECOPIE /= NP2 then C.all.all.T(NRECOPIE) := PT; end if;					--| S'IL Y A UN TROU, LE COMBLER EN RAPPROCHANT LE SEG2
-        NP1 := NP1 + 1; NRECOPIE := NP1 + 1; NP2 := NP2 + 1;					--| LES INDICES DE REECRITURE, DE RECOPIE ET D'EXPLORATION AVANCENT
+    O			  : COLLECTEURS.OBJET	  renames C.all.all;				--| LOT 6B : LES POINTS TRIES PASSENT DANS UNE PILE (LE DEBUT DE
+    SOMMET		  : SHORT			  := O.T'FIRST - 1;					--| LA TABLE) ; UN POINT EGAL AU SOMMET L'EFFACE : UNE PAIRE DE
+  begin												--| POINTS EGAUX S'ANNULE (OU EXCLUSIF)
+    for NP in O.T'FIRST .. O.E loop
+      if SOMMET >= O.T'FIRST and then O.T( SOMMET ) = O.T( NP ) then
+        SOMMET := SOMMET - 1;
+      else
+        SOMMET := SOMMET + 1; O.T( SOMMET ) := O.T( NP );
       end if;
     end loop;
+    O.E := SOMMET;											--| LE DERNIER POINT OCCUPE
   end ELIMINER_LES_REDONDANTS;
 
 begin
   if PORT.RGN_SAVE = null then							--| PAS DE REGION EN CONSTITUTION, TERMINER
     return;
   end if;
+  COLL := PORT.RGN_SAVE; PORT.RGN_SAVE := null;								--| LOT 6B : LA REGION EST FERMEE (MEME SANS POINT)
   SHOW_PEN;								--| REMETTRE LA PLUME CACHEE AU COMMENCEMENT DE REGION
-  NB_POINTS := PORT.RGN_SAVE.all.all.E;							--| NOMBRE DE POINTS COLLECTES
-  if NB_POINTS = 0 then RECT_RGN ( DST_RGN, ( (0,0),(0,0) )  );					--| PAS DE SEGMENT DANS LA COLLECTE, REGION VIDE, TERMINER
-    return;
+  NB_POINTS := COLL.all.all.E;									--| NOMBRE DE POINTS COLLECTES
+  if NB_POINTS = 0 then RECT_RGN ( DST_RGN, ( (0,0),(0,0) )	 );						--| PAS DE SEGMENT DANS LA COLLECTE, REGION VIDE
+  else
+    TRIER ( COLL );
+    ELIMINER_LES_REDONDANTS ( COLL );
+    FABRIQUER ( DST_RGN, COLL );
   end if;
-  TRIER                     ( PORT.RGN_SAVE );
-  ELIMINER_LES_REDONDANTS   ( PORT.RGN_SAVE );
-  FABRIQUER                 ( DST_RGN, PORT.RGN_SAVE );
-  COLLECTEURS.DISPOS_HANDLE ( PORT.RGN_SAVE );
+  COLLECTEURS.DISPOS_HANDLE ( COLL );									--| LOT 6B : LIBERE AUSSI SANS POINT (C'ETAIT UNE FUITE)
 end CLOSE_RGN;
 --|#################################################################################################
 --|	PROCEDURE DISPOSE_RGN
@@ -1326,7 +1327,8 @@ begin
   return; end if;
   declare
     TAILLES		: NATURAL	:= SRC_RGN.all.all.T'LENGTH;				--| TAILLE DES DONNEES DE LA REGION SOURCE
-    CADRE		: RECT	renames SRC_RGN.all.all.E;				--| LE CADRE DE LA REGION SOURCE
+    CADRE			  : constant RECT		  := SRC_RGN.all.all.E;				--| LOT 6B : COPIE (UN RENOMMAGE SUIVAIT LA SOURCE DEPLACEE PAR LE
+												--| SET_HANDLE_SIZE DE LA DESTINATION)
   begin
     if DST_RGN = null then							--| SI PAS DE DESTINATION RESERVEE
       DST_RGN := RGNS.NEW_HANDLE ( TAILLES );						--| ALLOUER UNE REGION DE MEME TAILLE QUE L'AUTRE
@@ -1367,8 +1369,8 @@ end;
 procedure OFFSET_RGN ( RGN :in out RGN_HDL; DH_DV : POINT ) is
   use RGNS;
 begin
-  if RGN = null then										--| EN CAS DE POIGNEE NIL, ON NE FAIT RIEN
-    return;
+  if EMPTY_RGN( RGN ) then										--| LOT 6B : POIGNEE NULLE OU REGION VIDE (QUI GARDE SON CADRE
+    return;											--| ((0,0),(0,0))), ON NE FAIT RIEN
   end if;
   declare
     O	: RGNS.OBJET	renames RGN.all.all;							--| RENOMME APRES LE TEST, COMME DANS INSET_RGN
@@ -1401,88 +1403,101 @@ HH:
 end;
 --|#################################################################################################
 --|	PROCEDURE INSET_RGN
-procedure INSET_RGN ( RGN :in out RGN_HDL; DH_DV : POINT ) is
-  DERNIERE_ETAPE		: BOOLEAN	:= FALSE;
-  DH		: SHORT	:= DH_DV.H;
-  use RGNS;
-begin
+procedure INSET_RGN ( RGN :in out RGN_HDL; DH_DV : POINT ) is						--| LOT 6B : RECRIT. LES LIGNES SONT CONTRACTEES (OU DILATEES)
+  use RGNS;											--| EN H, LA REGION EST TRANSPOSEE (H ET V ECHANGES), SES LIGNES
+  UN			  : constant SHORT		  := POSITIVE_SHORT'FIRST;				--| SONT CONTRACTEES EN V, ET ELLE EST TRANSPOSEE A NOUVEAU
+  TMAX			  : constant LONG		  := LONG( POSITIVE_SHORT'LAST ) - 1;			--| LA PLUS GRANDE TABLE
 
-  if RGN = null then 
-    return;								--| EN CAS DE POIGNEE NIL, ON NE FAIT RIEN
-  end if;
+  function  LONGUEUR	  ( S :SEGMENTS ) return LONG is						--| LE NOMBRE DE H D'UNE LIGNE RANGEE AU DEBUT DE S
+    N			  : SHORT			  := UN;
+  begin
+    while S.all.all.T( N ) /= END_MARK loop N := N + 1; end loop;
+    return LONG( N - UN );
+  end LONGUEUR;
 
-  declare
-    O	: RGNS.OBJET	renames RGN.all.all;
+  procedure PASSE		  ( D :SHORT ) is								--| CONTRACTER LES LIGNES DE D DE CHAQUE COTE (DILATER SI D < 0)
   begin  
-    INSET_RECT ( O.E, DH_DV );							--| CONTRACTER LE CADRE
-    if O.T'LENGTH = 0 then							--| SI LA REGION EST UN SIMPLE RECTANGLE, TERMINER
+    if EMPTY_RGN( RGN ) then return; end if;
+    if RGN.all.all.T'LENGTH = 0 then									--| UN RECTANGLE : INSET_RECT LE MET A ((0,0),(0,0)) S'IL DEVIENT VIDE
+      INSET_RECT( RGN.all.all.E, ( H => D, V => 0 ) );
       return;
     end if;
-ECRASE_V_PUIS_H:
-    loop
+    declare
+      TA			  : constant NATURAL	  := RGN.all.all.T'LENGTH;				--| UNE LIGNE, CUMULEE OU CONTRACTEE, A MOINS DE TA VALEURS
+      CQ, CT, CP, CC	  : SEGMENTS		  := RGNS.NEW_HANDLE( TA );				--| CUMUL, TEMPORAIRE, CONTRACTEE PRECEDENTE, CONTRACTEE
+      CR			  : SEGMENTS		  := RGNS.NEW_HANDLE( TA );				--| LE RESULTAT, AGRANDI AU BESOIN
+      LA			  : SHORT			  := UN;						--| INDICE DANS LA REGION
+      IR			  : SHORT			  := UN;						--| INDICE DANS LE RESULTAT
+      DST			  : SHORT;
+      V			  : SHORT;
+      ECHANGE		  : SEGMENTS;
+      BESOIN, TAILLE	  : LONG;
+    begin
+      CQ.all.all.T( UN ) := END_MARK; CP.all.all.T( UN ) := END_MARK;						--| CUMUL ET CONTRACTEE PRECEDENTE VIDES
+      loop
+        V := RGN.all.all.T( LA );
+        exit when V = END_MARK;									--| FIN DE LA REGION
+        LA := LA + 1;
+        XOR_ACCU( RGN, CQ, CT, LA, UN, UN );								--| LA LIGNE COURANTE DE LA REGION (LA PASSE A LA SUIVANTE)
+        CONTRACTE_SEGMENTS( CQ, CC, D, UN, UN );								--| CONTRACTEE
+        BESOIN := LONG( IR ) + LONGUEUR( CP ) + LONGUEUR( CC ) + 3;						--| LE CHANGEMENT A AU PLUS LES H DES DEUX LIGNES, PLUS LE V,
+        if BESOIN > LONG( CR.all.all.T'LAST ) then							--| LA MARQUE DE LIGNE ET LA MARQUE FINALE
+          if BESOIN > TMAX then raise STORAGE_ERROR; end if;						--| REGION TROP GRANDE (rgnTooBigErr)
+          TAILLE := 2 * LONG( CR.all.all.T'LAST );
+          if TAILLE < BESOIN then TAILLE := BESOIN; end if;
+          if TAILLE > TMAX then TAILLE := TMAX; end if;
+          RGNS.SET_HANDLE_SIZE( CR, NATURAL( TAILLE ) );
+        end if;
+        CR.all.all.T( IR ) := V; DST := IR + 1;
+        XOR_SEGMENTS_LIGNE_LR( CP, CC, CR, UN, UN, DST );							--| LE CHANGEMENT EN V, SUIVI DE SA MARQUE
+        if DST /= IR + 2 then IR := DST; end if;								--| UN CHANGEMENT VIDE N'EST PAS GARDE
+        ECHANGE := CP; CP := CC; CC := ECHANGE;								--| LA CONTRACTEE DEVIENT LA PRECEDENTE
+      end loop;
+      CR.all.all.T( IR ) := END_MARK;
+      TRANSFEREREGION( CR, IR, RGN );									--| CADRE ET FORME NORMALE
+      DISPOSE_RGN( CQ ); DISPOSE_RGN( CT ); DISPOSE_RGN( CP ); DISPOSE_RGN( CC ); DISPOSE_RGN( CR );
+    end;
+  end PASSE;
 
+  procedure TRANSPOSER is										--| ECHANGER H ET V
+  begin
+    if EMPTY_RGN( RGN ) then return; end if;
+    if RGN.all.all.T'LENGTH = 0 then
       declare
-        CA		: SEGMENTS	renames RGN;					--| RACCOURCI POUR LE CONTENU DE LA REGION A RETRECIR
-        CQA, CQB,
-        CTMP_1, CTMP_2	: SEGMENTS	:= RGNS.NEW_HANDLE ( 1024 );				--| ALLOCATION DES TABLES DE TRAVAIL
-        LQA, LQB, TMP_1, TMP_2	: SHORT	:= POSITIVE_SHORT'FIRST;				--| INDICES SUR LES BLOCS DE TRAVAIL, MIS AU DEBUT
-        LA, LR		: SHORT	:= POSITIVE_SHORT'FIRST + 1;				--| INDICES DE PARCOURS ET DE REMISE SUR LA REGION, MIS A 2 CAR LA PREMIERE VALEUR EST PRISE DANS LAV
-        LAV		: SHORT	:= CA.all.all.T(POSITIVE_SHORT'FIRST);				--| COORDONNEE VERTICALE DE LA (LIGNE A)
-        DST, TEMP		: SHORT;						--| INDICES TEMPORAIRES SUR LES TABLES DE TRAVAIL
-        M		: SHORT;						--| VALEUR LUE DANS LA TABLE CA
+        E			  : RECT			  renames RGN.all.all.E;
       begin
-        CQA.all.all.T(POSITIVE_SHORT'FIRST)    := END_MARK;						--| LIGNE VIDE POUR LES XORACCU
-        CQB.all.all.T(POSITIVE_SHORT'FIRST)    := END_MARK;						--| LIGNE VIDE POUR LES XORSEGMENTSDELIGNE_LR
-        CTMP_2.all.all.T(POSITIVE_SHORT'FIRST) := END_MARK;						--| LIGNE VIDE POUR LES XORSEGMENTSDELIGNE_LR
-        XOR_ACCU           ( CA, CQA, CTMP_1, LA, LQA, TMP_1 );					--| CUMUL SUR LA REGION A RETRECIR LQA (VIA TMP_1)
-        CONTRACTE_SEGMENTS ( CQA, CQB, DH, LQA, LQB );						--| DANS LQB LE RETRECI DU CUMUL DE RGN_HDLA
-        DST := LR;
-        XOR_SEGMENTS_LIGNE_LR ( CQB, CTMP_2, CA, LQB, TMP_2, DST );					--| ICI REPORTE LQB DANS LR (TMP_2 VIDE)
-        if DST = LR + 1 then LR := LR - 1; 
-        else LR := DST; end if;							--| SI LA LIGNE RETRECIE EST VIDE, REMETTRE L'INDICE DE REMISE SUR LE V A ECRASER ; SINON L'AVANCER
-        loop
-          M := CA.all.all.T(LA);							--| PRENDRE LA COORDONNEE VERTICALE OU LA MARQUE DE FIN DE REGION
-          exit when M = END_MARK;							--| C'EST UNE MARQUE DE FIN DE REGION
-          LAV := M; LA := LA + 1;							--| C'EST UNE COORDONNEE VERTICALE, LA PRENDRE ET AVANCER
-          XOR_ACCU              ( CA, CQA, CTMP_1, LA, LQA, TMP_1 );					--| CUMUL SUR RGN_HDL A VIA TMP_1
-          CONTRACTE_SEGMENTS    ( CQA, CTMP_2, DH, LQA, TMP_2 );					--| RETRECI DU CUMUL DANS TMP_2
-          CA.all.all.T(LR) := LAV; LR := LR + 1; DST := LR;						--| REMETTRE LA COORDONNEE VERTICALE DANS LE RESULTAT
-          XOR_SEGMENTS_LIGNE_LR ( CQB, CTMP_2, CA, LQB, TMP_2, DST );					--| FAIRE LA COMBINAISON EN V = LQAV, LA OÙ SE PRODUIT UNE NOUVEAUTE
-          TEMP := LR; XOR_ACCU  ( CA, CQB, CTMP_1, TEMP, LQB, TMP_1 );					--| ACCUMULER DANS LQB VIA TMP_1, INDICE AVANCE DANS TEMP
-          if DST = LR + 1 then LR := LR - 1; 
-          else LR := DST; end if;							--| SI LA LIGNE RETRECIE ETAIT VIDE, REMETTRE L'INDICE DE REMISE SUR LE V A ECRASER ; SINON L'AVANCER
-        end loop;
-        CA.all.all.T(LR) := M;							--| REPORTER LA MARQUE DE FIN DE REGION
+        E := ( ( H => E.TOP_LEFT.V, V => E.TOP_LEFT.H ), ( H => E.BOT_RIGHT.V, V => E.BOT_RIGHT.H ) );
+      end;
+      return;
+    end if;
+    declare
+      POINTS		  : COLLECTEUR;								--| LES POINTS D'INVERSION DE LA REGION
+      C			  : POINT;
+    begin
+      DEVELOPPE_EN_POINTS( RGN, POINTS );
+      for NP in POINTS.all.all.T'FIRST .. POINTS.all.all.E loop
+        C := DECOMPOSE( POINTS.all.all.T( NP ) );
+        POINTS.all.all.T( NP ) := COMPOSE( ( V => C.H, H => C.V ) );						--| TRANSPOSES
+      end loop;
+      TRIER( POINTS );
+      FABRIQUER( RGN, POINTS );									--| LA REGION TRANSPOSEE (DISTINCTS, LES POINTS N'ONT PAS DE DOUBLON)
+      COLLECTEURS.DISPOS_HANDLE( POINTS );
+    end;
+  end TRANSPOSER;
 
-        RGNS.DISPOS_HANDLE ( CQA ); RGNS.DISPOS_HANDLE ( CQB ); RGNS.DISPOS_HANDLE ( CTMP_1 ); RGNS.DISPOS_HANDLE ( CTMP_2 );		--| LIBERER TOUS LES TEMPORAIRES !
-      end;								--| LE POINTEUR DE PILE REMONTE
-
-PERMUTER_RGN_H_V:
-      declare								--| INTERVERTIR LES COORDONNEES H ET V
-        POINTS	: COLLECTEUR;							--| TABLE POUR LE DEVELOPPEMENT EN POINTS DE LA REGION
-      begin
-        DEVELOPPE_EN_POINTS ( RGN, POINTS );						--| RECONVERTIR LA REGION EN POINTS EXTREMITES DE SEGMENTS
-        DISPOSE_RGN ( RGN );							--| RGN_HDL EST DEVENUE INUTILE, LES INFORMATIONS SONT DANS HPOINTS
-        declare C: POINT; TEMP: SHORT;
-        begin
-          for NP in POINTS.all.all.T'range loop
-            C := DECOMPOSE ( POINTS.all.all.T(NP) );						--| LIRE UN POINT DU COLLECTEUR ET LE DECOMPOSER
-            TEMP := C.V; C.V := C.H; C.H := TEMP;						--| INVERSER SES COORDONNEES
-            POINTS.all.all.T(NP) := COMPOSE ( C );						--| ECRIRE LE POINT RECOMPOSE DANS LE COLLECTEUR
-          end loop;
-        end;
-        TRIER ( POINTS );							--| TRIER LES POINTS DU COLLECTEUR
-        RGN := NEW_RGN;							--| REALLOUER LA REGION POUR LA RECONSTITUTION A PARTIR DE HPOINTS
-        FABRIQUER ( RGN, POINTS );							--| RECONSTITUER LA_RGN_HDL (PIVOTEE) A PARTIR DES POINTS DU COLLECTEUR (TRANSPOSES HV)
-        COLLECTEURS.DISPOS_HANDLE ( POINTS );						--| LIBERER LE COLLECTEUR POINTS DEVENU INUTILE
-      end PERMUTER_RGN_H_V;
-
-      exit ECRASE_V_PUIS_H when DERNIERE_ETAPE;						--| APRES DEUX PASSAGES ON TERMINE (LA REGION EST REVENUE DANS SA POSITION APRES CONTRACTION)
-      DERNIERE_ETAPE := TRUE;							--| SI C'EST LE PREMIER PASSAGE, INDIQUER QUE L'ON AMORCE LE DERNIER
-      DH := DH_DV.V;							--| POUR LE SECOND PASSAGE, LE FACTEUR DE CONTRACTION EST LE V DU_VECTEUR
-    end loop ECRASE_V_PUIS_H;
-  end;
-end;
+begin
+  if EMPTY_RGN( RGN ) then										--| POIGNEE NULLE OU REGION VIDE : RIEN A FAIRE
+    return;
+  end if;
+  if RGN.all.all.T'LENGTH = 0 then									--| UN RECTANGLE
+    INSET_RECT( RGN.all.all.E, DH_DV );
+    return;
+  end if;
+  PASSE( DH_DV.H );											--| LES LIGNES
+  TRANSPOSER;
+  PASSE( DH_DV.V );											--| LES COLONNES
+  TRANSPOSER;
+end INSET_RGN;
 --|#################################################################################################
 --|	PROCEDURE SECT_RGN
 procedure SECT_RGN ( SRC_RGN_A, SRC_RGN_B : RGN_HDL; DST_RGN :in out RGN_HDL )is
@@ -1509,56 +1524,52 @@ begin
 end;
 --|#################################################################################################
 --|	FUNCTION PT_IN_RGN
-function PT_IN_RGN ( PT : POINT; RGN : RGN_HDL ) return BOOLEAN is
-  DEDANS	: BOOLEAN;
-begin
+function PT_IN_RGN ( PT : POINT; RGN : RGN_HDL ) return BOOLEAN is						--| LOT 6B : LE PIXEL (H, V) EST DANS LA REGION SI LES POINTS
+  DEDANS			  : BOOLEAN		  := FALSE;					--| D'INVERSION (VI, HI) TELS QUE VI <= V ET HI <= H SONT EN
+begin												--| NOMBRE IMPAIR. PAS DE TABLE DE TRAVAIL
   if EMPTY_RGN ( RGN ) then							--| ON NE PEUT ETRE DANS UNE REGION INEXISTANTE OU VIDE
     return FALSE;
   end if;
-  DEDANS := PT_IN_RECT ( PT, RGN.all.all.E );						--| TESTER SI L'ON EST DANS LE CADRE
-  if not DEDANS then							--| SI LE POINT N'EST PAS DANS LE RECTANGLE ENGLOBANT, TERMINER
+  if not PT_IN_RECT ( PT, RGN.all.all.E ) then								--| SI LE POINT N'EST PAS DANS LE RECTANGLE ENGLOBANT, TERMINER
     return FALSE;
   end if;
   if RGN.all.all.T'LENGTH = 0 then							--| ON EST DANS L'ENGLOBANT, SI LA REGION EST RECTANGULAIRE, RENDRE VRAI
     return TRUE;
   end if;
-
   declare
-    CA		: SEGMENTS	renames RGN;					--| RACCOURCI POUR LE CONTENU DE LA REGION A RETRECIR
-    CQA, CTMP		: SEGMENTS	:= RGNS.NEW_HANDLE ( 1024 );				--| ALLOCATION SUR LA PILE DES BLOCS DE TRAVAIL
-    LA, LQA, TMP		: SHORT	:= POSITIVE_SHORT'FIRST;
-    VP		: SHORT	:= PT.V;
-    HP		: SHORT	:= PT.H;					--| COORDONNEES DU POINT TESTE
-    VL		: SHORT;						--| COORDONNEE V DE LA LIGNE
+    T			  : RGNS.TABLE_ELEMENTS	  renames RGN.all.all.T;
+    I			  : SHORT			  := T'FIRST;
+    M			  : SHORT;
   begin
-    CQA.all.all.T(POSITIVE_SHORT'FIRST):= END_MARK;						--| INITIALISER CQA A LIGNE VIDE
     loop
-      VL := CA.all.all.T(LA); LA := LA + 1;						--| PRENDRE LA VALEUR DE V LIGNE
-      exit when VL = END_MARK;							--| ON EST EN FIN DE REGION (LA VALEUR V EST UNE MARQUE DE FIN) ON EST HORS DE LA REGION
-      if VP < VL then							--| V POINT EST AU DESSUS DE LA NOUVELLE LIGNE A ACCUMULER, C'EST LE CUMUL ACTUEL QUI EST A PRENDRE
-      declare								--| TESTER SI LE POINT EST DANS UN SEGMENT DE LA LIGNE
-        I	: SHORT	:= LQA;
-        HS	: SHORT;							--| POINTER LE DEBUT DE LA LIGNE DE CUMUL LQA
-      begin
-        loop								--| PRENDRE DES H SEGMENTS
-          HS := CA.all.all.T(I); I := I + 1;						--| PRENDRE LE H DE DEBUT DE SEGMENT
-          exit when (HP < HS) or else (HS = END_MARK);						--| SI POINT DEPASSE OU MARQUE FIN, TERMINER
-          HS := CA.all.all.T(I); I := I + 1;						--| PRENDRE LE H DE FIN DE SEGMENT
-          if HP <= HS then 
-            return TRUE; end if;							--| SI H POINT DEPASSE, TERMINER
-        end loop;								--| CONTINUER A PRENDRE DES H SEGMENTS
-      end;
-      end if;
-      XOR_ACCU ( CA, CQA, CTMP, LA, LQA, TMP );						--| ACCUMULER LA NOUVELLE LIGNE DE REGION
-    end loop;								--| TESTER LE NOUVEAU V LIGNE
+      M := T( I ); I := I + 1;									--| LE V DE LA LIGNE, OU LA MARQUE DE FIN DE REGION
+      exit when M = END_MARK or else M > PT.V;								--| LES LIGNES SOUS LE POINT NE COMPTENT PAS
+      loop
+        M := T( I ); I := I + 1;
+        exit when M = END_MARK;
+        if M <= PT.H then DEDANS := not DEDANS; end if;							--| UN POINT D'INVERSION A GAUCHE DU PIXEL (OU SUR LUI)
+      end loop;
+    end loop;
   end;
-  return FALSE;								--| RENDRE FAUX, ON EST SORTI DE LA BOUCLE SANS TROUVER DEDANS
+  return DEDANS;
 end;
 --|#################################################################################################
 --|	FUNCTION RECT_IN_RGN
-function RECT_IN_RGN ( R : RECT; RGN : RGN_HDL ) return BOOLEAN is
-begin 
-  return PT_IN_RGN ( R.TOP_LEFT, RGN ) and PT_IN_RGN (R.BOT_RIGHT, RGN  );					--| SIMPLIFIE : SIMPLE TEST DE LA DIAGONALE CONTENUE
+function RECT_IN_RGN ( R : RECT; RGN : RGN_HDL ) return BOOLEAN is						--| LOT 6B : VRAI SI LE RECTANGLE ET LA REGION ONT UN PIXEL
+  INTER			  : RECT;									--| COMMUN (C'ETAIT LES DEUX COINS DE LA DIAGONALE)
+  TMP			  : RGN_HDL;
+  REPONSE			  : BOOLEAN;
+begin
+  if EMPTY_RECT( R ) or else EMPTY_RGN( RGN ) then return FALSE; end if;
+  INTER := N_RECT_INTERSECT( ( R, RGN.all.all.E ) );
+  if EMPTY_RECT( INTER ) then return FALSE; end if;							--| HORS DU CADRE
+  if RGN.all.all.T'LENGTH = 0 then return TRUE; end if;							--| UNE REGION RECTANGULAIRE : LE CADRE SUFFIT
+  TMP := NEW_RGN;
+  RECT_RGN( TMP, INTER );
+  SECT_RGN( TMP, RGN, TMP );										--| L'INTERSECTION EST-ELLE VIDE ?
+  REPONSE := not EMPTY_RGN( TMP );
+  DISPOSE_RGN( TMP );
+  return REPONSE;
 end;
 --|#################################################################################################
 --|	FUNCTION EQUAL_RGN
