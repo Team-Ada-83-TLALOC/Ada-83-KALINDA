@@ -753,6 +753,7 @@ end				EVENTS;						pragma PAGE;
   ALERT_ICON_ID			: constant SHORT	:= -5;
   CAUTION_ICON_ID			: constant SHORT	:= -6;
   NOTE_ICON_ID			: constant SHORT	:= -7;
+  TRASH_FULL_ICON_ID		: constant SHORT	:= -8;									--| LOT 5H : LA CORBEILLE PLEINE
 
   package STRS			is new MEMORY.TABLES( NATURAL, CHAR, POSITIVE );
   subtype STRING_HDL		is STRS.HDL;
@@ -1836,7 +1837,7 @@ private
 				  RES_LOAD	: BOOLEAN;
 				end record;
 
-  ROM_MAP_HDL			: MAPS.HDL	:= MAPS.NEW_HANDLE( 35 );				--| A MODIFIER LE NOMBRE SI L'ON AJOUTE DES RESSOURCES !
+  ROM_MAP_HDL			: MAPS.HDL	:= MAPS.NEW_HANDLE( 36 );				--| A MODIFIER LE NOMBRE SI L'ON AJOUTE DES RESSOURCES !
 
   DEFAULT_RES_GLOBS			: constant RESOURCES_GLOBS	:= (ROM_MAP_HDL, ROM_MAP_HDL, null, TRUE);
 

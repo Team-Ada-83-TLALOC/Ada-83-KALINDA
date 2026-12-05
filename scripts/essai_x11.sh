@@ -5,7 +5,7 @@
 #         JOUE UN SCENARIO A LA SOURIS (XDOTOOL) ET ENREGISTRE CAPTURES ET TRACES.
 #         LE FICHIER FA DE TRAVAIL N'EST JAMAIS TOUCHE.
 #
-#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus | ouverts ]          (DEFAUT : bureau)
+#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus | ouverts | remettre | ferme ]          (DEFAUT : bureau)
 #         SORTIE      essais/AAAAMMJJ_HHMMSS_SCENARIO/  (*.png, console.txt, resume.txt, piles.txt)
 #         PAQUETS     xvfb xdotool imagemagick xz-utils (gdb facultatif, pour piles.txt)
 #
@@ -51,7 +51,7 @@ if [ "$SCENARIO" = fichiers ]; then							#| UNE NOTE RANGEE DANS LE DOSSIER Pap
 	KALINDA_DOSSIER=Papiers "$RACINE/scripts/pose_document.sh" "$TRAVAIL/FA" Note TEXT BJOR "Une note rang"$'\xe9'"e dans Papiers." \
 	  >> "$SORTIE/appli.txt" 2>&1 || { echo "NOTE : POSE EN ECHEC (VOIR appli.txt)"; exit 2; }
 fi
-if [ "$SCENARIO" = dossiers ] || [ "$SCENARIO" = liste ] || [ "$SCENARIO" = ouverts ]; then				#| L'APPLICATION D'ESSAI Dossiers ET TROIS DOSSIERS (LOT 5F)
+if [ "$SCENARIO" = dossiers ] || [ "$SCENARIO" = liste ] || [ "$SCENARIO" = ouverts ] || [ "$SCENARIO" = remettre ] || [ "$SCENARIO" = ferme ]; then				#| L'APPLICATION D'ESSAI Dossiers ET TROIS DOSSIERS (LOT 5F)
 	{ "$RACINE/make_appli_x86_64_X11.sh" dossiers \
 	  && "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Dossiers "$RACINE/appli_x86_64_X11/libdossiers.so" DOSS 128 \
 	  && for D in Ancien Partant Vide; do
@@ -138,7 +138,7 @@ X_FILE=135;   X_EDITION=195;   X_CLEANUP=260;   X_PLUME=96						#| BARRE DES MEN
 X_DISQUE=980; Y_DISQUE=72
 X_ACCESSOIRES=188; X_BONJOUR=258							#| SCENARIO accessoires (LOT 5C) : ORPHELIN 98, ACCESSOIRES 188, BONJOUR 258, LETTRE 338
 Y_RESTART=135; Y_SHUTDOWN=155; Y_EJECTER=82; Y_INITIALISER=100
-Y_NEW_FOLDER=30; Y_OPEN=48; Y_CLOSE=66; Y_INFO=101; Y_DUPLIQUER=119; Y_RANGER=30; Y_IMPRIMER=206
+Y_NEW_FOLDER=30; Y_OPEN=48; Y_CLOSE=66; Y_INFO=101; Y_DUPLIQUER=119; Y_REMETTRE=137; Y_RANGER=30; Y_IMPRIMER=224	#| LOT 5H : REMETTRE EN PLACE
 X_CORBEILLE=960; Y_CORBEILLE=705
 X_ICONE1=113; Y_ICONE1=102							#| PREMIERE ICONE D'UNE FENETRE PAR DEFAUT
 X_BV=231; Y_HAUT=87; Y_CURSEUR=101; Y_PAGE=125; Y_BAS=145				#| BARRE VERTICALE DE LA FENETRE REDUITE PAR LES SCENARIOS retaille ET defilement
@@ -592,6 +592,32 @@ case $SCENARIO in
 		inserer;                        attendre 2; capture reinsere		#| Ancien EST TOUJOURS SUR LE BUREAU
 		dbl_clic 700 300;               attendre 3; capture ancien_rouvert	#| Partant Y EST, FERME
 		dbl_clic 300 250;               attendre 3; capture partant_rouvert
+		;;
+	remettre)									#| LOT 5H : CORBEILLE PLEINE, REMETTRE EN PLACE,
+		inserer									#| PRESSE-PAPIERS (VIDE 93, ANCIEN 176, DOSSIERS 260,
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3				#| PARTANT 338)
+		tirer 93 100 700 300;           attendre 2				#| Vide POSE SUR LE BUREAU
+		tirer 338 100 960 705;          attendre 3; capture corbeille_pleine	#| Partant JETE : LA CORBEILLE EST PLEINE
+		clic 700 300;                   attendre 1
+		menu $X_FILE $Y_REMETTRE remettre; attendre 2; capture vide_remis	#| Vide RETOURNE DANS LE VOLUME
+		dbl_clic $X_CORBEILLE $Y_CORBEILLE; attendre 2; capture corbeille_ouverte	#| LA FENETRE CORBEILLE : Partant
+		clic 460 440;                   attendre 1
+		menu $X_FILE $Y_REMETTRE remettre_partant; attendre 3; capture partant_remis	#| Partant RETOURNE DANS LE VOLUME ;
+		clic 200 250;                   attendre 1				#| LA CORBEILLE EST VIDE
+		menu $X_FILE $Y_NEW_FOLDER nouveau; attendre 1			#| UN NOUVEAU DOSSIER, SON NOM SELECTIONNE : COPIER,
+		menu $X_EDITION 83 copier;      attendre 1				#| PUIS LE PRESSE-PAPIERS, QUI MONTRE Sans titre
+		menu $X_EDITION 172 presse_papiers; attendre 2; capture presse_papiers
+		;;
+	ferme)										#| LOT 5H : UN DOSSIER OUVERT RANGE DANS UN DOSSIER FERME :
+		inserer									#| SA FENETRE SE FERME, SA POSITION EST NOTEE
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3
+		tirer 250 70 250 420;           attendre 2				#| LA FENETRE DU VOLUME DESCEND : SES ICONES EN 452
+		dbl_clic 338 452;               attendre 2
+		tirer 250 70 650 200;           attendre 2; capture partant_deplace	#| LA FENETRE DE Partant DEPLACEE
+		clic 400 620;                   attendre 1
+		tirer 338 452 176 452;          attendre 3; capture dans_ancien_ferme	#| Partant, OUVERT, LACHE SUR Ancien, FERME
+		dbl_clic 176 452;               attendre 2
+		dbl_clic 110 126;               attendre 2; capture partant_rouvert	#| ROUVERT LA OU ON L'AVAIT MIS
 		;;
 	liste)										#| LOT 5F : STANDARD FILE SUIT LE CATALOGUE CHANGE PAR
 		inserer									#| UN AUTRE PROGRAMME (BONJOUR 258, DOSSIERS 340)

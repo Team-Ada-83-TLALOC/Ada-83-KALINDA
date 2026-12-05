@@ -63,7 +63,7 @@ use NOYAU, RESOURCES, DRAW, FONTS, EVENTS, WINDOWS, CONTROLS, MENUS, TEXT_EDIT,
 		 	     MENU_FICHIER, MENU_EDITION, MENU_RANGEMENT) ;
 
   type ELT_MENU_FICHIER	is ( RIEN_FM0, NOUVEAU_DOSSIER, OUVRIR, FERMER,
-			     FM_SEPA4, INFO, DUPLIQUER,
+			     FM_SEPA4, INFO, DUPLIQUER, REMETTRE,					--| LOT 5H : REMETTRE (PUT AWAY)
 			     FM_SEPA7, RECHERCHER,
 			     FM_SEPA9, FORMAT_IMPRESSION, IMPRIMER);
 
@@ -347,6 +347,7 @@ end ICONS;
   procedure RELIT_FENETRES;												--| LOT 5E : LES FENETRES OUVERTES SUIVENT LE CATALOGUE CHANGE
 															--| PAR UN PROGRAMME (GLOBALES.VERSION_CATALOGUE)
   function  FENETRE_FEUILLE	( W :WINDOW )				return WINDOW;			--| LOT 5G : LA FENETRE FILLE OUVERTE LA PLUS PROFONDE DE W
+  function  LISTE_DU_DOSSIER	( FOLD :FOLDER; SAUF :WINDOW := NO_WINDOW )	return FLIST;			--| LOT 5H : LA LISTE DE LA FENETRE OUVERTE SUR FOLD
   procedure REATTACHE		( EL :FELT_REF; VERS :FLIST; NOM :STRING; FI :FINFO;			--| LOT 5G : UN DOSSIER OUVERT DEPLACE PASSE DANS LA LISTE
 				  NOUVEL :out FELT_REF );						--| VERS ; SA FENETRE RESTE OUVERTE
 
@@ -466,6 +467,7 @@ end EDIT_CMDS;		use EDIT_CMDS;
   use DRAW, EVENTS, WINDOWS, MENUS, FILES;
 
   BOOT_VOL			: VOLUME			:= NO_VOLUME;
+  CORBEILLE_PLEINE		: BOOLEAN			:= FALSE;						--| LOT 5H : UNE CORBEILLE DE VOLUME N'EST PAS VIDE
   VOLUMES_DU_BUREAU		: array( FELT_IDX ) of VOLUME	:= ( others => NO_VOLUME );				--| LE VOLUME DE CHAQUE ELEMENT DU BUREAU (VOLNAMED CONFONDAIT
 												--| DEUX DISQUES DE MEME NOM : "SANS TITRE" ET "SANS TITRE")
   PERIPHERIQUES	: array( VOLUME ) of PERIPHERAL	:= ( others => NO_PERIPHERAL );			--| LE LECTEUR DE CHAQUE VOLUME MONTE (POUR INITIALIZE)
@@ -818,7 +820,9 @@ end	POST_MOUNT;
 --======================================================================================================================
       
   procedure EJECT_THROW_VOLUME	( VOL :FILES.VOLUME; EJECT, UNMOUNT :BOOLEAN );
-  procedure DEPLACE_ELEMENTS		( WP, WFINALE :WINDOW; HITPOINT, OFFSETPT :POINT );
+  procedure DEPLACE_ELEMENTS		( WP, WFINALE :WINDOW; HITPOINT, OFFSETPT :POINT;				--| LOT 5H : A_L_ORIGINE, REMETTRE (PUT AWAY) LES
+					  A_L_ORIGINE :BOOLEAN := FALSE );				--| ELEMENTS SELECTIONNES DANS LEUR DOSSIER D'ORIGINE
+  procedure SUIT_CORBEILLE;										--| LOT 5H : L'ICONE DE LA CORBEILLE, VIDE OU PLEINE
   procedure DUPLIQUE_ELEMENTS;									--| COPIER LES ELEMENTS SELECTIONNES DANS LEUR DOSSIER
   procedure UPDATE_VOL_LIST		( DL :FLIST );							--| ENREGISTRER LES LIEUX ET ICONES MODIFIES D'UNE LISTE
   procedure RANGE_FENETRE		( F :WINDOW );							--| RANGER (CLEAN UP) UNE FENETRE DOSSIER
@@ -993,7 +997,23 @@ begin
             ORIG_LST.all.all.T( ORIG_IDX ).INFO.WIN_PORT_RECT := R;						--| ET DANS LA LISTE PARENTE
             ORIG_LST.all.all.T( ORIG_IDX ).INFO.SCROLL_POS    := DEFIL;
           exception
-            when IO_EXCEPTIONS.NAME_ERROR => null;							--| L'ORIGINE A ETE DEPLACEE (JETEE PAR EXEMPLE) : RIEN A NOTER
+            when IO_EXCEPTIONS.NAME_ERROR =>								--| LOT 5H : L'ORIGINE A ETE DEPLACEE (UN DOSSIER OUVERT
+              if LDF.all.all.E.FOLD /= NO_FOLDER then							--| RANGE DANS UN DOSSIER FERME) : LE DOSSIER EST CHERCHE
+                begin										--| PAR LUI-MEME, DANS SON NOUVEAU PARENT. DETRUIT (JETE
+                  declare										--| PUIS VIDE), RIEN A NOTER
+                    CI_ICI	: constant CATINFO	:= GET_CAT_INFO( ":", LDF.all.all.E.FOLD );
+                    PARENT	: constant FOLDER	:= ACCESS_FOLDER( "::", LDF.all.all.E.FOLD );
+                    NOM_ICI	: constant STRING	:= CI_ICI.NAME.S( 1 .. NATURAL( CI_ICI.NAME.LEN ) );
+                  begin
+                    GET_F_INFO( ':' & NOM_ICI, PARENT, FI );
+                    FI.WIN_PORT_RECT := R;
+                    FI.SCROLL_POS    := DEFIL;
+                    SET_F_INFO( ':' & NOM_ICI, PARENT, FI );
+                  end;
+                exception
+                  when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR => null;
+                end;
+              end if;
           end;
         end if;
         SHOW_CLOSE_ORIGIN_OF_LIST( LDF );								--| MONTRER L'ORIGINE DE LA LISTE COMME FERMEE
@@ -1765,6 +1785,7 @@ begin
            EXEC_FERMETURE( F, TRUE );
        when INFO			=> DO_LIRE_INFOS;
        when DUPLIQUER		=> MOVES.DUPLIQUE_ELEMENTS;
+       when REMETTRE		=> MOVES.DEPLACE_ELEMENTS( NO_WINDOW, NO_WINDOW, (0, 0), (0, 0), A_L_ORIGINE => TRUE );	--| LOT 5H
        when RECHERCHER		=> null;
        when FORMAT_IMPRESSION		=> null;
        when IMPRIMER		=> IMPRIME_ELEMENTS( CUR_LIST );						--| LOT 4C
@@ -2282,6 +2303,7 @@ MOUSE_SURVOL_TEXT_EDIT:
       case EVT.WHAT is										--| LES ACCESSOIRES, APRES CE QUI A PU CHANGER LE
         when MOUSE_DOWN | KEY_DOWN | AUTO_KEY | DISK_EVENT | EN_AVANT_PLAN =>		--| DOSSIER Accessoires (LOT 5C)
           MAJ_ACCESSOIRES;
+          MOVES.SUIT_CORBEILLE;									--| LOT 5H : PLEINE OU VIDE
         when others =>
           null;
       end case;
@@ -2301,12 +2323,14 @@ MOUSE_SURVOL_TEXT_EDIT:
           GLOBALES.EJECTION_DEMANDEE := NO_VOLUME;
           if V /= BOOT_VOL and then not GET_VOL_INFO( V ).FLAGS( IS_OFFLINE ) then
             MOVES.EJECT_THROW_VOLUME( V, EJECT => TRUE, UNMOUNT => FALSE );
+            MOVES.SUIT_CORBEILLE;
           end if;
         end;
       end if;
       if GLOBALES.VERSION_CATALOGUE /= VERSION_CATALOGUE_VUE then					--| LOT 5E : UN PROGRAMME A CHANGE LE CATALOGUE (UN
         VERSION_CATALOGUE_VUE := GLOBALES.VERSION_CATALOGUE;					--| DOCUMENT ENREGISTRE...) : RELIRE LES FENETRES
         LISTS.RELIT_FENETRES;									--| OUVERTES
+        MOVES.SUIT_CORBEILLE;									--| LOT 5H : UN PROGRAMME A PU JETER OU VIDER
       end if;
       if LANCEMENT_DEMANDE then									--| UNE APPLICATION OUVERTE PENDANT CET EVENEMENT
         LANCE_APPLICATION;

@@ -27,10 +27,9 @@ begin
     goto DISABLECCE_PASTE;							--| ON NE PEUT PAS COUPER COPIER EFFACER
   end if;
   declare
-    N	: MEMORY.HDL	:= null;						--| POUR LES DONNEES EVENTUELLES DU PRESSE PAPIER
-    OFFSET, TAILLE	: NATURAL; 							--| TAILLE DU PRESSE PAPIER
-  begin
---    GET_SCRAP ( N, "TEXT", TAILLE );						--| VOIR SI LE PRESSE PAPIER N'EST PAS VIDE DE TEXTE
+    TAILLE	: constant NATURAL	:= NATURAL( TE_GET_SCRAP_LENGTH );					--| LOT 5H : LE PRESSE-PAPIERS EST LE TESCRAP (IL N'Y A
+  begin												--| PAS DE SCRAP MANAGER : GET_SCRAP ETAIT EN COMMENTAIRE,
+										--| ET TAILLE ETAIT LUE SANS VALEUR : COLLER ACTIF AU HASARD)
     if ( TAILLE > 0 ) then ENABLE_ITEM( M_EDITION, ELT_MENU_EDITION'POS(COLLER) );				--| S'IL Y A QUELQUE CHOSE DANS LE SCRAP, ON PEUT PASTE
     else DISABLE_ITEM ( M_EDITION, ELT_MENU_EDITION'POS(COLLER) );					--| SINON, RIEN A PASTE
     end if;
@@ -287,12 +286,10 @@ end;
 --|-------------------------------------------------------------------------------------------------
 --|	PROCEDURE MAJ_CLIP
 procedure MAJ_CLIP is
-  use WINDOWS, TOOL_UTILS; -- SCRAP;
-  OFFSET, TAILLE	: NATURAL;
-  H	: MEMORY.HDL	:= null;
-begin
---  GET_SCRAP ( H, ('T','E','X','T'), TAILLE );
-  if TAILLE > 0 then
+  use WINDOWS, TOOL_UTILS;
+  TAILLE	: constant NATURAL	:= NATURAL( TE_GET_SCRAP_LENGTH );						--| LOT 5H : LE TESCRAP TIENT LIEU DE PRESSE-PAPIERS (TAILLE
+begin												--| ETAIT LUE SANS VALEUR : LA FENETRE PRESSE-PAPIERS
+  if TAILLE > 0 then										--| RECEVAIT UNE LONGUEUR DE TEXTE QUELCONQUE)
     ENABLE_ITEM ( M_EDITION, ELT_MENU_EDITION'POS ( COLLER ) );		--| S'IL Y A QUELQUE CHOSE DANS LE TESCRAP
   end if;
   if FEN_CLIP /= NO_WINDOW then				--| SI LE CLIPBOARD EST OUVERT
@@ -314,10 +311,18 @@ begin
           SET_EDIT_OF ( FEN_CLIP, EDITEUR );			--| LE MENTIONNER DANS L'INFORMATION DE FENETRE
         end;
       end if;
-      H := STRS.TO_HDL( EDITEUR.all.all.E.H_TEXT );
---      GET_SCRAP ( H, ('T','E','X','T'), TAILLE );	--| MODIFIER LA POIGNEE TEXTE DU TEREC
-      EDITEUR.all.all.E.TE_LENGTH := TAILLE;
-      TE_CAL_TEXT ( EDITEUR );				--| RECALCULER LES DEBUTS DE LIGNE
+      declare											--| LOT 5H : LE TEXTE DU TESCRAP, COPIE DANS LA POIGNEE
+        SCRAP	: constant STRING_HDL	:= STRS.TO_HDL( TE_SCRAP_HDL );				--| DE L'EDITEUR (COMME L'AURAIT FAIT GET_SCRAP), PUIS
+        TEXTE	: constant STRING	:= STRING( SCRAP.all.all.T( 1 .. TAILLE ) );				--| TE_SET_TEXT (LONGUEUR, SELECTION, LIGNES). TE_INSERT
+        H_TEXTE	: constant STRING_HDL	:= EDITEUR.all.all.E.H_TEXT;					--| SUR UN EDITEUR NEUF ECHOUE DANS LE RECALCUL DES
+      begin											--| LIGNES (A VOIR A LA REVUE DE TEXT_EDIT)
+        if STRS.GET_HANDLE_SIZE( H_TEXTE ) < TAILLE then
+          STRS.SET_HANDLE_SIZE( H_TEXTE, TAILLE );
+        end if;
+        H_TEXTE.all.all.T( 1 .. TAILLE ) := STRS.TABLE_ELEMENTS( TEXTE );
+        H_TEXTE.all.all.E := TAILLE;
+        TE_SET_TEXT( H_TEXTE, EDITEUR );
+      end;
       INVAL_RECT ( EDITEUR.all.all.E.VIEW_RECT );			--| METTRE LE RECTANGLE EN MISE A JOUR DANS LE PORT DU CLIPBOARD
       SET_PORT ( SAVE_PORT );				--| RESTAURER LE PORT
     end;
@@ -409,7 +414,6 @@ end;
   use FONTS, WINDOWS;
 begin
 
-put_line( "montre_press_papier" );
 
 
   if FEN_CLIP = NO_WINDOW then				--| SI LE CLIP N'EST PAS OUVERT
@@ -423,7 +427,7 @@ put_line( "montre_press_papier" );
     begin
       RECTFEN_CLIP.BOT_RIGHT := RECTFEN_CLIP.BOT_RIGHT - (V=> 20, H=> 200);
       RECTFEN_CLIP.TOP_LEFT := (V=> RECTFEN_CLIP.BOT_RIGHT.V-150 , H=> RECTFEN_CLIP.TOP_LEFT.H+80);
-      FEN_CLIP := NEW_WINDOW ( RECTFEN_CLIP, TRASH_STR, PROC_ID=> DOCUMENT );
+      FEN_CLIP := NEW_WINDOW ( RECTFEN_CLIP, "Presse-papiers", PROC_ID=> DOCUMENT );				--| LOT 5H : SON TITRE (C'ETAIT CELUI DE LA CORBEILLE)
     end;
             
     declare

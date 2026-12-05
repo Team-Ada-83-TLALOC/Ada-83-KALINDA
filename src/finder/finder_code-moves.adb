@@ -62,7 +62,8 @@ begin
   SET_PORT( SAVE_PORT );
 end	EJECT_THROW_VOLUME;
    
-procedure			DEPLACE_ELEMENTS	( WP, WFINALE :WINDOW; HITPOINT, OFFSETPT :POINT )		--| HITPOINT : CLIC DANS LE PORT DE DEPART ; OFFSETPT : RELACHE
+procedure			DEPLACE_ELEMENTS	( WP, WFINALE :WINDOW; HITPOINT, OFFSETPT :POINT;			--| HITPOINT : CLIC DANS LE PORT DE DEPART ; OFFSETPT : RELACHE
+						  A_L_ORIGINE :BOOLEAN := FALSE )			--| LOT 5H : A_L_ORIGINE, REMETTRE EN PLACE (PUT AWAY)
 is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
   LS		: FLIST			:= CUR_LIST;						--| LISTE DE DEPART : CELLE QUE DRAG A PARCOURUE
   LD		: FLIST			:= null;							--| LISTE D'ARRIVEE : BUREAU OU FENETRE DOSSIER
@@ -229,6 +230,14 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
     NOUVEL	: FELT_REF;
     RESSOURCES_PARTIES		: BOOLEAN			:= FALSE;					--| "#NOM" DEJA DEPLACEE (LOT 5C)
     OUVERT			: BOOLEAN			:= FALSE;					--| LOT 5G : UN DOSSIER OUVERT QUI GARDE SA FENETRE
+
+    function VERS_LA_CORBEILLE return BOOLEAN is								--| LOT 5H : VERS EST LA CORBEILLE DE SON VOLUME
+    begin
+      return VERS = CORBEILLE_DE( PARVOL( VERS ) );
+    exception
+      when IO_EXCEPTIONS.NAME_ERROR => return FALSE;
+    end VERS_LA_CORBEILLE;
+
   begin
     if ANNULE
        or else ( SUR_PLACE and then LS /= DESKTOP_LIST and then not AU_BUREAU ) then				--| DEJA DANS CE DOSSIER : RIEN A FAIRE
@@ -303,8 +312,10 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
     FI.FLAGS( SELECTED )      := FALSE;
     FI.FLAGS( MOUSE_IS_OVER ) := FALSE;
     FI.FLAGS( ON_DESK )       := AU_BUREAU;
-    if AU_BUREAU then											--| LE DOSSIER D'ORIGINE (POUR LE RANGER PLUS TARD, COMME LE
-      begin												--| "PUT AWAY" DU FINDER)
+    if ( AU_BUREAU or else VERS_LA_CORBEILLE )								--| LE DOSSIER D'ORIGINE, POUR LE REMETTRE EN PLACE (LE
+       and then LS /= TRASH_LIST									--| "PUT AWAY" DU FINDER) ; LOT 5H : AUSSI A LA CORBEILLE.
+       and then not ( LS = DESKTOP_LIST and then LS.all.all.T( NELT ).INFO.FLAGS( ON_DESK ) ) then			--| UN ELEMENT DEJA POSE OU JETE GARDE LE SIEN
+      begin
         FI.AWAY_FROM := GET_CAT_INFO( ":", DE ).IFOL;
       exception
         when IO_EXCEPTIONS.NAME_ERROR => FI.AWAY_FROM := 1;
@@ -370,12 +381,84 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
     end loop;
   end TRANSFERE;
 
+  function DOSSIER_D_ID ( VOL :VOLUME; ID :FOL_ID ) return FOLDER is						--| LOT 5H : LE DOSSIER D'IDENTIFICATEUR ID SUR VOL, CHERCHE
+    RACINE	: constant FOLDER	:= ROOT_FOLDER( VOL );						--| DANS L'ARBRE (FILES N'A PAS D'ACCES PAR IDENTIFICATEUR),
+												--| HORS DE LA CORBEILLE ; LA RACINE S'IL N'EXISTE PLUS
+    function CHERCHE ( F :FOLDER; PROFONDEUR :NATURAL ) return FOLDER is
+      I		: POSITIVE	:= 1;
+      CI	: CATINFO;
+      R		: FOLDER;
+    begin
+      loop
+        begin
+          CI := GET_CAT_INFO( ":", F, I );
+        exception
+          when IO_EXCEPTIONS.END_ERROR => exit;
+        end;
+        if CI.ELTTYPE = FOLDER_ELT and then CI.IFOL /= 2 then						--| PAS DANS LA CORBEILLE
+          declare
+            SOUS	: constant FOLDER	:= ACCESS_FOLDER( ":" & CI.NAME.S( 1 .. NATURAL( CI.NAME.LEN ) ), F );
+          begin
+            if CI.IFOL = ID then
+              return SOUS;
+            end if;
+            if PROFONDEUR < 32 then
+              R := CHERCHE( SOUS, PROFONDEUR + 1 );
+              if R /= NO_FOLDER then
+                return R;
+              end if;
+            end if;
+          end;
+        end if;
+        I := I + 1;
+      end loop;
+      return NO_FOLDER;
+    end CHERCHE;
+
+  begin
+    if ID > 2 then											--| 1 : LA RACINE ; 2 : LA CORBEILLE ; 0 : INCONNU
+      declare
+        R	: constant FOLDER	:= CHERCHE( RACINE, 0 );
+      begin
+        if R /= NO_FOLDER then
+          return R;
+        end if;
+      end;
+    end if;
+    return RACINE;
+  exception
+    when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR => return RACINE;
+  end DOSSIER_D_ID;
+
 begin
   if LS = null then
     return;
   end if;
 
-  if CIBLE.LST /= null then										--| DEPOT SUR UN DOSSIER, UN VOLUME OU LA CORBEILLE (FERMES OU
+  if A_L_ORIGINE then										--| LOT 5H : REMETTRE EN PLACE (PUT AWAY). CHAQUE ELEMENT
+    for NELT in LS.all.all.T'RANGE loop									--| SELECTIONNE, POSE SUR LE BUREAU OU JETE A LA CORBEILLE,
+      if LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )							--| RETOURNE DANS SON DOSSIER D'ORIGINE (AWAY_FROM), OU A
+         and then not LS.all.all.T( NELT ).INFO.FLAGS( INVISIBLE )						--| LA RACINE S'IL N'EXISTE PLUS ; DANS LA FENETRE DE CE
+         and then ( LS = TRASH_LIST									--| DOSSIER SI ELLE EST OUVERTE. COMME UN DEPOT : NOM PRIS
+                    or else ( LS = DESKTOP_LIST and then LS.all.all.T( NELT ).INFO.FLAGS( ON_DESK )			--| (REMPLACER ?), DOSSIER OUVERT, PARTIE RESSOURCES
+                              and then not EST_VOLUME( (LS, NELT) )
+                              and then LS.all.all.T( NELT ).INFO.ICON_ID /= TOOL_UTILS.TRASH_ICON_ID ) ) then
+        begin
+          declare
+            DE		: constant FOLDER	:= DOSSIER_DE( (LS, NELT) );
+            VERS	: constant FOLDER	:= DOSSIER_D_ID( PARVOL( DE ), LS.all.all.T( NELT ).INFO.AWAY_FROM );
+            LV		: constant FLIST	:= LISTE_DU_DOSSIER( VERS );
+          begin
+            TRANSFERE_UN( NELT, VERS, LV, FALSE, FALSE );
+            RECADRE( LV );
+          end;
+        exception
+          when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR => null;					--| SON VOLUME OU SON DOSSIER EST ILLISIBLE
+        end;
+      end if;
+    end loop;
+
+  elsif CIBLE.LST /= null then										--| DEPOT SUR UN DOSSIER, UN VOLUME OU LA CORBEILLE (FERMES OU
     declare												--| OUVERTS, DANS UNE FENETRE OU SUR LE BUREAU)
       NOM		: constant STRING		:= CIBLE.LST.all.all.T( CIBLE.IDX ).NAME.S( 1 .. NATURAL( CIBLE.LST.all.all.T( CIBLE.IDX ).NAME.LEN ) );
       LV		: constant FLIST		:= LISTE_OUVERTE( CIBLE );
@@ -455,6 +538,55 @@ begin
   end if;
   SET_PORT( SAVE_PORT );
 end	DEPLACE_ELEMENTS;
+
+
+procedure			SUIT_CORBEILLE								--| LOT 5H : APRES CE QUI A PU REMPLIR OU VIDER UNE
+is												--| CORBEILLE (DEPOT, VIDER, MONTAGE, EJECTION, PROGRAMME) :
+  PLEINE	: BOOLEAN		:= FALSE;									--| PLEINE SI CELLE D'UN VOLUME EN LIGNE N'EST PAS VIDE.
+  V		: VOLUME		:= FIRST_VOLUME;							--| QUAND CELA CHANGE, L'ICONE DU BUREAU EST RETRACEE
+  SAVE_PORT	: constant GRAF_PORT	:= GET_PORT;						--| (SET_ICON) ET VIDER LA CORBEILLE SUIT
+  procedure INVALIDE_CORBEILLE is
+    RGN		: RGN_HDL;
+  begin
+    for N in DESKTOP_LIST.all.all.T'RANGE loop
+      if DESKTOP_LIST.all.all.T( N ).INFO.ICON_ID = TOOL_UTILS.TRASH_ICON_ID
+         and then not DESKTOP_LIST.all.all.T( N ).INFO.FLAGS( INVISIBLE ) then
+        RGN := BOUNDARY( (DESKTOP_LIST, N) );
+        OFFSET_RGN( RGN, DESKTOP_LIST.all.all.T( N ).INFO.ICON_LOCUS );
+        INVAL_RGN( RGN );
+        DISPOSE_RGN( RGN );
+      end if;
+    end loop;
+  end INVALIDE_CORBEILLE;
+begin
+  while V /= NO_VOLUME and not PLEINE loop
+    if not GET_VOL_INFO( V ).FLAGS( IS_OFFLINE ) then
+      begin
+        declare
+          C	: constant CATINFO	:= GET_CAT_INFO( ":", CORBEILLE_DE( V ), 1 );				--| END_ERROR : CORBEILLE VIDE
+        begin
+          PLEINE := TRUE;
+        end;
+      exception
+        when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.END_ERROR | IO_EXCEPTIONS.USE_ERROR => null;
+      end;
+    end if;
+    V := NEXT_VOL( V );
+  end loop;
+  if PLEINE = CORBEILLE_PLEINE then
+    return;
+  end if;
+  SET_PORT( GET_W_MGR_PORT );
+  INVALIDE_CORBEILLE;										--| L'ANCIENNE ICONE, PUIS LA NOUVELLE (LEURS MASQUES
+  CORBEILLE_PLEINE := PLEINE;										--| DIFFERENT)
+  INVALIDE_CORBEILLE;
+  if PLEINE then
+    ENABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( VIDE_CORBEILLE ) );
+  else
+    DISABLE_ITEM( M_RANGEMENT, ELT_MENU_RANGEMENT'POS( VIDE_CORBEILLE ) );
+  end if;
+  SET_PORT( SAVE_PORT );
+end	SUIT_CORBEILLE;
 
 
 procedure			DUPLIQUE_ELEMENTS								--| DUPLIQUER (MENU FICHIER) : CHAQUE ELEMENT SELECTIONNE D'UNE

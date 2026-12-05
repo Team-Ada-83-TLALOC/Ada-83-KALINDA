@@ -376,6 +376,11 @@ begin
     if THE_ELEMENT.LST /= DESKTOP_LIST then								--| UN ELEMENT D'UNE FENETRE PEUT ETRE DUPLIQUE (PAS UN VOLUME
       MENUS.ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( DUPLIQUER ) );					--| NI LA CORBEILLE)
     end if;
+    if THE_ELEMENT.LST = TRASH_LIST									--| LOT 5H : REMETTRE (PUT AWAY), POUR UN ELEMENT POSE SUR
+       or else ( THE_ELEMENT.LST = DESKTOP_LIST and then FI.FLAGS( ON_DESK )					--| LE BUREAU OU JETE A LA CORBEILLE
+                 and then FI.ICON_ID /= TOOL_UTILS.TRASH_ICON_ID ) then
+      MENUS.ENABLE_ITEM( M_FICHIER, ELT_MENU_FICHIER'POS( REMETTRE ) );
+    end if;
   end if;
 
 end	DO_SELECT;
@@ -726,6 +731,33 @@ end	REATTACHE;
 
 
 
+	function			LISTE_DU_DOSSIER	( FOLD :FOLDER; SAUF :WINDOW := NO_WINDOW )
+	return FLIST										--| LOT 5G (DANS RELIT_FENETRES), PUBLIQUE AU LOT 5H : LA
+is												--| LISTE DE LA FENETRE OUVERTE SUR FOLD, HORS DE LA
+  function DANS ( L :FLIST ) return FLIST is								--| FENETRE SAUF ET DE SES FILLES ; null SI LE BUREAU NE
+    R		: FLIST;										--| MONTRE PAS CE DOSSIER
+  begin
+    for N in L.all.all.T'RANGE loop
+      if not L.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then LISTE_OUVERTE( (L, N) ) /= null
+         and then L.all.all.T( N ).INFO.WIN /= SAUF then
+        if LIST_OF( L.all.all.T( N ).INFO.WIN ).all.all.E.FOLD = FOLD then
+          return LIST_OF( L.all.all.T( N ).INFO.WIN );
+        end if;
+        R := DANS( LIST_OF( L.all.all.T( N ).INFO.WIN ) );
+        if R /= null then
+          return R;
+        end if;
+      end if;
+    end loop;
+    return null;
+  end DANS;
+begin
+  return DANS( DESKTOP_LIST );
+end	LISTE_DU_DOSSIER;
+
+
+
+
 	procedure			RELIT_FENETRES							--| LOT 5E : UN PROGRAMME A CHANGE LE CATALOGUE
 is												--| (GLOBALES.VERSION_CATALOGUE) : CHAQUE FENETRE DE
   SAVE_PORT	: constant GRAF_PORT	:= GET_PORT;						--| DOSSIER OUVERTE EST COMPAREE A SON DOSSIER. UN
@@ -909,28 +941,6 @@ is												--| (GLOBALES.VERSION_CATALOGUE) : CHAQUE FENETRE DE
   begin
     return DANS( DESKTOP_LIST );
   end FENETRE_PERDUE;
-
-  function LISTE_DU_DOSSIER ( FOLD :FOLDER; SAUF :WINDOW ) return FLIST is					--| LOT 5G : LA LISTE DE LA FENETRE OUVERTE SUR FOLD,
-    function DANS ( L :FLIST ) return FLIST is								--| HORS DE LA FENETRE SAUF ET DE SES FILLES ; null SI
-      R		: FLIST;										--| LE BUREAU NE MONTRE PAS CE DOSSIER
-    begin
-      for N in L.all.all.T'RANGE loop
-        if not L.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then LISTE_OUVERTE( (L, N) ) /= null
-           and then L.all.all.T( N ).INFO.WIN /= SAUF then
-          if LIST_OF( L.all.all.T( N ).INFO.WIN ).all.all.E.FOLD = FOLD then
-            return LIST_OF( L.all.all.T( N ).INFO.WIN );
-          end if;
-          R := DANS( LIST_OF( L.all.all.T( N ).INFO.WIN ) );
-          if R /= null then
-            return R;
-          end if;
-        end if;
-      end loop;
-      return null;
-    end DANS;
-  begin
-    return DANS( DESKTOP_LIST );
-  end LISTE_DU_DOSSIER;
 
   function RATTACHEE ( W :WINDOW ) return BOOLEAN is							--| LOT 5G : LA FENETRE PERDUE W EST CELLE D'UN DOSSIER
     LF		: constant FLIST	:= LIST_OF( W );							--| DEPLACE PAR UN PROGRAMME DANS UN DOSSIER QUE LE

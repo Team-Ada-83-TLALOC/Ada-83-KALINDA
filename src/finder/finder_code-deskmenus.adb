@@ -15,6 +15,7 @@ separate ( FINDER_CODE )
       	&	"#;"
       	&	"Lire les informations"	& "/I(;"
       	&	"Dupliquer"	& "/D(;"
+	&	"Remettre en place"	& "/Y(;"
       	&	"#;"
       	&	"Rechercher"	& "/F(;"
       	&	"#;"

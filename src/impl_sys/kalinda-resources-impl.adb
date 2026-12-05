@@ -162,6 +162,8 @@ separate( KALINDA.RESOURCES )
             STRL_NO_1	: TSTRL_NO_1;
             T_26		: LONG;
             STRL_NO_2	: TSTRL_NO_2;
+            T_27		: LONG;
+            ICON_TRASH_FULL	: TOOL_UTILS.ICON;								--| LOT 5H : LA CORBEILLE PLEINE
             MAP		: SBYTE;
 	end record;
  pragma PACK( SCHEMA_ROM_DATA );
@@ -1900,6 +1902,77 @@ separate( KALINDA.RESOURCES )
       		CHAR'VAL(7), 'E', 'j', 'e', 'c', 't', 'e', 'r'
       		)
       	),
+  T_27	=> ( TOOL_UTILS.ICON'SIZE + SYSTEM.STORAGE_UNIT-1 ) / SYSTEM.STORAGE_UNIT,			--| LOT 5H : LA CORBEILLE PLEINE (LE COUVERCLE
+       ICON_TRASH_FULL	=> (										--| SOULEVE PAR LES PAPIERS)
+		D => (
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,N,N,N,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,O,N,N,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,O,O,O,N,N,N,N,O,O,O,O,O,O,O,N,N,N,N,N,O,O,O,O,O,O,O,O,O),
+	(O,O,O,O,O,N,N,O,O,O,O,N,O,O,N,O,N,N,O,O,O,O,O,N,N,O,O,N,N,O,O,O),
+	(O,O,O,O,N,O,O,N,N,O,O,O,N,N,O,N,O,O,O,N,N,O,O,O,O,N,N,O,O,N,O,O),
+	(O,O,O,N,O,O,O,O,O,N,O,O,N,O,O,O,N,O,N,O,O,N,O,O,N,O,O,N,O,O,N,O),
+	(O,O,O,O,N,O,O,N,N,O,O,N,O,O,O,O,O,N,O,O,O,O,N,N,O,O,N,O,O,N,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,O,N,O,O,N,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,O,O,O,N,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+	(O,O,O,O,N,N,N,O,N,O,O,N,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,O,O,O,N,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+	(O,O,O,O,N,N,N,O,N,O,O,N,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,O,O,O,N,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+	(O,O,O,O,N,N,N,O,N,O,O,N,O,O,O,O,N,O,O,O,O,O,O,O,O,O,O,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,O,N,N,N,O,N,O,O,N,O,O,O,N,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,N,O,O,O,N,O,O,O,N,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,O,N,O,O,N,O,O,O,N,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,N,O,O,O,N,O,O,O,N,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,O,N,O,O,N,O,O,O,N,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,N,O,O,O,N,O,O,O,N,O,O,O,O,O,O,O,O,O,N,O,O,O,O,O),
+	(O,O,O,O,O,O,N,N,N,O,N,O,O,N,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,O,O,O),
+	(O,O,O,O,O,O,N,N,N,N,O,O,O,N,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,O,O,O),
+	(O,O,O,O,O,O,N,N,N,O,N,O,O,N,O,O,N,O,O,O,O,O,O,O,O,N,O,O,O,O,O,O),
+	(O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O),
+	(O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O,O),
+	(O,O,O,O,O,O,O,N,N,N,N,O,O,N,O,O,N,O,O,O,O,O,O,O,N,O,O,O,O,O,O,O),
+	(O,O,O,O,O,O,O,N,N,O,N,O,O,N,O,O,N,O,O,O,O,O,O,O,N,O,O,O,O,O,O,O),
+	(O,O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O,O,O)
+	),
+		MSK=> (
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O),
+	(O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O),
+	(O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+	(O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O),
+	(O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O),
+	(O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O),
+	(O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O),
+	(O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O),
+	(O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O,O),
+	(O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O,O),
+	(O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O,O),
+	(O,O,O,O,O,O,O,O,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,N,O,O,O,O,O,O,O,O)
+	)
+	),
       MAP	=> 0
       );
    
@@ -3054,7 +3127,7 @@ begin
   ROM_MAP_HDL.all.all.E.RH_COPY	:= (
          	IDX_DATA	=> ROM_DATA.PAT_LST_0'POSITION,
           	IDX_MAP	=> ROM_DATA.MAP'POSITION,
-          	MAP_LAST	=> 35
+		MAP_LAST	=> 36
           	);
   ROM_MAP_HDL.all.all.E.RF_ATTRS := (MAP_CHANGED..MAP_READ_ONLY => FALSE, ROM_FILE=> TRUE);
   ROM_MAP_HDL.all.all.E.FIRST_RES_REF := 9;								--| ATTENTION A MODIFIER SI L'ON AJOUTE UN TYPE DE RESOURCE !
@@ -3075,27 +3148,27 @@ begin
          3 => (	ELT_TYP	=> RES_TYP,
          		R_TYP		=> ('I','C','O','N'),
          		I_FIRST_REF	=> 15,
-         		I_LAST_REF	=> 22
+		I_LAST_REF	=> 23
          ),
          4 => (	ELT_TYP	=> RES_TYP,
    	      	R_TYP		=> ('F','O','N','T'),
-         		I_FIRST_REF	=> 23,
-         		I_LAST_REF	=> 25
+		I_FIRST_REF	=> 24,
+		I_LAST_REF	=> 26
          ),
          5 => (	ELT_TYP	=> RES_TYP,
          		R_TYP		=> ('D','R','V','R'),
-         		I_FIRST_REF	=> 26,
-         		I_LAST_REF	=> 28
+		I_FIRST_REF	=> 27,
+		I_LAST_REF	=> 29
          ),
          6 => (	ELT_TYP	=> RES_TYP,
          		R_TYP	=> ('D','L','O','G'),
-         		I_FIRST_REF	=> 29,
-         		I_LAST_REF	=> 33
+		I_FIRST_REF	=> 30,
+		I_LAST_REF	=> 34
          ),
          7 => (	ELT_TYP	=> RES_TYP,
          		R_TYP	=> ('S','T','R','#'),
-         		I_FIRST_REF	=> 34,
-         		I_LAST_REF	=> 35
+		I_FIRST_REF	=> 35,
+		I_LAST_REF	=> 36
          ),
          8 => (	ELT_TYP	=> RES_TYP,
          		R_TYP	=> ('S','T','R',' '),
@@ -3201,42 +3274,49 @@ begin
          		OFS_IN_DATA	=> ROM_DATA.T_13'POSITION,
          		H	=> null
          		),
-         23 => (	ELT_TYP	=> RES_REF,								--| LA POLICE CHICAGO 12 (N° 0)
+         23 => (	ELT_TYP	=> RES_REF,								--| LOT 5H : L'ICONE CORBEILLE PLEINE
+			ID	=> TOOL_UTILS.TRASH_FULL_ICON_ID,
+			OFS_IN_NAME	=> 0,
+			ATTRS	=> (others=>FALSE),
+			OFS_IN_DATA	=> ROM_DATA.T_27'POSITION,
+			H	=> null
+			),
+         24 => (	ELT_TYP	=> RES_REF,								--| LA POLICE CHICAGO 12 (N° 0)
          		ID		=> 12,	--| 128 * 0 + 12
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (RES_PRELOAD=> TRUE, others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_14'POSITION,
          		H		=> null
          		),
-         24 => (	ELT_TYP	=> RES_REF,								--| LA POLICE GENEVA 9 (N° 3)
+         25 => (	ELT_TYP	=> RES_REF,								--| LA POLICE GENEVA 9 (N° 3)
          		ID		=> 128 * 3 + 9,
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_15'POSITION,
          		H		=> null
          		),
-         25 => (	ELT_TYP	=> RES_REF,								--| LA POLICE MONACO 9 (N° 4)
+         26 => (	ELT_TYP	=> RES_REF,								--| LA POLICE MONACO 9 (N° 4)
          		ID		=> 128 * 4 + 9,
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_16'POSITION,
          		H		=> null
          		),
-         26 => (	ELT_TYP	=> RES_REF,								--| LE PILOTE SOURIS (DRVR 0)
+         27 => (	ELT_TYP	=> RES_REF,								--| LE PILOTE SOURIS (DRVR 0)
          		ID		=> 0,
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_17'POSITION,
          		H		=> null
          		),
-         27 => (	ELT_TYP	=> RES_REF,								--| LE PILOTE CLAVIER (DRVR 1)
+         28 => (	ELT_TYP	=> RES_REF,								--| LE PILOTE CLAVIER (DRVR 1)
          		ID		=> 1,
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_18'POSITION,
          		H		=> null
          		),
-         28 => (	ELT_TYP	=> RES_REF,								--| LE PILOTE FLOPPY (DRVR 2)
+         29 => (	ELT_TYP	=> RES_REF,								--| LE PILOTE FLOPPY (DRVR 2)
          		ID		=> 2,
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (others=>FALSE),
@@ -3244,49 +3324,49 @@ begin
          		H	=> null
          		),
          	
-         29 => (	ELT_TYP		=> RES_REF,							--| DLOG -1 : 
+         30 => (	ELT_TYP		=> RES_REF,							--| DLOG -1 :
          		ID		=> -1,
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_20'POSITION,
          		H		=> null
          		),
-         30 => (	ELT_TYP		=> RES_REF,							--| DLOG -2 :
+         31 => (	ELT_TYP		=> RES_REF,							--| DLOG -2 :
          		ID		=> -2,
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_21'POSITION,
          		H		=> null
          		),
-         31 => (	ELT_TYP		=> RES_REF,							--| DLOG -3 :
+         32 => (	ELT_TYP		=> RES_REF,							--| DLOG -3 :
          		ID		=> -3,
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_22'POSITION,
          		H		=> null
          		),
-         32 => (	ELT_TYP		=> RES_REF,							--| DLOG -4 :
+         33 => (	ELT_TYP		=> RES_REF,							--| DLOG -4 :
          		ID		=> -4,
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_23'POSITION,
          		H		=> null
          		),
-         33 => (	ELT_TYP		=> RES_REF,							--| DLOG -5 :
+         34 => (	ELT_TYP		=> RES_REF,							--| DLOG -5 :
          		ID		=> -5,
          		OFS_IN_NAME	=> 0,
          		ATTRS		=> (others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_24'POSITION,
          		H	=> null
          		),
-         34 => (	ELT_TYP	=> RES_REF,								--| STR# -1
+         35 => (	ELT_TYP	=> RES_REF,								--| STR# -1
          		ID	=> -1,
          		OFS_IN_NAME	=> 0,
          		ATTRS	=> (others=>FALSE),
          		OFS_IN_DATA	=> ROM_DATA.T_25'POSITION,
          		H	=> null
          		),
-         35 => (	ELT_TYP	=> RES_REF,								--| STR# -2
+         36 => (	ELT_TYP	=> RES_REF,								--| STR# -2
          		ID	=> -2,
          		OFS_IN_NAME	=> 0,
          		ATTRS	=> (others=>FALSE),
