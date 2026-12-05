@@ -6,7 +6,7 @@ separate( KALINDA )
 
 --======================================================================================================================
 
-  subtype SEGMENT_LOADER_TOC	is DISPATCH.TOC ( 0..7 );					--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE SEGMENT_LOADER
+  subtype SEGMENT_LOADER_TOC	is DISPATCH.TOC ( 0..10 );					--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE SEGMENT_LOADER
 
 --|-------------------------------------------------------------------------------------------------
 --|			CORPS D APPEL DES ROUTINES
@@ -117,6 +117,45 @@ procedure SET_APP_MEMORY_SIZE ( NAME :STRING; FROM_FOLDER :FOLDER; SIZE :LONG ) 
 
 begin JMP_SET_APP_MEMORY_SIZE ( NAME, FROM_FOLDER, SIZE ); end SET_APP_MEMORY_SIZE;
 pragma INLINE( SET_APP_MEMORY_SIZE );
+
+
+--______________________________________________________________________________________________________________________
+
+procedure SET_FRONT_PROGRAM ( T :NOYAU.TSK ) is
+
+  JMP_TBL : SEGMENT_LOADER_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_SEG_LOAD );
+
+  procedure JMP_SET_FRONT_PROGRAM ( T :NOYAU.TSK );
+  pragma INTERFACE ( ADA, JMP_SET_FRONT_PROGRAM ); for JMP_SET_FRONT_PROGRAM use at JMP_TBL( 8 );
+
+begin JMP_SET_FRONT_PROGRAM ( T ); end SET_FRONT_PROGRAM;
+pragma INLINE( SET_FRONT_PROGRAM );
+
+
+--______________________________________________________________________________________________________________________
+
+procedure GET_EXITED ( NAME :out FILNAM; RESULT :out LAUNCH_RESULT; FOUND :out BOOLEAN ) is
+
+  JMP_TBL : SEGMENT_LOADER_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_SEG_LOAD );
+
+  procedure JMP_GET_EXITED ( NAME :out FILNAM; RESULT :out LAUNCH_RESULT; FOUND :out BOOLEAN );
+  pragma INTERFACE ( ADA, JMP_GET_EXITED ); for JMP_GET_EXITED use at JMP_TBL( 9 );
+
+begin JMP_GET_EXITED ( NAME, RESULT, FOUND ); end GET_EXITED;
+pragma INLINE( GET_EXITED );
+
+
+--______________________________________________________________________________________________________________________
+
+procedure CANCEL_SHUTDOWN is
+
+  JMP_TBL : SEGMENT_LOADER_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_SEG_LOAD );
+
+  procedure JMP_CANCEL_SHUTDOWN;
+  pragma INTERFACE ( ADA, JMP_CANCEL_SHUTDOWN ); for JMP_CANCEL_SHUTDOWN use at JMP_TBL( 10 );
+
+begin JMP_CANCEL_SHUTDOWN; end CANCEL_SHUTDOWN;
+pragma INLINE( CANCEL_SHUTDOWN );
 
 
 --|-------------------------------------------------------------------------------------------------

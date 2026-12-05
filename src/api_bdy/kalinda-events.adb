@@ -6,7 +6,7 @@ separate( KALINDA )
 
 --======================================================================================================================
 
-  subtype EVENTS_TOC	is DISPATCH.TOC ( 0..15 );							--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE EVENTS
+  subtype EVENTS_TOC	is DISPATCH.TOC ( 0..16 );							--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE EVENTS
 
 
 --|-------------------------------------------------------------------------------------------------
@@ -245,6 +245,17 @@ procedure SET_EVENT_MASK ( M :EVENT_MASK ) is
 
 begin JMP_SET_EVENT_MASK ( M ); end SET_EVENT_MASK;
 pragma INLINE( SET_EVENT_MASK );
+--|#################################################################################################
+--|		PROCEDURE WAIT_NEXT_EVENT		(16)							--| LOT 5B
+procedure WAIT_NEXT_EVENT ( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD; SLEEP :DURATION; MOUSE_RGN :DRAW.RGN_HDL := null ) is
+
+  JMP_TBL	: EVENTS_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_EVENTS );
+
+  procedure JMP_WAIT_NEXT_EVENT ( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD; SLEEP :DURATION; MOUSE_RGN :DRAW.RGN_HDL );
+  pragma INTERFACE ( ADA, JMP_WAIT_NEXT_EVENT ); for JMP_WAIT_NEXT_EVENT use at JMP_TBL( 16 );
+
+begin JMP_WAIT_NEXT_EVENT ( MASK, THE_EVENT, SLEEP, MOUSE_RGN ); end WAIT_NEXT_EVENT;
+pragma INLINE( WAIT_NEXT_EVENT );
 
 
 

@@ -1,6 +1,7 @@
 
 with UNCHECKED_CONVERSION;
 with KALINDA, ASM_CODE;
+with GLOBALES;
 use  KALINDA;
 
 separate( KALINDA.DIALOGS )
@@ -435,32 +436,79 @@ function MODAL_DIALOG ( D :DIALOG; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) ret
   function TO_DIALOG is new UNCHECKED_CONVERSION ( WINDOW, DIALOG );
   I_HIT		: ITEM_ID;
   FILTER		: ADDRESS		:= FILTER_PROC;							--| ADRESSE DE LA PROCEDURE DE FILTRAGE
+  G		: constant GLOBALES.APROG_TASK_GLOBS	:= GLOBALES.GLOBS( NOYAU.GADR( NOYAU.CUR_TSK ) );		--| LOT 5F : LE PROGRAMME EST DANS UN DIALOGUE (EN_DIALOGUE) :
+												--| LA DEMANDE DE FIN DU BUREAU ATTEND QU'IL EN SORTE, ET
+												--| LE TEMPS PASSE A REPONDRE NE COMPTE PAS DANS L'ATTENTE
+  AUTRES	: array ( 1 .. 8 ) of WINDOW;									--| LOT 5F : LES AUTRES FENETRES DU PROGRAMME A METTRE A
+  NB_AUTRES	: NATURAL		:= 0;								--| JOUR PENDANT LE DIALOGUE, QUE LE FILTRE N'A PAS TRACEES :
+  function TO_WINDOW	is new UNCHECKED_CONVERSION ( MEMORY.HDL, WINDOW );				--| LEUR MISE A JOUR EST ACQUITTEE (SANS QUOI L'EVENEMENT
+												--| REVENAIT SANS FIN), PUIS DEMANDEE DE NOUVEAU A LA FIN,
+												--| COMME LE FAIT STANDARD FILE (AUTRE_FENETRE)
+  procedure NOTE_AUTRE ( W :WINDOW ) is
+  begin
+    if W = NO_WINDOW then										--| LE FOND DU BUREAU (MISE A JOUR SANS FENETRE) : RIEN
+      return;											--| A DIFFERER
+    end if;
+    BEGIN_UPDATE( W );
+    END_UPDATE( W );
+    for I in 1 .. NB_AUTRES loop
+      if AUTRES( I ) = W then
+        return;
+      end if;
+    end loop;
+    if NB_AUTRES < AUTRES'LAST then
+      NB_AUTRES := NB_AUTRES + 1;
+      AUTRES( NB_AUTRES ) := W;
+    end if;
+  end NOTE_AUTRE;
+
+  procedure RETRACE_AUTRES is
+    SAUVE	: constant GRAF_PORT	:= GET_PORT;
+  begin
+    for I in 1 .. NB_AUTRES loop
+      SET_PORT( PORT_OF( AUTRES( I ) ) );
+      INVAL_RECT( GET_PORT.all.all.O.PORT_RECT );
+    end loop;
+    SET_PORT( SAUVE );
+  end RETRACE_AUTRES;
+
 begin
+  if FILTER = NULL_ADDRESS then									--| LOT 5F : SANS FILTRE, LE FILTRE STANDARD (INSIDE
+    FILTER := STD_FILTER_PROC;									--| MACINTOSH : filterProc NIL). DANS UNE APPLICATION, LA
+  end if;												--| VALEUR PAR DEFAUT EST SA PROPRE COPIE DE STD_FILTER_PROC,
+												--| JAMAIS INITIALISEE : NULLE, ELLE FAISAIT SAUTER A 0
+  G.all.EN_DIALOGUE := G.all.EN_DIALOGUE + 1;
   loop
     GET_NEXT_EVENT ( EVERY_EVENT - KEY_UP - DISK_EVENT, EVT );						--| PRENDRE UN EVENEMENT
-    if EVT.WHAT = NULL_EVENT then									--| RIEN : LE TRAIT D'INSERTION DU CHAMP DE SAISIE CLIGNOTE
-      if D.all.all.E.EDIT_OPEN then
-        TE_IDLE( D.all.all.E.TEXT_H );
-      end if;
-    else
-      declare
-        procedure MY_FILTER ( THE_DIALOG :DIALOG; THE_EVENT :out EVENT_RECORD; ITEM_HIT :out ITEM_ID; GOT :out BOOLEAN );
-        pragma INTERFACE ( ADA, MY_FILTER );
-        for MY_FILTER use at FILTER;
-        GOT	: BOOLEAN;
-        HIT	: BOOLEAN			:= FALSE;							--| ETAIT LU SANS VALEUR QUAND LE FILTRE TRAITAIT L'EVENEMENT
-      begin
-        MY_FILTER ( D, EVT, I_HIT, GOT );								--| APPELER LE FILTRE
-        if GOT then											--| LE FILTRE A TRAITE L'EVENEMENT (RETOUR : OK) : C'EST LA
-          HIT := TRUE;										--| REPONSE (INSIDE MACINTOSH, ModalDialog)
-        else											--| SINON LE TRAITEMENT STANDARD
-          DIALOG_SELECT ( EVT, D, I_HIT, HIT );
-        end if;
-        exit when HIT;										--| SORTIE SEULEMENT QUAND ON A QUELQUE CHOSE DECLARE TOUCHE
-      end;
+    if EVT.WHAT = NULL_EVENT and then D.all.all.E.EDIT_OPEN then					--| RIEN : LE TRAIT D'INSERTION DU CHAMP DE SAISIE CLIGNOTE
+      TE_IDLE( D.all.all.E.TEXT_H );
     end if;
+    declare
+      procedure MY_FILTER ( THE_DIALOG :DIALOG; THE_EVENT :EVENT_RECORD; ITEM_HIT :out ITEM_ID; GOT :out BOOLEAN );
+      pragma INTERFACE ( ADA, MY_FILTER );
+      for MY_FILTER use at FILTER;
+      GOT	: BOOLEAN;
+      HIT	: BOOLEAN			:= FALSE;							--| ETAIT LU SANS VALEUR QUAND LE FILTRE TRAITAIT L'EVENEMENT
+    begin
+      MY_FILTER ( D, EVT, I_HIT, GOT );								--| LOT 5E : LE FILTRE RECOIT AUSSI LES EVENEMENTS NULS
+      if GOT then										--| (INSIDE MACINTOSH, ModalDialog : STANDARD FILE Y SUIT
+        HIT := TRUE;									--| LES VOLUMES) ; LE FILTRE A TRAITE L'EVENEMENT : C'EST
+      elsif EVT.WHAT = UPDATE_EVENT and then TO_WINDOW( EVT.MESSAGE ) /= D.all.all.E.WIN then			--| LOT 5F : UNE AUTRE FENETRE
+        NOTE_AUTRE( TO_WINDOW( EVT.MESSAGE ) );
+      elsif EVT.WHAT /= NULL_EVENT then							--| LA REPONSE ; SINON LE TRAITEMENT STANDARD
+        DIALOG_SELECT ( EVT, D, I_HIT, HIT );
+      end if;
+      exit when HIT;									--| SORTIE SEULEMENT QUAND ON A QUELQUE CHOSE DECLARE TOUCHE
+    end;
   end loop;
+  G.all.EN_DIALOGUE := G.all.EN_DIALOGUE - 1;
+  RETRACE_AUTRES;
   return I_HIT;
+exception
+  when others =>										--| FIN IMPOSEE (EXIT_TO_SHELL), EXCEPTION DU FILTRE
+    G.all.EN_DIALOGUE := G.all.EN_DIALOGUE - 1;
+    RETRACE_AUTRES;
+    raise;
 end MODAL_DIALOG;
 --|#################################################################################################
 --|	FUNCTION IS_DIALOG_EVENT
@@ -517,6 +565,7 @@ procedure				DIALOG_SELECT		( THE_EVENT  :EVENT_RECORD;
 is
   D	: DIALOG_RECORD		renames THE_DIALOG.all.all.E;
   T	: DIALOGS_HDLS.TABLE_ELEMENTS	renames THE_DIALOG.all.all.T;
+  function TO_WINDOW	is new UNCHECKED_CONVERSION ( MEMORY.HDL, WINDOW );
 begin
   HIT      := FALSE;
   ITEM_HIT := 0;
@@ -598,9 +647,11 @@ begin
     end if;
    
   when UPDATE_EVENT =>
-    WINDOWS.BEGIN_UPDATE( D.WIN );
-    DRAW_DIALOG( THE_DIALOG );
-    WINDOWS.END_UPDATE( D.WIN );
+    if TO_WINDOW( THE_EVENT.MESSAGE ) = D.WIN then							--| LOT 5F : SEULEMENT LA MISE A JOUR DU DIALOGUE : CELLE
+      WINDOWS.BEGIN_UPDATE( D.WIN );									--| D'UNE AUTRE FENETRE TRACAIT LE DIALOGUE ET RESTAIT
+      DRAW_DIALOG( THE_DIALOG );									--| DUE, ET L'EVENEMENT REVENAIT SANS FIN
+      WINDOWS.END_UPDATE( D.WIN );
+    end if;
    
   when ACTIVATE_EVENT => null;
     if THE_EVENT.MODIF( ACTIVATION ) then
@@ -670,7 +721,8 @@ procedure DRAW_DIALOG ( THE_DIALOG :DIALOG ) is
   use TOOL_UTILS.STRS;
   T	: DIALOGS_HDLS.TABLE_ELEMENTS	renames  THE_DIALOG.all.all.T;
   D		: DIALOG_RECORD	renames THE_DIALOG.all.all.E;
-  TER		: TE_REC	renames D.TEXT_H.all.all.E;
+										--| LOT 5D : PLUS DE renames DE D.TEXT_H.all.all.E,
+										--| NUL DANS UN DIALOGUE SANS TEXTE (STANDARD FILE)
   SAVETEXT		: STRING_HDL	:= null;
   SAVEVIEW		: RECT;
   SAVEDEST		: RECT;
@@ -703,27 +755,27 @@ begin
         if D.EDIT_FIELD /= NI then								--| SI L'ITEM TRACE N'EST PAS CELUI ASSOCIE A L'EDITEUR
           if TOOL_UTILS.STRS."="( SAVETEXT, null ) then						--| S'IL N'Y A PAS EU DE SAUVEGARDE DES PARAMETRES DU TEXTE ASSOCIE
             SAVETEXT := TE_GET_TEXT ( D.TEXT_H );							--| GARER LE TEXTE DU TE_REC (IL SERT POUR TOUS LES CHAMPS ET ON VA L'UTILISER POUR UN AUTRE CHAMP)
-            SAVEVIEW := TER.VIEW_RECT;								--| GARER LES RECTANGLES CARACTERISTIQUES
-            SAVEDEST := TER.DEST_RECT;
-            SAVE_SEL_START := TER.SEL_START;
-            SAVE_SEL_END := TER.SEL_END;
+            SAVEVIEW := D.TEXT_H.all.all.E.VIEW_RECT;								--| GARER LES RECTANGLES CARACTERISTIQUES
+            SAVEDEST := D.TEXT_H.all.all.E.DEST_RECT;
+            SAVE_SEL_START := D.TEXT_H.all.all.E.SEL_START;
+            SAVE_SEL_END := D.TEXT_H.all.all.E.SEL_END;
           end if;
           TE_SET_TEXT ( TO_STRING_HDL ( T(NI).H ), D.TEXT_H );					--| REMPLACER LE TEXTE DANS LE TE_REC
-          TER.VIEW_RECT := BOX;								--| REPLACER LES RECTANGLES CARACTERITIQUES
-          TER.DEST_RECT := BOX;
+          D.TEXT_H.all.all.E.VIEW_RECT := BOX;								--| REPLACER LES RECTANGLES CARACTERITIQUES
+          D.TEXT_H.all.all.E.DEST_RECT := BOX;
         else										--| L'ITEM TRACE EST CELUI EN ACTIVITE
           if  STRS."/="( SAVETEXT, null )  then
             TE_SET_TEXT ( SAVETEXT, D.TEXT_H );							--| REMETTRE LE TEXTE DU CHAMP ACTIF
-            TER.VIEW_RECT := SAVEVIEW;								--| REMETTRE LES RECTANGLES CARACTERITIQUES DU CHAMP ACTIF
-            TER.DEST_RECT := SAVEDEST;
-            TER.SEL_START := SAVE_SEL_START;
-            TER.SEL_END := SAVE_SEL_END;
+            D.TEXT_H.all.all.E.VIEW_RECT := SAVEVIEW;								--| REMETTRE LES RECTANGLES CARACTERITIQUES DU CHAMP ACTIF
+            D.TEXT_H.all.all.E.DEST_RECT := SAVEDEST;
+            D.TEXT_H.all.all.E.SEL_START := SAVE_SEL_START;
+            D.TEXT_H.all.all.E.SEL_END := SAVE_SEL_END;
           end if;
         end if;
  
         if T(NI).KIND = EDIT_TEXT then				--| UN TEXTE EDITABLE EST ENCADRE
           declare
-            RCADRE	: RECT	:= TER.VIEW_RECT;			--| PRENDRE LE RECTANGLE D'AFFICHAGE
+            RCADRE	: RECT	:= D.TEXT_H.all.all.E.VIEW_RECT;			--| PRENDRE LE RECTANGLE D'AFFICHAGE
           begin
             INSET_RECT( RCADRE, (-3, -3) );				--| L'ETENDRE DE 3 A L'EXTERIEUR
             CLIP_RECT ( RCADRE );				--| AGRANDIR LE CLIP (SINON LE CADRE NE SE TRACE PAS ! )
@@ -731,7 +783,7 @@ begin
           end;
         end if;
         TE_CAL_TEXT ( D.TEXT_H );				--| RECALCULER LA DISPOSITION DU TEXTE
-        TE_UPDATE  ( TER.VIEW_RECT, D.TEXT_H );			--| L'AFFICHER
+        TE_UPDATE  ( D.TEXT_H.all.all.E.VIEW_RECT, D.TEXT_H );			--| L'AFFICHER
    
       when ICON_ITEM =>
         TOOL_UTILS.PLOT_ICON ( BOX, TO_ICON_HDL ( T(NI).H ) );
@@ -753,10 +805,10 @@ begin
   
   if  STRS."/="( SAVETEXT, null ) then				--| ON A DÛ GARER LE TEXTE D'UN CHAMP ACTIF
     TE_SET_TEXT ( SAVETEXT, D.TEXT_H );				--| LE REMETTRE DANS LE TE_REC
-    TER.VIEW_RECT := SAVEVIEW;				--| AINSI QUE LES RECTANGLES CARACTERISTIQUES
-    TER.DEST_RECT := SAVEDEST;
-    TER.SEL_START := SAVE_SEL_START;
-    TER.SEL_END := SAVE_SEL_END;
+    D.TEXT_H.all.all.E.VIEW_RECT := SAVEVIEW;				--| AINSI QUE LES RECTANGLES CARACTERISTIQUES
+    D.TEXT_H.all.all.E.DEST_RECT := SAVEDEST;
+    D.TEXT_H.all.all.E.SEL_START := SAVE_SEL_START;
+    D.TEXT_H.all.all.E.SEL_END := SAVE_SEL_END;
   end if;
   if D.EDIT_OPEN then				--| SI LE CHAMP ETAIT OUVERT
     TE_ACTIVATE ( D.TEXT_H );				--| L'ACTIVER

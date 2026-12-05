@@ -123,6 +123,7 @@ is
 	or else (C in '0'..'9')									--| LES CHIFFRES
 	or else (C = '_')										--| LE BLANC SOULIGNE
 	or else (C = '.')										--| LE POINT
+	or else (C = ''')										--| LOT 5F : L'APOSTROPHE ("par l'" PUIS "application" A LA LIGNE)
 	or else (C >= CHARACTER'VAL( 192 ))								--| LES LETTRES ACCENTUEES (ISO 8859-1 ; LES TEXTES DES DIALOGUES
 												--| SONT MAINTENANT ACCENTUES, ET "s" & E_AIGU & "lectionnes"
 												--| SE SERAIT COUPE APRES LE s)

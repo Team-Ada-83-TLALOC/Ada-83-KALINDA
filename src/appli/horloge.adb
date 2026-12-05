@@ -1,0 +1,121 @@
+--	1	  2	    3	      4		5	  6	    7	      8		9	  10	    11	      12
+--
+--	HORLOGE			APPLICATION DE DEMONSTRATION DU MULTIPROGRAMME (LOT 5A)
+--
+--	UNE PETITE FENETRE QUI AFFICHE L'HEURE ET SE REDESSINE CHAQUE SECONDE, MEME EN ARRIERE-PLAN. ELLE NE FAIT
+--	QU'APPELER GET_NEXT_EVENT : QUAND ELLE N'A RIEN A TRAITER, CELUI-CI REND LE JETON TOOLBOX AUX AUTRES PROGRAMMES,
+--	ATTEND AU PLUS UN TOP ET LUI RAPPORTE UN EVENEMENT NUL. A CHAQUE CHANGEMENT DE SECONDE, ELLE INVALIDE SON CONTENU
+--	ET LE TRACE A LA MISE A JOUR SUIVANTE (UNE FENETRE EN ARRIERE-PLAN RECOIT SES MISES A JOUR COMME LES AUTRES).
+--	CASE DE FERMETURE : FIN. BARRE DE TITRE : LA DEPLACER. BARRE DES MENUS : LE MENU DES PROGRAMMES.
+--
+--	LOT 5B : ELLE A SA BARRE DES MENUS (FICHIER : QUITTER, COMMANDE-Q) ; ELLE ATTEND PAR WAIT_NEXT_EVENT, UN QUART
+--	DE SECONDE AU PLUS, SANS TENIR LE JETON ; ELLE SE TERMINE SUR LA DEMANDE DE FIN DU BUREAU (STOP_EVENT, ETEINDRE).
+--
+--	LOT 5C : RANGEE DANS LE DOSSIER Accessoires, ELLE EST UN ACCESSOIRE DE BUREAU (MENU PLUME). SA FENETRE N'A PAS
+--	DE CASE DE RETAILLE.
+
+with UNCHECKED_CONVERSION;
+with CALENDAR, TYPES, MEMORY, KALINDA;
+use  TYPES, KALINDA;
+
+		procedure		HORLOGE			is
+
+  use DRAW, WINDOWS, EVENTS;
+
+  function TO_WINDOW			is new UNCHECKED_CONVERSION( MEMORY.HDL, WINDOW );
+
+  CADRE					: constant RECT		:= ( TOP_LEFT=> ( H=> 700, V=> 420 ), BOT_RIGHT=> ( H=> 860, V=> 470 ) );
+  LIMITE				: constant RECT		:= ( TOP_LEFT=> ( H=> 4, V=> 24 ), BOT_RIGHT=> ( H=> 1020, V=> 764 ) );
+  W					: WINDOW;
+  E					: EVENT_RECORD;
+  FINI					: BOOLEAN		:= FALSE;
+  AFFICHEE				: INTEGER		:= -1;		--| LA SECONDE DU DERNIER TRACE
+  FICHIER				: MENUS.MENU;
+  MENU_FICHIER			: constant MENUS.MENU_ID	:= 3;		--| APRES LE MENU DES PROGRAMMES ET LA PLUME
+
+
+  function SECONDE return INTEGER is							--| LA SECONDE DU JOUR, D'APRES L'HORLOGE DU TOOLBOX
+  begin
+    return INTEGER( CALENDAR.SECONDS( EVENTS.CLOCK ) - 0.5 ) mod 86_400;
+  end SECONDE;
+
+
+  function DEUX ( N :INTEGER ) return STRING is						--| 7 -> "07"
+    I					: constant STRING	:= INTEGER'IMAGE( 100 + N );
+  begin
+    return I( I'LAST - 1 .. I'LAST );
+  end DEUX;
+
+
+  procedure COMMANDE ( C :MENUS.COORD ) is					--| FICHIER, QUITTER
+    use MENUS;
+  begin
+    if C.MI = MENU_FICHIER and C.LI = 1 then
+      FINI := TRUE;
+    end if;
+    HILITE_MENU( 0 );
+  end COMMANDE;
+
+
+  procedure DESSINE is
+    S					: constant INTEGER	:= SECONDE;
+  begin
+    AFFICHEE := S;
+    ERASE_RECT( PORT_OF( W ).all.all.O.PORT_RECT );
+    MOVE_TO( ( H=> 52, V=> 30 ) );
+    DRAW_STRING( DEUX( S / 3600 ) & ":" & DEUX( ( S / 60 ) mod 60 ) & ":" & DEUX( S mod 60 ) );
+  end DESSINE;
+
+
+begin
+  FICHIER := MENUS.NEW_MENU( MENU_FICHIER, "Fichier" );
+  MENUS.APPEND_MENU( FICHIER, "Quitter/Q" );
+  MENUS.INSERT_MENU( FICHIER, MENUS.THE_END );
+  MENUS.DRAW_MENU_BAR;
+  W := NEW_WINDOW( CADRE, "Horloge", PROC_ID => DOCUMENT_NO_GROW );				--| SANS CASE DE RETAILLE (LOT 5C)
+  SET_PORT( PORT_OF( W ) );
+
+  while not FINI loop
+    WAIT_NEXT_EVENT( EVERY_EVENT, E, 0.25 );
+    case E.WHAT is
+    when UPDATE_EVENT =>
+      if TO_WINDOW( E.MESSAGE ) = W then
+        BEGIN_UPDATE( W );
+        DESSINE;
+        END_UPDATE( W );
+      end if;
+    when NULL_EVENT =>									--| RIEN D'AUTRE A FAIRE : UNE NOUVELLE SECONDE
+      if SECONDE /= AFFICHEE then								--| FERA TRACER L'HEURE A LA MISE A JOUR
+        SET_PORT( PORT_OF( W ) );
+        INVAL_RECT( PORT_OF( W ).all.all.O.PORT_RECT );
+        AFFICHEE := SECONDE;
+      end if;
+    when MOUSE_DOWN =>
+      declare
+        F				: WINDOW;
+        LIEU				: WIN_ZONE;
+      begin
+        FIND_WINDOW( E.WHERE, F, LIEU );
+        if LIEU = IN_MENU then								--| SA BARRE (LE MENU DES PROGRAMMES EST TRAITE PAR
+          COMMANDE( MENUS.MENU_SELECT( E.WHERE ) );					--| LE SYSTEME)
+        elsif F = W then
+          if LIEU = IN_CLOSE then
+            FINI := TRACK_GO_AWAY( W, E.WHERE );
+          elsif LIEU = IN_DRAG then
+            DRAG_WINDOW( W, E.WHERE, LIMITE );
+          end if;
+        end if;
+      end;
+    when KEY_DOWN =>
+      if E.MODIF( ALT ) then								--| LA TOUCHE COMMANDE
+        COMMANDE( MENUS.MENU_KEY( CHAR'VAL( E.VALUE mod 256 ) ) );
+      end if;
+    when STOP_EVENT =>									--| LE BUREAU DEMANDE LA FIN (ETEINDRE)
+      FINI := TRUE;
+    when others =>
+      null;
+    end case;
+  end loop;
+
+  DISPOSE_WINDOW( W );
+end HORLOGE;

@@ -2,7 +2,7 @@ with TEXT_IO; use TEXT_IO;
 
 with UNCHECKED_CONVERSION, CALENDAR;
 with KALINDA;
-with GLOBALES, MOUSE_DRVR, ASM_CODE;
+with GLOBALES, MOUSE_DRVR, ASM_CODE, JETON;
 
 separate( KALINDA.EVENTS )
 --======================================================================================================================
@@ -47,9 +47,11 @@ separate( KALINDA.EVENTS )
   procedure GET_OS_EVENT		( M :EVENT_MASK; E:out EVENT_RECORD );					--| (13)
   procedure OS_EVENT_AVAIL		( M :EVENT_MASK; E :out EVENT_RECORD );					--| (14)
   procedure SET_EVENT_MASK		( M :EVENT_MASK );							--| (15)
+  procedure WAIT_NEXT_EVENT		( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD;			--| (16) LOT 5B
+				  SLEEP :DURATION; MOUSE_RGN :DRAW.RGN_HDL := null );
 
 
-  EVENTS_TOC		: constant DISPATCH.TOC ( 0..15 ) := (						--| TABLE DE SAUT
+  EVENTS_TOC		: constant DISPATCH.TOC ( 0..16 ) := (						--| TABLE DE SAUT
 			-- 0  A  7
 			CLOCK'ADDRESS,		GET_NEXT_EVENT'ADDRESS,
 			EVENT_AVAIL'ADDRESS,	GET_MOUSE'ADDRESS,
@@ -59,7 +61,9 @@ separate( KALINDA.EVENTS )
 			TICK_COUNT'ADDRESS,		GET_DBL_TIME'ADDRESS,
 			GET_CARET_TIME'ADDRESS,	POST_EVENT'ADDRESS,
 			FLUSH_EVENTS'ADDRESS,	GET_OS_EVENT'ADDRESS,
-			OS_EVENT_AVAIL'ADDRESS,	SET_EVENT_MASK'ADDRESS
+			OS_EVENT_AVAIL'ADDRESS,	SET_EVENT_MASK'ADDRESS,
+			-- 16
+			WAIT_NEXT_EVENT'ADDRESS
 			);
 
 
@@ -391,11 +395,43 @@ end	SET_EVENT_MASK;
 begin
   E := NIL_EVENT;											--| SERA RENDU SI L'ON NE TROUVE RIEN
 
+  declare												--| PASSAGE EN ARRIERE PLAN OU EN AVANT PLAN NOTE PAR
+    G		: constant GLOBALES.APROG_TASK_GLOBS	:= GLOBALES.GLOBS( GADR( NOYAU.CUR_TSK ) );	--| SET_FRONT_PROGRAM (LOT 5A : LES SUSPEND ET RESUME
+  begin												--| DE MULTIFINDER)
+    if G.all.VERS_ARRIERE_PLAN and then EN_ARRIERE_PLAN / M then
+      E := ( EN_ARRIERE_PLAN, 0, null, T, PT, CUR_MODIFIERS );
+      if GET then
+        G.all.VERS_ARRIERE_PLAN := FALSE;
+      end if;
+      return;
+    elsif G.all.VERS_AVANT_PLAN and then EN_AVANT_PLAN / M then
+      E := ( EN_AVANT_PLAN, 0, null, T, PT, CUR_MODIFIERS );
+      if GET then
+        G.all.VERS_AVANT_PLAN := FALSE;
+      end if;
+      return;
+										--| LOT 5F : PAS DANS UN DIALOGUE MODAL, OU ELLE SERAIT PERDUE :
+										--| ELLE ATTEND QU'IL SE TERMINE
+    elsif G.all.ARRET_DEMANDE and then G.all.EN_DIALOGUE = 0 and then STOP_EVENT / M then		--| LOT 5B : LA DEMANDE DE FIN (LE "QUIT" QUE
+      E := ( STOP_EVENT, 0, null, T, PT, CUR_MODIFIERS );					--| MULTIFINDER FAISAIT A L'ARRET), ET DES
+      if GET then									--| DOCUMENTS DONNES AU PROGRAMME QUI TOURNE
+        G.all.ARRET_DEMANDE := FALSE;							--| DEJA (COUNT_APP_FILES LES REND)
+      end if;
+      return;
+    elsif G.all.DOCUMENTS_DONNES and then OPEN_EVENT / M then
+      E := ( OPEN_EVENT, 0, null, T, PT, CUR_MODIFIERS );
+      if GET then
+        G.all.DOCUMENTS_DONNES := FALSE;
+      end if;
+      return;
+    end if;
+  end;
+
   if ACTIVATE_EVENT / M then										--| SI LE MASQUE PERMET LES ACTIVATIONS/DESACTIVATIONS EN COMPTE
 
 --|	DESACTIVATION PRIORITAIRE
 
-    if CUR_TSK_DEACTIVE = INTERACTIVE_TSK then								--| S'IL Y A UNE DESACTIVATION ELLE EST PRIORITAIRE
+    if CUR_TSK_DEACTIVE = NOYAU.CUR_TSK then							--| S'IL Y A UNE DESACTIVATION ELLE EST PRIORITAIRE ; ELLE VA A LA TACHE DE LA FENETRE, INTERACTIVE OU NON (LOT 5A)
       CUR_MODIFIERS( ACTIVATION ) := FALSE;								--| INDIQUER UNE DESACTIVATION
       E := (
 		WHAT	=> ACTIVATE_EVENT,
@@ -413,7 +449,7 @@ begin
 
 --|	ACTIVATION SECONDAIREMENT PRIORITAIRE
 
-    elsif CUR_TSK_ACTIVATE = INTERACTIVE_TSK then								--| S'IL Y A UNE ACTIVATION ELLE EST SECONDAIREMENT PRIORITAIRE
+    elsif CUR_TSK_ACTIVATE = NOYAU.CUR_TSK then							--| S'IL Y A UNE ACTIVATION ELLE EST SECONDAIREMENT PRIORITAIRE
       CUR_MODIFIERS( ACTIVATION ) := TRUE;								--| INDIQUER UNE ACTIVATION
       E := (
 		WHAT	=> ACTIVATE_EVENT,
@@ -445,26 +481,32 @@ begin
 
 --| EVENEMENTS DE LA FILE SYSTEME
 
-  declare
-    M_SPECIFIC	: EVENT_MASK	:= M;
-  begin
-    if NOYAU.CUR_TSK /= INTERACTIVE_TSK then
-      M_SPECIFIC := NON_INTERACTIVES;
+  declare												--| LOT 5A : UN PROGRAMME EN ARRIERE-PLAN NE PREND NI
+    M_SPECIFIC	: EVENT_MASK	:= M;								--| LA SOURIS NI LE CLAVIER (LE MASQUE CALCULE N'ETAIT PAS
+  begin												--| EMPLOYE) ; LES DISQUES SONT POUR LE BUREAU SEUL. LES
+    if NOYAU.CUR_TSK /= INTERACTIVE_TSK then							--| PASSAGES D'UN PLAN A L'AUTRE NE SONT PLUS DES
+      M_SPECIFIC := M_SPECIFIC and NON_INTERACTIVES;						--| MESSAGES DE LA FILE : SET_FRONT_PROGRAM LES NOTE
+    end if;											--| DANS LES GLOBALES DES TACHES (PLUS HAUT)
+    if NOYAU.CUR_TSK /= FINDER_TSK then
+      M_SPECIFIC( DISK_EVENT ) := FALSE;
     end if;
-    GET_OS_EVENT( M, E );										--| EXPLORATION OU RETRAIT (ATTENTE POSSIBLE)
+    if GET then											--| RETRAIT POUR GET_NEXT_EVENT, EXPLORATION SEULE POUR
+      GET_OS_EVENT( M_SPECIFIC, E );							--| EVENT_AVAIL (L'EVENEMENT ETAIT RETIRE DANS LES DEUX
+    else											--| CAS)
+      OS_EVENT_AVAIL( M_SPECIFIC, E );
+    end if;
     if E.WHAT /= NULL_EVENT then
-
---| EVENEMENTS INTERNES
-
-      if E.WHAT = START_EVENT then									--| LA TACHE QUI PREND CE MESSAGE S'EST VU DONNER LE FLUX INTERACTIF PAR _LAUNCH
-        INTERACTIVE_TSK := CANDIDATE_INTERACTIVE;								--| LA TACHE INTERACTIVE (LA PRESENTE) EST RETIREE DU FLUX INTERACTIF ET REMPLACEE PAR LA CANDIDATE DONNEE PAR _FINDWINDOW OU ORDRE DE COMMUTATION
-      elsif E.WHAT = EN_ARRIERE_PLAN then								--| L'ELEMENT PRIS EST UN MESSAGE DE PASSAGE EN ARRIERE PLAN (POSTE PAR _FINDWINDOW OU PAR LE MENU PROGRAMME)
-        GLOBALES.GLOBS( GADR( INTERACTIVE_TSK ) ).all.NEXT_INTERACTABLE := INTERACTABLES;
-        INTERACTABLES := INTERACTIVE_TSK;
-        INTERACTIVE_TSK := CANDIDATE_INTERACTIVE;								--| LA TACHE INTERACTIVE (LA PRESENTE) EST RETIREE DU FLUX INTERACTIF ET REMPLACEE PAR LA CANDIDATE DONNEE PAR _FINDWINDOW OU ORDRE DE COMMUTATION
-      elsif E.WHAT = EN_AVANT_PLAN then									--| LA TACHE QUI PREND CE MESSAGE S'EST VU DONNER LE FLUX INTERACTIF
-        INTERACTIVE_TSK := CANDIDATE_INTERACTIVE;								--| LA TACHE INTERACTIVE (LA PRESENTE) EST RETIREE DU FLUX INTERACTIF ET REMPLACEE PAR LA CANDIDATE DONNEE PAR _FINDWINDOW OU ORDRE DE COMMUTATION
-        WINDOWS.INTERACTIVE_TSK_WINS_IN_FRONT;
+      if GET and then E.WHAT = MOUSE_DOWN then							--| UN CLIC DANS LA FENETRE D'UN AUTRE PROGRAMME, OU (POUR
+        declare										--| UN PROGRAMME) DANS LE BUREAU : CELUI-CI PASSE AU
+          W		: WINDOWS.WINDOW;							--| PREMIER PLAN, ET LE CLIC EST CONSOMME, COMME DANS
+          P		: WINDOWS.WIN_ZONE;							--| MULTIFINDER (FIND_WINDOW NOTE LA CANDIDATE)
+        begin
+          WINDOWS.FIND_WINDOW( E.WHERE, W, P );
+          if P = WINDOWS.IN_SYS_WIN or else ( P = WINDOWS.IN_DESK and NOYAU.CUR_TSK /= FINDER_TSK ) then
+            SEGMENT_LOADER.SET_FRONT_PROGRAM( CANDIDATE_INTERACTIVE );
+            E := NIL_EVENT;
+          end if;
+        end;
       end if;
       return;
     end if;
@@ -479,18 +521,34 @@ begin
 end	RETIRE_OU_DISPO_APPLICATION;
 
 --______________________________________________________________________________________________________________________
+
+  procedure FIN_IMPOSEE is									--| LOT 5B : LE BUREAU A IMPOSE LA FIN DU PROGRAMME
+  begin											--| (ETEINDRE, DEMANDE RESTEE SANS EFFET) : ELLE SE
+    if GLOBALES.GLOBS( NOYAU.GADR( NOYAU.CUR_TSK ) ).all.FIN_FORCEE then				--| FAIT ICI, AVEC LE JETON, COMME PAR EXIT_TO_SHELL
+      SEGMENT_LOADER.EXIT_TO_SHELL;
+    end if;
+  end FIN_IMPOSEE;
+
+--______________________________________________________________________________________________________________________
 												--| (1)
 	procedure		GET_NEXT_EVENT		( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD ) is
 
   E	: EVENT_RECORD;										--| UN PARAMETRE OUT N'EST PAS LISIBLE EN ADA 83
 begin
+  FIN_IMPOSEE;
   RETIRE_OU_DISPO_APPLICATION( MASK, E, TRUE );
-  if E.WHAT = NULL_EVENT then										--| RIEN A TRAITER :
-    select
-      EXCLUSIVITE.ATTENDRE;										--| ATTENDRE QU'UN EVENEMENT SOIT POSTE,
-    or
-      delay ATTENTE_AU_REPOS;										--| AU PLUS UN TOP (TACHES DE FOND DE L'APPLICATION : TE_IDLE ...)
-    end select;
+  if E.WHAT = NULL_EVENT then									--| RIEN A TRAITER : LE JETON TOOLBOX EST RENDU LE
+    declare											--| TEMPS DE L'ATTENTE, LES AUTRES PROGRAMMES TOURNENT,
+      T		: constant NOYAU.TSK	:= NOYAU.CUR_TSK;						--| PUIS REPRIS (LOT 5A)
+    begin
+      JETON.RENDRE;
+      select
+        EXCLUSIVITE.ATTENDRE;									--| ATTENDRE QU'UN EVENEMENT SOIT POSTE,
+      or
+        delay ATTENTE_AU_REPOS;								--| AU PLUS UN TOP (TACHES DE FOND DE L'APPLICATION : TE_IDLE ...)
+      end select;
+      JETON.PRENDRE( T );
+    end;
   end if;
   THE_EVENT := E;
 
@@ -504,6 +562,42 @@ begin
   RETIRE_OU_DISPO_APPLICATION( MASK, THE_EVENT, FALSE );
 
 end	EVENT_AVAIL;
+
+--______________________________________________________________________________________________________________________
+												--| (16)
+	procedure		WAIT_NEXT_EVENT		( MASK :EVENT_MASK; THE_EVENT :out EVENT_RECORD;
+						  SLEEP :DURATION; MOUSE_RGN :DRAW.RGN_HDL := null ) is
+
+  T	: constant NOYAU.TSK	:= NOYAU.CUR_TSK;						--| LOT 5B. COMME GET_NEXT_EVENT, MAIS L'EVENEMENT
+  FIN	: constant CALENDAR.TIME	:= CALENDAR."+"( CALENDAR.CLOCK, SLEEP );		--| NUL N'EST RENDU QU'AU BOUT DE SLEEP : D'ICI LA,
+  E	: EVENT_RECORD;										--| LE JETON RESTE AUX AUTRES (UN REGARD PAR TOP).
+begin												--| LA SOURIS HORS DE MOUSE_RGN : MOUSE_MOVE
+  loop
+    FIN_IMPOSEE;
+    RETIRE_OU_DISPO_APPLICATION( MASK, E, TRUE );
+    exit when E.WHAT /= NULL_EVENT;
+    if DRAW.RGNS."/="( MOUSE_RGN, null ) and then MOUSE_MOVE / MASK then
+      declare
+        P	: constant DRAW.POINT	:= GET_MOUSE;
+      begin
+        if not DRAW.PT_IN_RGN( P, MOUSE_RGN ) then
+          E := ( MOUSE_MOVE, 0, null, CALENDAR.CLOCK, P, GLOBALES.CUR_MODIFIERS );
+          exit;
+        end if;
+      end;
+    end if;
+    exit when CALENDAR.">="( CALENDAR.CLOCK, FIN );
+    JETON.RENDRE;
+    select
+      EXCLUSIVITE.ATTENDRE;
+    or
+      delay ATTENTE_AU_REPOS;
+    end select;
+    JETON.PRENDRE( T );
+  end loop;
+  THE_EVENT := E;
+
+end	WAIT_NEXT_EVENT;
 
 
 --|---------------------------------------------------------------------------------------------------------------------

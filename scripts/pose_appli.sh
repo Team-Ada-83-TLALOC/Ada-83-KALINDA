@@ -13,20 +13,23 @@
 #                     DOCUMENTS DE CE TYPE. PBM 32 x 32 (P1 OU P4) ; LE MASQUE EST LA SILHOUETTE PLEINE (icone_pbm.py).
 #                     ex. scripts/pose_appli.sh FA Bonjour appli_x86_64_X11/libbonjour.so BJOR 256 \
 #                           src/appli/bonjour.pbm TEXT src/appli/bonjour_texte.pbm
+#         DOSSIER     (LOT 5C) KALINDA_DOSSIER=Accessoires POSE LE FICHIER DANS CE DOSSIER DE LA RACINE (CREE S'IL
+#                     MANQUE) ; LES APPLICATIONS DU DOSSIER Accessoires SONT LES ACCESSOIRES DU MENU PLUME.
 #         ECRAN       Xvfb S'IL EST INSTALLE (SUR UN NUMERO D'ECRAN LIBRE), SINON L'ECRAN DE LA SESSION ($DISPLAY) :
 #                     UNE FENETRE KALINDA S'Y OUVRE LE TEMPS DE LA POSE. KALINDA_ECRAN=:N IMPOSE UN ECRAN.
 #         PREALABLE   LA CIBLE X11 DOIT AVOIR ETE CONSTRUITE (kalinda_x11.o)
 
 set -u
 RACINE=$(cd "$(dirname "$0")/.." && pwd)
+SUFFIXE=${KALINDA_DOSSIER:+:$KALINDA_DOSSIER}						#| APPL:DOSSIER (LOT 5C)
 if [ "${1:-}" = "--document" ]; then
 	shift
 	VOLUME=$(readlink -f "${1:?VOLUME}"); NOM=${2:?NOM}; TYPE_DOC=${3:?TYPE}; CREATEUR=${4:?CREATEUR}; TEXTE=${5:-}
-	LIGNES=$(printf 'DOCU\n%s\n%s\n%s\n%s' "$NOM" "$TYPE_DOC" "$CREATEUR" "$TEXTE")
+	LIGNES=$(printf 'DOCU%s\n%s\n%s\n%s\n%s' "$SUFFIXE" "$NOM" "$TYPE_DOC" "$CREATEUR" "$TEXTE")
 else
 	VOLUME=$(readlink -f "${1:?VOLUME}"); NOM=${2:?NOM}; BIBLIOTHEQUE=$(readlink -f "${3:?BIBLIOTHEQUE}")
 	CREATEUR=${4:-????}; TAILLE=${5:-384}
-	LIGNES=$(printf 'APPL\n%s\n%s\n%s\n%s' "$NOM" "$BIBLIOTHEQUE" "$CREATEUR" "$TAILLE")
+	LIGNES=$(printf 'APPL%s\n%s\n%s\n%s\n%s' "$SUFFIXE" "$NOM" "$BIBLIOTHEQUE" "$CREATEUR" "$TAILLE")
 	shift $(( $# < 5 ? $# : 5 ))
 	ICONES=""; NB=0										#| LES ICONES : CELLE DE L'APPLICATION (TYPE APPL),
 	if [ $# -gt 0 ]; then									#| PUIS UN COUPLE TYPE ICONE PAR TYPE DE DOCUMENT

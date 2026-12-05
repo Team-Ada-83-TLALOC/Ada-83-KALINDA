@@ -1,5 +1,6 @@
 with Text_IO;
 with UNCHECKED_CONVERSION, IO_EXCEPTIONS;
+with GLOBALES;
 
 separate( KALINDA.FILES )
 --======================================================================================================================
@@ -1310,20 +1311,22 @@ begin
       if FOLLOW.VOL = NO_VOLUME then
         raise IO_EXCEPTIONS.NAME_ERROR;
       end if;
-      if PARTEND = PATH_NAME'LAST-1 then								--| IL N'Y A NORMALEMENT PLUS QU'UN ":" EN FIN (CHEMIN DE DOSSIER)
+        if PARTSTART = 0 or else PARTEND = PATH_NAME'LAST-1 then			--| IL N'Y A NORMALEMENT PLUS QU'UN ":" EN FIN (CHEMIN DE DOSSIER),
+										--| OU LE ":" FINAL APRES "::" (LOT 5D)
         if PARTSTART = 0 then										--| CAS SPECIAL D'UN SEUL ":"
           declare
             KTL		: KTLEAF;
             CLETROUVEE	: KTKEY;
-            RECHERCHE	: KTKEY	:= (KEY_TYPE=>UP_LNK, IOWNER=>BASE.ID);
+          RECHERCHE	: KTKEY := (KEY_TYPE=>UP_LNK, IOWNER=>FOLLOW.ID);			--| LOT 5D : LE DOSSIER ATTEINT (BASE AVANT, CE QUI
+												--| FAUSSAIT "::")
           begin
-            CATTREES.BTFIND(	T	=> VCB( BASE.VOL ).DSK_INFO.CATTREE,					--| ALLER CHERCHER LE LIEN REMONTANT (POUR L'ID DE PARENT)
+          CATTREES.BTFIND( T => VCB( FOLLOW.VOL ).DSK_INFO.CATTREE,					--| ALLER CHERCHER LE LIEN REMONTANT (POUR L'ID DE PARENT)
 			KEY	=> RECHERCHE,
 			TROUVEE	=> CLETROUVEE,
 			DATA	=> KTL
 			);
             NAME := KTL.NAM;
-            FOLLOW := (BASE.VOL, KTL.IUP_OWNER);
+          FOLLOW := (FOLLOW.VOL, KTL.IUP_OWNER);
           end;
         else											--| CAS DU "NOM:"
           NAME := COPY( PATH_NAME( PARTSTART .. PARTEND ) );							--| COPIER LE NOM
@@ -1351,18 +1354,51 @@ begin
       if FOLLOW.VOL = NO_VOLUME then									--| IL FAUT UN VOLUME (EXPLICITE OU DANS BASE)
         raise IO_EXCEPTIONS.NAME_ERROR;
       end if;
-      declare
-        CI : CATINFO := GET_CAT_INFO ( "::", FOLLOW );							--| FAIRE UN GETCATINFO POUR OBTENIR LE FOLDER PARENT
-      begin
-        FOLLOW.ID := CI.IFOL;										--| ALTERER LA BASE DE RECHERCHE
-      end;
+          if FOLLOW.ID = 1 then								--| LOT 5D : LA RACINE N'A PAS DE PARENT. LE PARENT
+            raise IO_EXCEPTIONS.NAME_ERROR;						--| EST DONNE PAR LE LIEN REMONTANT (GET_CAT_INFO("::")
+          end if;									--| RAPPELAIT TRANSLATE SANS FIN : STORAGE_ERROR)
+          declare
+            KTL		: KTLEAF;
+            CLETROUVEE	: KTKEY;
+          begin
+            CATTREES.BTFIND(	T	=> VCB( FOLLOW.VOL ).DSK_INFO.CATTREE,
+				KEY	=> (KEY_TYPE=>UP_LNK, IOWNER=>FOLLOW.ID),
+				TROUVEE => CLETROUVEE,
+				DATA	=> KTL
+				);
+            FOLLOW.ID := KTL.IUP_OWNER;						--| ALTERER LA BASE DE RECHERCHE
+          end;
     end case;
     exit when REMAINSTART = 0;									--| SORTIR S'IL N'Y A PLUS DE SECTION DE CHEMIN
     ND := REMAINSTART;										--| SINON PRENDRE COMME INDICE DEBUT LE DEBUT DU RESTE
   end loop;
   FOLD := FOLLOW;
+exception
+  when CATTREES.LEAFNOTFOUND =>									--| LOT 5F : LE DOSSIER DE DEPART (OU UN DOSSIER DU
+    raise IO_EXCEPTIONS.NAME_ERROR;									--| CHEMIN) N'EXISTE PLUS : SON LIEN REMONTANT EST ABSENT
 
 end	TRANSLATE;
+	--------------------------------------------------------------------------------------------------------------
+
+
+					----------------
+	procedure				CATALOGUE_CHANGE								--| LOT 5E : UN PROGRAMME AUTRE QUE LE BUREAU A CHANGE
+					----------------
+is												--| LE CATALOGUE ; LE BUREAU LE VOIT A LA VERSION ET
+begin												--| RELIT SES FENETRES OUVERTES (SES PROPRES CHANGEMENTS,
+  if NOYAU."/="( NOYAU.CUR_TSK, GLOBALES.FINDER_TSK ) then							--| IL LES TIENT A JOUR LUI-MEME)
+    if GLOBALES.VERSION_CATALOGUE = NATURAL'LAST then
+      GLOBALES.VERSION_CATALOGUE := 0;
+    else
+      GLOBALES.VERSION_CATALOGUE := GLOBALES.VERSION_CATALOGUE + 1;
+    end if;
+  end if;
+  if GLOBALES.VERSION_CATALOGUE_TOUS = NATURAL'LAST then							--| LOT 5F : ET TOUT CHANGEMENT, BUREAU COMPRIS : POUR
+    GLOBALES.VERSION_CATALOGUE_TOUS := 0;								--| STANDARD FILE, QUI RELIT ALORS SES LISTES
+  else
+    GLOBALES.VERSION_CATALOGUE_TOUS := GLOBALES.VERSION_CATALOGUE_TOUS + 1;
+  end if;
+end	CATALOGUE_CHANGE;
 	--------------------------------------------------------------------------------------------------------------
 
 
@@ -1391,6 +1427,7 @@ begin
     end;
     SYNC_CREATE( FOLD, NAM, ELT_TYPE );
     VCB( VOL ).VTSK.FIN;
+    CATALOGUE_CHANGE;							--| LOT 5E : LE BUREAU RELIRA SES FENETRES
   exception
     when others => VCB( VOL ).VTSK.FIN;									--| NE JAMAIS GARDER LE VERROU DU VOLUME SUR EXCEPTION
       raise;
@@ -1459,6 +1496,7 @@ begin
     VCB( VOL ).VTSK.ATT;
     SYNC_DELETE( FOLD, NAM, ELT_TYPE );
     VCB( VOL ).VTSK.FIN;
+    CATALOGUE_CHANGE;							--| LOT 5E : LE BUREAU RELIRA SES FENETRES
   exception
     when others => VCB( VOL ).VTSK.FIN;
       raise;
@@ -1477,6 +1515,7 @@ begin
   VCB( VOL ).VTSK.ATT;
   SYNC_DELETE( FILE );
   VCB( VOL ).VTSK.FIN;
+  CATALOGUE_CHANGE;							--| LOT 5E : LE BUREAU RELIRA SES FENETRES
 exception
   when others => VCB( VOL ).VTSK.FIN;
     raise;
@@ -1765,6 +1804,7 @@ begin
     VCB( VOL ).VTSK.ATT;
     SYNC_RENAME( FOLD, NAM, TYPES.COPY( NEW_NAME ) );
     VCB( VOL ).VTSK.FIN;
+    CATALOGUE_CHANGE;							--| LOT 5E : LE BUREAU RELIRA SES FENETRES
   exception
     when others => VCB( VOL ).VTSK.FIN;									--| NE JAMAIS GARDER LE VERROU DU VOLUME SUR EXCEPTION
       raise;
@@ -1793,6 +1833,7 @@ begin
     VCB( VOL ).VTSK.ATT;
     SYNC_CAT_MOVE( FOLD, NAM, TOFOLDER );
     VCB( VOL ).VTSK.FIN;
+    CATALOGUE_CHANGE;							--| LOT 5E : LE BUREAU RELIRA SES FENETRES
   exception
     when others => VCB( VOL ).VTSK.FIN;									--| NE JAMAIS GARDER LE VERROU DU VOLUME SUR EXCEPTION
       raise;
@@ -1813,8 +1854,10 @@ end	CAT_MOVE;
 	function				GET_VOL_INFO			( OFVOLUME :VOLUME )
 									return VOL_INFO
 is
-begin
-  return VCB( OFVOLUME ).DSK_INFO.INFO;
+  INFO	: VOL_INFO	:= VCB( OFVOLUME ).DSK_INFO.INFO;					--| LOT 5E : L'ETAT HORS LIGNE EST CELUI DU VOLUME MONTE
+begin												--| (L'INFORMATION LUE SUR LE DISQUE NE LE PORTAIT PAS :
+  INFO.FLAGS( IS_OFFLINE ) := VCB( OFVOLUME ).HVOL.all.all.E.FLAGS( IS_OFFLINE );		--| UN VOLUME EJECTE PARAISSAIT EN LIGNE)
+  return INFO;
 
 end	GET_VOL_INFO;
 	--------------------------------------------------------------------------------------------------------------
@@ -1856,6 +1899,9 @@ begin
 		DATA	=> CL_1
 		);
  FI := CL_1.DINFO;
+exception
+  when CATTREES.LEAFNOTFOUND =>									--| LOT 5F : ELEMENT ABSENT : NAME_ERROR (fnfErr), COMME
+    raise IO_EXCEPTIONS.NAME_ERROR;									--| GET_CAT_INFO (L'EXCEPTION DU B-ARBRE S'ECHAPPAIT)
 
 end	GET_F_INFO;
 	--------------------------------------------------------------------------------------------------------------
@@ -1875,6 +1921,10 @@ begin
 			KEY	=> ( DESK_REC, FOLD.ID, NAM ),
 			DATA	=> ( DESK_REC, FI )
 		);
+  CATALOGUE_CHANGE;								--| LOT 5E : TYPE, CREATEUR, LIEU : LE BUREAU RELIRA
+exception
+  when CATTREES.LEAFNOTFOUND =>									--| LOT 5F : ELEMENT ABSENT : NAME_ERROR (fnfErr), COMME
+    raise IO_EXCEPTIONS.NAME_ERROR;									--| GET_CAT_INFO (L'EXCEPTION DU B-ARBRE S'ECHAPPAIT)
 
 end	SET_F_INFO;
 	--------------------------------------------------------------------------------------------------------------

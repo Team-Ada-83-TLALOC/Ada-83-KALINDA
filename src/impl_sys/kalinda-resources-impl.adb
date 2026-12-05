@@ -102,9 +102,9 @@ separate( KALINDA.RESOURCES )
   subtype TDLOG_ST_OK_CANCEL		is DIALOGS.DLOGS.OBJET  ( 1, 3 );					--| DLOG -2 : DLOG (STAT TEXT OK CANCEL)
   subtype TDLOG_ST_ED_IC_OK		is DIALOGS.DLOGS.OBJET  ( 1, 4 );					--| DLOG -3 : DLOG (ICON + STAT TEXT + EDIT + OK)
   subtype TDLOG_SF_OPEN		is DIALOGS.DLOGS.OBJET  ( 1, 7 );					--| DLOG -4 : STANDARD FILE OPEN
-  subtype TDLOG_SF_SAVE		is DIALOGS.DLOGS.OBJET  ( 1, 8 );					--| DLOG -5 : STANDARD FILE SAVE
+  subtype TDLOG_SF_SAVE		is DIALOGS.DLOGS.OBJET  ( 1, 9 );					--| DLOG -5 : STANDARD FILE SAVE
   subtype TSTRL_NO_1		is TOOL_UTILS.STRS.OBJET(1,37);
-  subtype TSTRL_NO_2		is TOOL_UTILS.STRS.OBJET(1,42);
+  subtype TSTRL_NO_2		is TOOL_UTILS.STRS.OBJET(1,56);
   subtype TDRVR			is DEVICES.DRVRS.OBJET  (1,1);
       
   type SCHEMA_ROM_DATA is record
@@ -1608,7 +1608,7 @@ separate( KALINDA.RESOURCES )
                	E => (
                		TITLE_IDX	=> -1,							--| INDIQUE UNE ALERTE (LES STAGES SONT PRIS EN COMPTE)
                		STRS_ID	=> -1,							--| LA STR# CONTENANT LES CHAINES STANDARD
-               		BOUNDS	=> ( (H=>64, V=> 80) , (H=> 438, V=> 188) ),
+               		BOUNDS	=> ( (H=> 325, V=> 200) , (H=> 699, V=> 308) ),	--| LOT 5E : CENTREE, AU TIERS HAUT DE L'ECRAN
                		PROC_ID	=> WINDOWS.ALERT_FRAME,					--| CADRE ALERTE
                		VISIBLE	=> TRUE,							--| VISIBLE
                		GO_AWAY	=> FALSE,							--| PAS DE FERMETURE
@@ -1645,7 +1645,7 @@ separate( KALINDA.RESOURCES )
                	E => (
                		TITLE_IDX	=> 0,							--| INDIQUE UN DIALOGUE MODAL SANS TITRE
                		STRS_ID	=> -1,							--| LA STR# CONTENANT LES CHAINES STANDARD
-               		BOUNDS	=> ( (H=>64, V=> 80) , (H=> 438, V=> 188) ),
+               		BOUNDS	=> ( (H=> 325, V=> 200) , (H=> 699, V=> 308) ),	--| LOT 5E : CENTREE, AU TIERS HAUT DE L'ECRAN
                		PROC_ID	=> WINDOWS.ALERT_FRAME,					--| CADRE ALERTE
                		VISIBLE	=> TRUE,							--| VISIBLE
                		GO_AWAY	=> FALSE,							--| PAS DE FERMETURE
@@ -1687,7 +1687,7 @@ separate( KALINDA.RESOURCES )
                	E => (
                		TITLE_IDX	=> 0,							--| INDIQUE UN DIALOGUE MODAL SANS TITRE
                		STRS_ID	=> -1,							--| LA STR# CONTENANT LES CHAINES STANDARD
-               		BOUNDS	=> ( (H=>64, V=> 80) , (H=> 438, V=> 188) ),
+               		BOUNDS	=> ( (H=> 325, V=> 200) , (H=> 699, V=> 308) ),	--| LOT 5E : CENTREE, AU TIERS HAUT DE L'ECRAN
                		PROC_ID	=> WINDOWS.ALERT_FRAME,					--| CADRE ALERTE
                		VISIBLE	=> TRUE,							--| VISIBLE
                		GO_AWAY	=> FALSE,							--| PAS DE FERMETURE
@@ -1729,15 +1729,15 @@ separate( KALINDA.RESOURCES )
       ),
       
   T_23	=> ( TDLOG_SF_OPEN'SIZE + SYSTEM.STORAGE_UNIT-1 ) / SYSTEM.STORAGE_UNIT,
-      DLG_SF_OPEN => (									--| DLOG STANDARD_FILE OPEN
+      DLG_SF_OPEN => (									--| DLOG -4 : STANDARD FILE, OUVRIR (LOTS 5D, 5E)
       	PREMIER => 1,
       	DERNIER => 7,
                	E => (
                		TITLE_IDX	=> 0,							--| INDIQUE UN DIALOGUE MODAL SANS TITRE
-               		STRS_ID	=> -2,							--| LA STR# CONTENANT LES CHAINES STANDARD
-               		BOUNDS	=> ( (H=>50, V=> 30) , (H=> 398, V=> 230) ),
+               		STRS_ID	=> -2,							--| LA STR# CONTENANT LES CHAINES DU STANDARD FILE
+               		BOUNDS	=> ( (H=> 277, V=> 150) , (H=> 747, V=> 440) ),
                		PROC_ID	=> WINDOWS.ALERT_FRAME,					--| CADRE ALERTE
-               		VISIBLE	=> TRUE,							--| VISIBLE
+               		VISIBLE	=> FALSE,							--| MONTRE PAR STANDARD_FILE UNE FOIS PLACE (LOT 5E)
                		GO_AWAY	=> FALSE,							--| PAS DE FERMETURE
       		STAGES	=> (
       			0=> (FALSE, FALSE, 0),
@@ -1752,58 +1752,58 @@ separate( KALINDA.RESOURCES )
                	   1=> (
                		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 1,							--| INDICE 1 DANS LA STR# -1 CHAINE "OUVRIR"
-               		BOUNDS	=> ( (H=> 256, V=> 138) , (H=> 336,V=> 156) )
+               		ID	=> 1,							--| CHAINE 1 "OUVRIR"
+               		BOUNDS	=> ( (H=> 362, V=> 214) , (H=> 454, V=> 234) )
                		),
                	   2=> (
                		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 2,							--| INDICE DANS LA STR# -2 CHAINE "ANNULER"
-               		BOUNDS	=> ( (H=> 256, V=> 163) , (H=> 336,V=> 181) )
+               		ID	=> 2,							--| CHAINE 2 "ANNULER"
+               		BOUNDS	=> ( (H=> 362, V=> 246) , (H=> 454, V=> 266) )
                		),
                	   3=> (
-               		KIND	=> BUTTON,
-               		ENABLED	=> TRUE,
-               		ID	=> 3,							--| INDICE DANS LA STR# -3 CHAINE "EJECTER"
-               		BOUNDS	=> ( (H=> 256, V=> 68) , (H=> 336, V=> 86) )
+               		KIND	=> USER_ITEM,
+               		ENABLED	=> FALSE,
+               		ID	=> 0,							--| LE CHEMIN (MENU DE REMONTEE), TRACE PAR STANDARD_FILE
+               		BOUNDS	=> ( (H=> 16, V=> 12) , (H=> 340, V=> 32) )
                		),
-                   	   4=> (
-               		KIND	=> BUTTON,
-               		ENABLED	=> TRUE,
-               		ID	=> 4,							--| INDICE DANS LA STR# -4 CHAINE "LECTEUR"
-               		BOUNDS	=> ( (H=> 256, V=> 93) , (H=> 336, V=> 111) )
+               	   4=> (
+               		KIND	=> USER_ITEM,
+               		ENABLED	=> FALSE,
+               		ID	=> 0,							--| LES DOSSIERS, 8 LIGNES (BARRE DE DEFILEMENT A DROITE)
+               		BOUNDS	=> ( (H=> 16, V=> 44) , (H=> 160, V=> 174) )
                		),
                	   5=> (
                		KIND	=> USER_ITEM,
-               		ENABLED	=> TRUE,
-               		ID	=> 2,		--| 
-               		BOUNDS	=> ( (H=> 62, V=> 10) , (H=> 375, V=> 30) )
+               		ENABLED	=> FALSE,
+               		ID	=> 0,							--| LES FICHIERS, 14 LIGNES (BARRE A DROITE)
+               		BOUNDS	=> ( (H=> 190, V=> 44) , (H=> 334, V=> 270) )
                		),
-                   	   6=> (
-               		KIND	=> USER_ITEM,
+               	   6=> (
+               		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 2,		--| 
-               		BOUNDS	=> ( (H=> 62, V=> 10) , (H=> 375, V=> 30) )
+               		ID	=> 3,							--| CHAINE 3 "BUREAU"
+               		BOUNDS	=> ( (H=> 362, V=> 44) , (H=> 454, V=> 64) )
                		),
-                   	   7=> (
-               		KIND	=> USER_ITEM,
+               	   7=> (
+               		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 2,		--| 
-               		BOUNDS	=> ( (H=> 20, V=> 10) , (H=> 52, V=> 42) )
+               		ID	=> 7,							--| CHAINE 7 "EJECTER" (LOT 5E)
+               		BOUNDS	=> ( (H=> 362, V=> 76) , (H=> 454, V=> 96) )
                		)
                	)
-      ),
+      	),
       
   T_24	=> ( TDLOG_SF_SAVE'SIZE + SYSTEM.STORAGE_UNIT-1 ) / SYSTEM.STORAGE_UNIT,
-      DLG_SF_SAVE => (									--| DLOG STANDARD_FILE SAVE
+      DLG_SF_SAVE => (									--| DLOG -5 : STANDARD FILE, ENREGISTRER (LOTS 5D, 5E)
       	PREMIER => 1,
-      	DERNIER => 8,
+      	DERNIER => 9,
                	E => (
                		TITLE_IDX	=> 0,							--| INDIQUE UN DIALOGUE MODAL SANS TITRE
-               		STRS_ID	=> -2,							--| LA STR# CONTENANT LES CHAINES STANDARD
-               		BOUNDS	=> ( (H=>50, V=> 30) , (H=> 398, V=> 230) ),
+               		STRS_ID	=> -2,							--| LA STR# CONTENANT LES CHAINES DU STANDARD FILE
+               		BOUNDS	=> ( (H=> 277, V=> 150) , (H=> 747, V=> 440) ),
                		PROC_ID	=> WINDOWS.ALERT_FRAME,					--| CADRE ALERTE
-               		VISIBLE	=> TRUE,							--| VISIBLE
+               		VISIBLE	=> FALSE,							--| MONTRE PAR STANDARD_FILE UNE FOIS PLACE (LOT 5E)
                		GO_AWAY	=> FALSE,							--| PAS DE FERMETURE
       		STAGES	=> (
       			0=> (FALSE, FALSE, 0),
@@ -1818,53 +1818,60 @@ separate( KALINDA.RESOURCES )
                	   1=> (
                		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 1,							--| INDICE 1 DANS LA STR# -2 CHAINE "OUVRIR"
-               		BOUNDS	=> ( (H=> 256, V=> 138) , (H=> 336,V=> 156) )
+               		ID	=> 4,							--| CHAINE 4 "ENREGISTRER"
+               		BOUNDS	=> ( (H=> 362, V=> 214) , (H=> 454, V=> 234) )
                		),
                	   2=> (
                		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 2,							--| INDICE DANS LA STR# -2 CHAINE "ANNULER"
-               		BOUNDS	=> ( (H=> 256, V=> 163) , (H=> 336,V=> 181) )
+               		ID	=> 2,							--| CHAINE 2 "ANNULER"
+               		BOUNDS	=> ( (H=> 362, V=> 246) , (H=> 454, V=> 266) )
                		),
                	   3=> (
-               		KIND	=> BUTTON,
-               		ENABLED	=> TRUE,
-               		ID	=> 3,							--| INDICE DANS LA STR# -2 CHAINE "EJECTER"
-               		BOUNDS	=> ( (H=> 256, V=> 68) , (H=> 336, V=> 86) )
+               		KIND	=> USER_ITEM,
+               		ENABLED	=> FALSE,
+               		ID	=> 0,							--| LE CHEMIN (MENU DE REMONTEE), TRACE PAR STANDARD_FILE
+               		BOUNDS	=> ( (H=> 16, V=> 12) , (H=> 340, V=> 32) )
                		),
-                   	   4=> (
-               		KIND	=> BUTTON,
-               		ENABLED	=> TRUE,
-               		ID	=> 4,							--| INDICE DANS LA STR# -2 CHAINE "LECTEUR"
-               		BOUNDS	=> ( (H=> 256, V=> 93) , (H=> 336, V=> 111) )
+               	   4=> (
+               		KIND	=> USER_ITEM,
+               		ENABLED	=> FALSE,
+               		ID	=> 0,							--| LES DOSSIERS, 8 LIGNES (BARRE DE DEFILEMENT A DROITE)
+               		BOUNDS	=> ( (H=> 16, V=> 44) , (H=> 160, V=> 174) )
                		),
                	   5=> (
                		KIND	=> USER_ITEM,
-               		ENABLED	=> TRUE,
-               		ID	=> 2,		--| 
-               		BOUNDS	=> ( (H=> 62, V=> 10) , (H=> 375, V=> 30) )
+               		ENABLED	=> FALSE,
+               		ID	=> 0,							--| LES FICHIERS, 14 LIGNES (BARRE A DROITE)
+               		BOUNDS	=> ( (H=> 190, V=> 44) , (H=> 334, V=> 270) )
                		),
-                   	   6=> (
-               		KIND	=> USER_ITEM,
+               	   6=> (
+               		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 2,		--| 
-               		BOUNDS	=> ( (H=> 62, V=> 10) , (H=> 375, V=> 30) )
+               		ID	=> 3,							--| CHAINE 3 "BUREAU"
+               		BOUNDS	=> ( (H=> 362, V=> 44) , (H=> 454, V=> 64) )
                		),
-                   	   7=> (
-               		KIND	=> USER_ITEM,
+               	   7=> (
+               		KIND	=> BUTTON,
                		ENABLED	=> TRUE,
-               		ID	=> 2,		--| 
-               		BOUNDS	=> ( (H=> 20, V=> 10) , (H=> 52, V=> 42) )
+               		ID	=> 7,							--| CHAINE 7 "EJECTER" (LOT 5E)
+               		BOUNDS	=> ( (H=> 362, V=> 76) , (H=> 454, V=> 96) )
                		),
-                   	   8=> (
+               	   8=> (
+               		KIND	=> STATIC_TEXT,
+               		ENABLED	=> FALSE,
+               		ID	=> 5,							--| CHAINE 5 "^0" : L'INVITE (PARAM_TEXT)
+               		BOUNDS	=> ( (H=> 16, V=> 186) , (H=> 176, V=> 222) )
+               		),
+               	   9=> (
                		KIND	=> EDIT_TEXT,
                		ENABLED	=> TRUE,
-               		ID	=> 5,							--| INDICE DANS LA STR# -2 CHAINE "SANS TITRE"
-               		BOUNDS	=> ( (H=> 20, V=> 205) , (H=> 220, V=> 225) )
+               		ID	=> 6,							--| CHAINE 6 "SANS TITRE", REMPLACEE PAR ORIG_NAME
+               		BOUNDS	=> ( (H=> 19, V=> 236) , (H=> 173, V=> 252) )
                		)
                	)
-      ),
+      	),
+      
   T_25	=> ( TSTRL_NO_1'SIZE + SYSTEM.STORAGE_UNIT-1 ) / SYSTEM.STORAGE_UNIT,
       STRL_NO_1	=> (
       	PREMIER => 1,
@@ -1881,14 +1888,16 @@ separate( KALINDA.RESOURCES )
   T_26	=> ( TSTRL_NO_2'SIZE + SYSTEM.STORAGE_UNIT-1 ) / SYSTEM.STORAGE_UNIT,
       STRL_NO_2	=> (
       	PREMIER => 1,
-      	DERNIER => 42,
-      	E => 42,
+      	DERNIER => 56,
+      	E => 56,
       	NEXT => null,
-      	T => (	CHAR'VAL(6), 'O','U','V','R','I','R',
-      		CHAR'VAL(7), 'A','N','N','U','L','E','R',
-      		CHAR'VAL(7), 'E','J','E','C','T','E','R',
-      		CHAR'VAL(7), 'L','E','C','T','E','U','R',
-      		CHAR'VAL(10), 'S','A','N','S',' ','T','I','T','R','E'	
+      	T => (	CHAR'VAL(6), 'O', 'u', 'v', 'r', 'i', 'r',
+      		CHAR'VAL(7), 'A', 'n', 'n', 'u', 'l', 'e', 'r',
+      		CHAR'VAL(6), 'B', 'u', 'r', 'e', 'a', 'u',
+      		CHAR'VAL(11), 'E', 'n', 'r', 'e', 'g', 'i', 's', 't', 'r', 'e', 'r',
+      		CHAR'VAL(2), '^', '0',
+      		CHAR'VAL(10), 'S', 'a', 'n', 's', ' ', 't', 'i', 't', 'r', 'e',
+      		CHAR'VAL(7), 'E', 'j', 'e', 'c', 't', 'e', 'r'
       		)
       	),
       MAP	=> 0

@@ -605,6 +605,246 @@ end	LISTE_OUVERTE;
 
 
 
+	function			FENETRE_DU_VOLUME	( VOL :VOLUME )
+	return WINDOW										--| LOT 5E : UNE FENETRE DE DOSSIER OUVERTE SUR VOL. LE
+is												--| PARCOURS SUIT LES LISTES DU BUREAU (ELEMENT OUVERT,
+  function DANS ( L :FLIST ) return WINDOW is							--| SA FENETRE, SA LISTE...) ET NON LA LISTE DES
+    W		: WINDOW;									--| FENETRES : CELLES DES PROGRAMMES N'ONT PAS
+  begin												--| D'INFORMATION BUREAU (TYPE_OF LIRAIT N'IMPORTE QUOI)
+    for N in L.all.all.T'RANGE loop
+      if not L.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then LISTE_OUVERTE( (L, N) ) /= null then
+        W := L.all.all.T( N ).INFO.WIN;
+        declare
+          LF	: constant FLIST	:= LIST_OF( W );
+          FILLE	: constant WINDOW	:= DANS( LF );					--| D'ABORD LES FENETRES FILLES : LA FERMETURE D'UNE
+        begin										--| FENETRE NE DOIT PAS LAISSER UNE FILLE OUVERTE
+          if FILLE /= NO_WINDOW then
+            return FILLE;
+          elsif LF.all.all.E.FOLD /= NO_FOLDER and then PARVOL( LF.all.all.E.FOLD ) = VOL then
+            return W;
+          end if;
+        end;
+      end if;
+    end loop;
+    return NO_WINDOW;
+  end DANS;
+begin
+  return DANS( DESKTOP_LIST );
+end	FENETRE_DU_VOLUME;
+
+
+
+
+	procedure			RELIT_FENETRES							--| LOT 5E : UN PROGRAMME A CHANGE LE CATALOGUE
+is												--| (GLOBALES.VERSION_CATALOGUE) : CHAQUE FENETRE DE
+  SAVE_PORT	: constant GRAF_PORT	:= GET_PORT;						--| DOSSIER OUVERTE EST COMPAREE A SON DOSSIER. UN
+  procedure RELIT ( L :FLIST; W :WINDOW ) is							--| ELEMENT DISPARU DEVIENT INVISIBLE (LES INDICES NE
+    FOLD	: constant FOLDER	:= L.all.all.E.FOLD;					--| BOUGENT PAS, COMME APRES UN DEPLACEMENT) ; UN
+    CHANGE	: BOOLEAN		:= FALSE;						--| NOUVEAU EST AJOUTE, PLACE S'IL N'A PAS DE LIEU ;
+    I		: POSITIVE		:= 1;							--| UN TYPE OU UN CREATEUR CHANGE EST REPRIS (ICONE)
+    CI		: CATINFO;
+
+    function MONTRE ( C :CATINFO ) return BOOLEAN is						--| COMME REMPLIT_LISTE : NI INVISIBLE, NI POSE SUR
+      F		: FINFOFLAGS;								--| LE BUREAU, NI PARTIE RESSOURCES "#NOM"
+    begin
+      if C.ELTTYPE = FOLDER_ELT then F := C.FOL_ATTRIBS; else F := C.FIL_ATTRIBS; end if;
+      return not F( INVISIBLE ) and not F( ON_DESK )
+             and not ( C.NAME.LEN > 0 and then C.NAME.S( 1 ) = '#' );
+    end MONTRE;
+
+    procedure INVALIDE ( N :FELT_IDX ) is							--| LA PLACE DE L'ELEMENT SERA RETRACEE
+      RGN	: RGN_HDL;
+    begin
+      SET_PORT( L.all.all.E.DRAW_PORT );
+      RGN := BOUNDARY( (L, N) );
+      OFFSET_RGN( RGN, L.all.all.T( N ).INFO.ICON_LOCUS );
+      INVAL_RGN( RGN );
+      DISPOSE_RGN( RGN );
+    end INVALIDE;
+
+    procedure SUIT_NOM ( N :FELT_IDX ) is								--| LOT 5F : UN DOSSIER OUVERT RENOMME PAR UN PROGRAMME
+      LF	: constant FLIST	:= LISTE_OUVERTE( (L, N) );							--| (FENETRE_PERDUE A DEJA FERME CEUX QUI ONT QUITTE CE
+      INFO	: CATINFO;									--| DOSSIER) : SON NOM, LE TITRE DE SA FENETRE
+    begin
+      if LF = null or else LF.all.all.E.FOLD = NO_FOLDER then
+        return;
+      end if;
+      INFO := GET_CAT_INFO( ":", LF.all.all.E.FOLD );
+      if INFO.NAME.S( 1 .. NATURAL( INFO.NAME.LEN ) )
+         /= L.all.all.T( N ).NAME.S( 1 .. NATURAL( L.all.all.T( N ).NAME.LEN ) ) then
+        INVALIDE( N );										--| L'ANCIEN NOM, PUIS LE NOUVEAU
+        L.all.all.T( N ).NAME := INFO.NAME;
+        INVALIDE( N );
+        SET_W_TITLE( L.all.all.T( N ).INFO.WIN, INFO.NAME.S( 1 .. NATURAL( INFO.NAME.LEN ) ) );
+        CHANGE := TRUE;
+      end if;
+    exception
+      when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR => null;
+    end SUIT_NOM;
+
+  begin
+    for N in L.all.all.T'RANGE loop								--| 1. LES ELEMENTS MONTRES : DISPARUS OU CHANGES
+      if not L.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then not L.all.all.T( N ).INFO.FLAGS( OPENED ) then
+        declare
+          NOM	: constant STRING	:= L.all.all.T( N ).NAME.S( 1 .. NATURAL( L.all.all.T( N ).NAME.LEN ) );
+          FI	: FINFO;
+        begin
+          GET_F_INFO( ":" & NOM, FOLD, FI );
+          if FI.ELTYP = FILE_ELT and then L.all.all.T( N ).INFO.ELTYP = FILE_ELT		--| FINFO EST A VARIANTE : TYPE ET CREATEUR, POUR UN
+             and then ( FI.FILETYPE /= L.all.all.T( N ).INFO.FILETYPE			--| FICHIER SEULEMENT
+                        or FI.CREATOR /= L.all.all.T( N ).INFO.CREATOR ) then
+            L.all.all.T( N ).INFO.FILETYPE := FI.FILETYPE;
+            L.all.all.T( N ).INFO.CREATOR  := FI.CREATOR;
+            INVALIDE( N );
+            CHANGE := TRUE;
+          end if;
+        exception
+          when IO_EXCEPTIONS.NAME_ERROR =>
+            INVALIDE( N );
+            L.all.all.T( N ).INFO.FLAGS( SELECTED )  := FALSE;
+            L.all.all.T( N ).INFO.FLAGS( INVISIBLE ) := TRUE;
+            CHANGE := TRUE;
+        end;
+      elsif not L.all.all.T( N ).INFO.FLAGS( INVISIBLE ) then						--| LOT 5F : UN DOSSIER OUVERT : SON NOM
+        SUIT_NOM( N );
+      end if;
+    end loop;
+
+    loop											--| 2. LES ELEMENTS DU DOSSIER ABSENTS DE LA LISTE
+      begin
+        CI := GET_CAT_INFO( ":", FOLD, I );
+      exception
+        when IO_EXCEPTIONS.END_ERROR => exit;
+      end;
+      if MONTRE( CI ) then
+        declare
+          NOM	: constant STRING	:= CI.NAME.S( 1 .. NATURAL( CI.NAME.LEN ) );
+          TROUVE	: BOOLEAN		:= FALSE;
+          FI	: FINFO;
+          NOUVEL	: FELT_REF;
+        begin
+          for N in L.all.all.T'RANGE loop
+            if not L.all.all.T( N ).INFO.FLAGS( INVISIBLE )
+               and then L.all.all.T( N ).NAME.S( 1 .. NATURAL( L.all.all.T( N ).NAME.LEN ) ) = NOM then
+              TROUVE := TRUE;
+              exit;
+            end if;
+          end loop;
+          if not TROUVE then
+            if CI.ELTTYPE = FILE_ELT then							--| UNE APPLICATION A LIASSE : DANS LE Desktop (LOT 4C)
+              ICONS.ENREGISTRE_LIASSE( NOM, FOLD );
+            end if;
+            GET_F_INFO( ":" & NOM, FOLD, FI );
+            FI.FLAGS( SELECTED )      := FALSE;
+            FI.FLAGS( MOUSE_IS_OVER ) := FALSE;
+            ADD( FI, NOM, L, NOUVEL );
+            if FI.ICON_LOCUS = (0, 0) or FI.ICON_LOCUS = (-32768, -32768) then		--| PAS DE LIEU : UNE PLACE LIBRE, NOTEE AU CATALOGUE
+              L.all.all.T( NOUVEL.IDX ).INFO.ICON_LOCUS :=					--| A LA FERMETURE (MODIFIED)
+                NEW_LOC_IN_LIST( L, NOUVEL.IDX, ZONE_ICONES( L.all.all.E.DRAW_PORT.all.all.O.PORT_RECT ) );
+              L.all.all.E.MODIFIED := TRUE;
+            end if;
+            INVALIDE( NOUVEL.IDX );
+            CHANGE := TRUE;
+          end if;
+        end;
+      end if;
+      I := I + 1;
+    end loop;
+
+    if CHANGE then										--| L'ENGLOBANT ET LES BARRES
+      CALC_BOX( L );
+      ACTIVATE_SCROLLERS( W );
+    end if;
+  exception
+    when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR => null;				--| DOSSIER DISPARU OU VOLUME ILLISIBLE : LA FENETRE
+  end RELIT;											--| RESTE TELLE QUELLE
+
+  procedure PARCOURS ( L :FLIST ) is
+  begin
+    for N in L.all.all.T'RANGE loop
+      if not L.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then LISTE_OUVERTE( (L, N) ) /= null then
+        declare
+          W	: constant WINDOW	:= L.all.all.T( N ).INFO.WIN;
+          LF	: constant FLIST	:= LIST_OF( W );
+        begin
+          if LF.all.all.E.FOLD /= NO_FOLDER and then not GET_VOL_INFO( PARVOL( LF.all.all.E.FOLD ) ).FLAGS( IS_OFFLINE ) then
+            RELIT( LF, W );
+          end if;
+          PARCOURS( LF );
+        end;
+      end if;
+    end loop;
+  end PARCOURS;
+
+  function FENETRE_PERDUE return WINDOW is								--| LOT 5F : LA FENETRE D'UN DOSSIER DETRUIT PAR UN
+												--| PROGRAMME, OU DEPLACE HORS DU DOSSIER OU LE BUREAU
+    function FEUILLE ( W :WINDOW ) return WINDOW is							--| LE MONTRE ; S'IL A DES FENETRES FILLES OUVERTES, LA
+      LF	: constant FLIST	:= LIST_OF( W );								--| PLUS PROFONDE (ON NE FERME JAMAIS UN DOSSIER DONT
+    begin												--| UNE FENETRE FILLE RESTE OUVERTE)
+      for N in LF.all.all.T'RANGE loop
+        if not LF.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then LISTE_OUVERTE( (LF, N) ) /= null then
+          return FEUILLE( LF.all.all.T( N ).INFO.WIN );
+        end if;
+      end loop;
+      return W;
+    end FEUILLE;
+
+    function PERDU ( L, LF :FLIST ) return BOOLEAN is							--| LE DOSSIER DE LF N'EXISTE PLUS, OU N'EST PLUS DANS
+      F	: constant FOLDER	:= LF.all.all.E.FOLD;							--| CELUI DE L (SAUF AU NIVEAU DU BUREAU : VOLUMES ET
+    begin												--| ELEMENTS POSES)
+      if F = NO_FOLDER or else GET_VOL_INFO( PARVOL( F ) ).FLAGS( IS_OFFLINE ) then
+        return FALSE;
+      end if;
+      declare
+        CI	: constant CATINFO	:= GET_CAT_INFO( ":", F );
+      begin
+        null;
+      end;
+      return L /= DESKTOP_LIST and then L.all.all.E.FOLD /= NO_FOLDER
+             and then ACCESS_FOLDER( "::", F ) /= L.all.all.E.FOLD;
+    exception
+      when IO_EXCEPTIONS.NAME_ERROR => return TRUE;
+      when IO_EXCEPTIONS.USE_ERROR  => return FALSE;
+    end PERDU;
+
+    function DANS ( L :FLIST ) return WINDOW is
+      W, R	: WINDOW;
+    begin
+      for N in L.all.all.T'RANGE loop
+        if not L.all.all.T( N ).INFO.FLAGS( INVISIBLE ) and then LISTE_OUVERTE( (L, N) ) /= null then
+          W := L.all.all.T( N ).INFO.WIN;
+          if PERDU( L, LIST_OF( W ) ) then
+            return FEUILLE( W );
+          end if;
+          R := DANS( LIST_OF( W ) );
+          if R /= NO_WINDOW then
+            return R;
+          end if;
+        end if;
+      end loop;
+      return NO_WINDOW;
+    end DANS;
+  begin
+    return DANS( DESKTOP_LIST );
+  end FENETRE_PERDUE;
+
+begin
+  FERMETURES:											--| LOT 5F : D'ABORD FERMER LES FENETRES PERDUES, UNE
+    loop												--| PAR TOUR (FERMER CHANGE LES LISTES) ; LEUR ELEMENT
+      declare											--| DEVIENT ENSUITE INVISIBLE DANS SA LISTE (RELIT)
+        F	: WINDOW	:= FENETRE_PERDUE;
+      begin
+        exit FERMETURES when F = NO_WINDOW;
+        EXEC_FERMETURE( F, TRUE );
+      end;
+    end loop FERMETURES;
+  PARCOURS( DESKTOP_LIST );
+  SET_PORT( SAVE_PORT );
+end	RELIT_FENETRES;
+
+
+
+
 	procedure			SET_EDIT_OF		( THE_WINDOW :WINDOW;
 							  EDITEUR	   :TE_HDL )
 is

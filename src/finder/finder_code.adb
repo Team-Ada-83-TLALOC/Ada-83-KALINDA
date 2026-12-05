@@ -38,7 +38,15 @@ use NOYAU, RESOURCES, DRAW, FONTS, EVENTS, WINDOWS, CONTROLS, MENUS, TEXT_EDIT,
 --|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 --|		GLOBALES NOYAU
 			INFOAPPLITACHE	=> 0,							--| INFORMATION ASSOCIEE A LA TACHE (UTILE POUR LE PASSAGE DE PARAMETRES AU DEMARRAGE)
-			NEXT_INTERACTABLE	=> NOYAU.NO_TSK
+			NEXT_INTERACTABLE	=> NOYAU.NO_TSK,
+			VERS_ARRIERE_PLAN	=> FALSE,						--| LOT 5A
+			VERS_AVANT_PLAN	=> FALSE,
+			ARRET_DEMANDE	=> FALSE,		--| LOT 5B
+			FIN_FORCEE	=> FALSE,
+			DOCUMENTS_DONNES	=> FALSE,
+			BARRE		=> MENUS.NO_MBAR,
+			VOL_PROGRAMME	=> FILES.NO_VOLUME,
+			EN_DIALOGUE	=> 0		--| LOT 5F
 			);
 
 
@@ -335,6 +343,9 @@ end ICONS;
   function  CIBLE_DEPOT							return FELT_REF;		--| ELEMENT SUR LEQUEL LE DERNIER TIRAGE A ETE LACHE (LST NUL SI AUCUN)
   function  CORBEILLE_DE		( VOL :VOLUME )				return FOLDER;		--| DOSSIER CORBEILLE D'UN VOLUME (NAME_ERROR S'IL N'EN A PAS)
   function  LISTE_OUVERTE	( EL :FELT_REF )				return FLIST;			--| LISTE DE LA FENETRE OUVERTE SUR UN DOSSIER (null SI FERME)
+  function  FENETRE_DU_VOLUME		( VOL :VOLUME )				return WINDOW;			--| LOT 5E : UNE FENETRE DE DOSSIER OUVERTE SUR LE VOLUME VOL
+  procedure RELIT_FENETRES;												--| LOT 5E : LES FENETRES OUVERTES SUIVENT LE CATALOGUE CHANGE
+															--| PAR UN PROGRAMME (GLOBALES.VERSION_CATALOGUE)
 
 
 		--  OPERATIONS SUR LES ELEMENTS
@@ -460,10 +471,16 @@ end EDIT_CMDS;		use EDIT_CMDS;
 
   procedure EXEC_FERMETURE	( F :in out WINDOW; DIRECT :BOOLEAN;						--| DECLAREE ICI POUR MOVES (EJECTION : FERMER LES FENETRES
 				  INIT_LOC :POINT := (0,0) );						--| DU VOLUME)
+  function  EJECTION_PERMISE	( VOL :VOLUME )			return BOOLEAN;				--| LOT 5F : FAUX, APRES UNE ALERTE, SI UNE APPLICATION
+												--| QUI TOURNE A SON FICHIER SUR VOL (POUR MOVES ET CLEANUP_CMDS)
   DIR_SANS_TITRE_STR		: constant STRING		:= "Sans titre";
   MUPTIME				: CALENDAR.TIME;
   MUPLOC				: POINT;
 
+  ARRET_EN_ATTENTE		: BOOLEAN		:= FALSE;							--| LOT 5B : ETEINDRE ATTEND LA FIN DES PROGRAMMES,
+  DEBUT_ATTENTE			: CALENDAR.TIME;								--| A QUI LA FIN EST DEMANDEE DEPUIS DEBUT_ATTENTE
+  ATTENTE_ARRET			: constant DURATION	:= 5.0;
+  ARRET_DE			: NOYAU.TSK		:= NOYAU.NO_TSK;				--| LOT 5F : LE PROGRAMME A QUI LA FIN EST DEMANDEE
   LANCEMENT_DEMANDE		: BOOLEAN		:= FALSE;							--| UNE APPLICATION A ETE OUVERTE (LISTS) : ELLE EST LANCEE
   NOM_A_LANCER			: FILNAM;								--| APRES LE TRAITEMENT DE L'EVENEMENT, HORS DES LISTES
   DOSSIER_A_LANCER		: FOLDER;									--| (QUI PEUVENT ETRE DEPLACEES)
@@ -633,7 +650,7 @@ is
   REMONTE		: BOOLEAN			:= FALSE;							--| VOLUME EJECTE QUE L'ON REINSERE (SON ICONE EST GRISEE)
 begin
 
-  if BOOT_VOL = NO_VOLUME then BOOT_VOL := VOL; end if;							--| LE PREMIER VOLUME MONTE EST CELUI DE DEMARRAGE (LE TEST DE
+  if BOOT_VOL = NO_VOLUME then BOOT_VOL := VOL; GLOBALES.VOLUME_DE_DEMARRAGE := VOL; end if;							--| LE PREMIER VOLUME MONTE EST CELUI DE DEMARRAGE (LE TEST DE
 												--| NEXT_VOL DEPENDAIT DE L'ORDRE DE LA LISTE DES VOLUMES)
 
   CHERCHE_HORS_LIGNE:										--| UN VOLUME EJECTE GARDE SON ELEMENT DU BUREAU, GRISE, ET SON
@@ -1053,6 +1070,31 @@ begin
     end if;
   end;
 end EXEC_FERMETURE;
+
+
+--______________________________________________________________________________________________________________________
+
+	function			EJECTION_PERMISE		( VOL :VOLUME )				--| LOT 5F : ON N'EJECTE, NE JETTE NI N'INITIALISE LE
+return BOOLEAN is											--| VOLUME D'UNE APPLICATION QUI TOURNE : SA PARTIE
+  NOM_VOL		: FILNAM;										--| RESSOURCES Y EST OUVERTE, ET FILES.EJECT NE VERIFIE
+begin												--| PAS LES FICHIERS OUVERTS. UNE ALERTE LA NOMME
+  for I in GLOBALES.PROGRAMMES'RANGE loop
+    if GLOBALES.PROGRAMMES( I ).T /= NOYAU.NO_TSK
+       and then GLOBALES.GLOBS( GADR( GLOBALES.PROGRAMMES( I ).T ) ).all.VOL_PROGRAMME = VOL then
+      NAME_OF_VOL( VOL, NOM_VOL );
+      DIALOGS.PARAM_TEXT( "Le volume """ & NOM_VOL.S( 1 .. NATURAL( NOM_VOL.LEN ) ) & """ est utilis" & E_AIGU
+                          & " par l'application " & GLOBALES.PROGRAMMES( I ).NOM.S( 1 .. NATURAL( GLOBALES.PROGRAMMES( I ).NOM.LEN ) )
+                          & ", qui tourne. Quittez-la d'abord." );
+      declare
+        INUTILE	: DIALOGS.ITEM_ID		:= DIALOGS.STOP_ALERT( -1 );
+      begin
+        null;
+      end;
+      return FALSE;
+    end if;
+  end loop;
+  return TRUE;
+end EJECTION_PERMISE;
 
 
 --______________________________________________________________________________________________________________________
@@ -1773,6 +1815,7 @@ end	EXEC_COMMANDE;
   use SYSTEM, NOYAU, DRAW, EVENTS, MENUS, TEXT_EDIT, FILES;
    
   SCRAPSTR	: constant STRING	:= "Presse-papier";
+  VERSION_CATALOGUE_VUE	: NATURAL			:= 0;							--| LOT 5E : LA DERNIERE VERSION DU CATALOGUE RELUE
 
   function REPRISE ( NOM :STRING ) return BOOLEAN is							--| UNE EXCEPTION A INTERROMPU LE TRAITEMENT D'UN EVENEMENT : COMME
     STOP		: constant ICON_HDL		:= GET_ICON( TOOL_UTILS.ALERT_ICON_ID );			--| LE "SORRY, A SYSTEM ERROR OCCURRED" DU MACINTOSH, UNE ALERTE
@@ -1794,68 +1837,225 @@ end	EXEC_COMMANDE;
   end REPRISE;
 
 
-  procedure LANCE_APPLICATION is									--| LE BUREAU PASSE A L'ARRIERE-PLAN LE TEMPS DE L'APPLICATION,
-    NOM			: constant STRING		:= NOM_A_LANCER.S( 1 .. NATURAL( NOM_A_LANCER.LEN ) );	--| LANCEE PAR LE SEGMENT LOADER DANS SA TACHE, AVEC SA ZONE ET
-    AVANT		: constant WINDOW		:= FRONT_WINDOW;						--| SES GLOBALES ; IL REPREND LA MAIN A SA FIN, MEME SUR
-    PORT		: constant GRAF_PORT		:= GET_PORT;					--| EXCEPTION
-    R			: SEGMENT_LOADER.LAUNCH_RESULT;
+  function NOM_EXCEPTION ( R :SEGMENT_LOADER.LAUNCH_RESULT ) return STRING is
     use SEGMENT_LOADER;
-
-    function NOM_EXCEPTION return STRING is
-    begin
-      case R is
-      when CONSTRAINT_ERROR_RAISED => return "CONSTRAINT_ERROR";
-      when PROGRAM_ERROR_RAISED    => return "PROGRAM_ERROR";
-      when STORAGE_ERROR_RAISED    => return "STORAGE_ERROR";
-      when TASKING_ERROR_RAISED    => return "TASKING_ERROR";
-      when others                  => return "une exception";
-      end case;
-    end NOM_EXCEPTION;
-
   begin
-    LANCEMENT_DEMANDE := FALSE;
-    if FINDER_GLOBS.ACTIVE_TE_HDL /= null then								--| COMME EN_ARRIERE_PLAN
-      TE_DEACTIVATE( FINDER_GLOBS.ACTIVE_TE_HDL );
-    end if;
-    if AVANT /= NO_WINDOW then
-      DESACTIVER( AVANT );
-    end if;
+    case R is
+    when CONSTRAINT_ERROR_RAISED => return "CONSTRAINT_ERROR";
+    when PROGRAM_ERROR_RAISED    => return "PROGRAM_ERROR";
+    when STORAGE_ERROR_RAISED    => return "STORAGE_ERROR";
+    when TASKING_ERROR_RAISED    => return "TASKING_ERROR";
+    when others                  => return "une exception";
+    end case;
+  end NOM_EXCEPTION;
+
+
+  procedure ALERTE is
+    INUTILE	: DIALOGS.ITEM_ID		:= DIALOGS.STOP_ALERT( -1 );
+  begin
+    null;
+  end ALERTE;
+
+
+  procedure LANCE_APPLICATION is									--| LOT 5A : LAUNCH MET L'APPLICATION AU PREMIER PLAN
+    NOM			: constant STRING		:= NOM_A_LANCER.S( 1 .. NATURAL( NOM_A_LANCER.LEN ) );	--| ET REVIENT AUSSITOT ; LE BUREAU CONTINUE, EN
+    R			: SEGMENT_LOADER.LAUNCH_RESULT;							--| ARRIERE-PLAN (SET_FRONT_PROGRAM LUI ENVOIE
+    use SEGMENT_LOADER;											--| EN_ARRIERE_PLAN). SEULS LES ECHECS DU LANCEMENT
+  begin													--| SONT SIGNALES ICI ; LA FIN DU PROGRAMME L'EST PAR
+    LANCEMENT_DEMANDE := FALSE;										--| RELEVE_PROGRAMMES_TERMINES
     begin
       SET_APP_FILES( MESSAGE_A_TRANSMETTRE, DOCUMENTS_A_OUVRIR( 1 .. NB_DOCUMENTS ) );			--| LES DOCUMENTS OUVERTS, OU A IMPRIMER (LOT 4C),
       MESSAGE_A_TRANSMETTRE := APP_OPEN;								--| AVEC ELLE (AUCUN SI L'ON A
       NB_DOCUMENTS := 0;										--| OUVERT L'APPLICATION ELLE-MEME)
-      R := LAUNCH( NOM, DOSSIER_A_LANCER );								--| LES FENETRES LAISSEES PAR L'APPLICATION SONT
-    exception											--| RETIREES PAR LE SEGMENT LOADER
+      R := LAUNCH( NOM, DOSSIER_A_LANCER );
+    exception
       when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.END_ERROR =>			--| FICHIER APPL ILLISIBLE
         R := LOAD_FAILED;
     end;
 
-    SET_PORT( PORT );										--| COMME EN_AVANT_PLAN
-    SET_MENU_BAR( DESK_MBAR );
-    DRAW_MENU_BAR;
-    if FRONT_WINDOW /= NO_WINDOW then
-      ACTIVER( FRONT_WINDOW );
-    end if;
-    if FINDER_GLOBS.ACTIVE_TE_HDL /= null then
-      TE_ACTIVATE( FINDER_GLOBS.ACTIVE_TE_HDL );
-    end if;
-
     case R is
-    when NORMAL_EXIT =>
-      return;
     when LOAD_FAILED =>
       DIALOGS.PARAM_TEXT( "L'application " & NOM & " n'a pas pu " & E_CIRC & "tre charg" & E_AIGU & "e (voir la console)." );
+      ALERTE;
     when NOT_ENOUGH_MEMORY =>
       DIALOGS.PARAM_TEXT( "Pas assez de m" & E_AIGU & "moire pour lancer l'application " & NOM & "." );
+      ALERTE;
     when others =>
-      DIALOGS.PARAM_TEXT( "L'application " & NOM & " s'est arr" & E_CIRC & "t" & E_AIGU & "e sur " & NOM_EXCEPTION & "." );
-    end case;
-    declare
-      INUTILE	: DIALOGS.ITEM_ID		:= DIALOGS.STOP_ALERT( -1 );
-    begin
       null;
-    end;
+    end case;
   end LANCE_APPLICATION;
+
+
+  procedure MAJ_ACCESSOIRES is									--| LOT 5C : LES APPLICATIONS DU DOSSIER "Accessoires"
+    RACINE			: FOLDER;								--| A LA RACINE DU VOLUME DE DEMARRAGE SONT LES
+    DOSSIER			: FOLDER			:= NO_FOLDER;				--| ACCESSOIRES DE BUREAU, MONTRES PAR ORDRE ALPHA-
+    NOMS				: GLOBALES.LISTE_ACCESSOIRES;						--| BETIQUE AU MENU PLUME DE TOUS LES PROGRAMMES ; SI
+    NB				: NATURAL			:= 0;					--| LA LISTE A CHANGE, LES GLOBALES SONT MISES A JOUR
+    I				: POSITIVE		:= 1;					--| ET LA BARRE RETRACEE (LE MENU EST REFAIT PAR
+    CI				: CATINFO;							--| DRAW_MENU_BAR)
+    CHANGE			: BOOLEAN;
+
+    function NOM_DE ( N :FILNAM ) return STRING is
+    begin
+      return N.S( 1 .. NATURAL( N.LEN ) );
+    end NOM_DE;
+
+  begin
+    if BOOT_VOL = NO_VOLUME or else GET_VOL_INFO( BOOT_VOL ).FLAGS( IS_OFFLINE ) then
+      return;
+    end if;
+    RACINE := ROOT_FOLDER( BOOT_VOL );
+    loop											--| LE DOSSIER, S'IL EXISTE
+      begin
+        CI := GET_CAT_INFO( ":", RACINE, I );
+      exception
+        when IO_EXCEPTIONS.END_ERROR => exit;
+      end;
+      if CI.ELTTYPE = FOLDER_ELT and then NOM_DE( CI.NAME ) = "Accessoires" then
+        DOSSIER := ACCESS_FOLDER( ":Accessoires", RACINE );
+        exit;
+      end if;
+      I := I + 1;
+    end loop;
+
+    if DOSSIER /= NO_FOLDER then								--| SES APPLICATIONS (NI SOUS-DOSSIERS, NI PARTIES
+      I := 1;										--| RESSOURCES)
+      loop
+        begin
+          CI := GET_CAT_INFO( ":", DOSSIER, I );
+        exception
+          when IO_EXCEPTIONS.END_ERROR => exit;
+        end;
+        if CI.ELTTYPE = FILE_ELT and then CI.NAME.LEN > 0 and then CI.NAME.S( 1 ) /= '#' then
+          declare
+            FI			: FINFO;
+            J			: NATURAL;
+          begin
+            GET_F_INFO( ":" & NOM_DE( CI.NAME ), DOSSIER, FI );
+            if FI.FILETYPE = "APPL" and NB < NOMS'LAST then				--| INSERTION A SA PLACE ALPHABETIQUE
+              J := NB;
+              while J > 0 and then NOM_DE( NOMS( J ) ) > NOM_DE( CI.NAME ) loop
+                NOMS( J + 1 ) := NOMS( J );
+                J := J - 1;
+              end loop;
+              NOMS( J + 1 ) := CI.NAME;
+              NB := NB + 1;
+            end if;
+          end;
+        end if;
+        I := I + 1;
+      end loop;
+    end if;
+
+    CHANGE := NB /= GLOBALES.NB_ACCESSOIRES;
+    for K in 1 .. NB loop
+      exit when CHANGE;
+      CHANGE := NOM_DE( NOMS( K ) ) /= NOM_DE( GLOBALES.ACCESSOIRES( K ) );
+    end loop;
+    GLOBALES.DOSSIER_ACCESSOIRES := DOSSIER;						--| (LE DOSSIER PEUT AVOIR ETE RECREE)
+    if CHANGE then
+      GLOBALES.ACCESSOIRES( 1 .. NB ) := NOMS( 1 .. NB );
+      GLOBALES.NB_ACCESSOIRES := NB;
+      GLOBALES.VERSION_ACCESSOIRES := GLOBALES.VERSION_ACCESSOIRES + 1;
+      DRAW_MENU_BAR;
+    end if;
+  exception
+    when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR => null;				--| VOLUME ILLISIBLE : LISTE INCHANGEE
+  end MAJ_ACCESSOIRES;
+
+
+  procedure RELEVE_PROGRAMMES_TERMINES is								--| LOT 5A : APRES CHAQUE EVENEMENT, LES PROGRAMMES
+    NOM			: FILNAM;										--| TERMINES SONT LIBERES (GET_EXITED) ; CEUX QUI SE
+    R			: SEGMENT_LOADER.LAUNCH_RESULT;							--| SONT ARRETES SUR UNE EXCEPTION SONT SIGNALES
+    TROUVE		: BOOLEAN;
+    use SEGMENT_LOADER;
+  begin
+    loop
+      GET_EXITED( NOM, R, TROUVE );
+      exit when not TROUVE;
+      if R /= NORMAL_EXIT then
+        DIALOGS.PARAM_TEXT( "L'application " & NOM.S( 1 .. NATURAL( NOM.LEN ) ) & " s'est arr" & E_CIRC & "t" & E_AIGU
+                            & "e sur " & NOM_EXCEPTION( R ) & "." );
+        ALERTE;
+      end if;
+    end loop;
+  end RELEVE_PROGRAMMES_TERMINES;
+
+
+  procedure VERIFIE_ARRET is										--| LOT 5B, 5F : ETEINDRE DEMANDE LEUR FIN AUX PROGRAMMES
+    use CALENDAR;											--| UN PAR UN (STOP_EVENT), CHACUN PASSANT D'ABORD DEVANT,
+    SUIVANT	: NATURAL	:= 0;									--| COMME LE QUIT DE MULTIFINDER : IL PEUT POSER SA
+    ITEM	: DIALOGS.ITEM_NUM;										--| QUESTION ("ENREGISTRER ?"). QUAND IL N'Y EN A PLUS,
+    DLG		: DIALOGS.DIALOG;									--| L'ARRET SE FAIT. UN REFUS (CANCEL_SHUTDOWN) FAIT
+												--| RENONCER A ETEINDRE. UN PROGRAMME QUI NE FINIT PAS
+    procedure RENONCE is										--| APRES ATTENTE_ARRET, HORS D'UN DIALOGUE, EST NOMME :
+    begin												--| OK IMPOSE SA FIN, ANNULER RENONCE A ETEINDRE
+      for I in GLOBALES.PROGRAMMES'RANGE loop
+        if GLOBALES.PROGRAMMES( I ).T /= NOYAU.NO_TSK then
+          GLOBALES.GLOBS( GADR( GLOBALES.PROGRAMMES( I ).T ) ).all.ARRET_DEMANDE := FALSE;
+        end if;
+      end loop;
+      ARRET_EN_ATTENTE      := FALSE;
+      ARRET_DE              := NOYAU.NO_TSK;
+      GLOBALES.ARRET_REFUSE := FALSE;
+    end RENONCE;
+
+    function FICHE_DE ( T :NOYAU.TSK ) return NATURAL is							--| LE PROGRAMME DE LA TACHE T S'IL TOURNE ENCORE, SINON 0
+    begin
+      for I in GLOBALES.PROGRAMMES'RANGE loop
+        if GLOBALES.PROGRAMMES( I ).T = T then
+          return I;
+        end if;
+      end loop;
+      return 0;
+    end FICHE_DE;
+
+  begin
+    if GLOBALES.ARRET_REFUSE then									--| LE PROGRAMME INTERROGE REFUSE : IL RESTE DEVANT
+      RENONCE;
+      return;
+    end if;
+    if ARRET_DE = NOYAU.NO_TSK or else FICHE_DE( ARRET_DE ) = 0 then						--| LE PREMIER, OU LE PROGRAMME INTERROGE A FINI : AU
+      for I in GLOBALES.PROGRAMMES'RANGE loop								--| SUIVANT
+        if GLOBALES.PROGRAMMES( I ).T /= NOYAU.NO_TSK then
+          SUIVANT := I;
+          exit;
+        end if;
+      end loop;
+      if SUIVANT = 0 then
+        ARRET_EN_ATTENTE := FALSE;
+        ARRET_DE         := NOYAU.NO_TSK;
+        CLEANUP_CMDS.TRAITE_CMD_ETEINDRE;
+      else
+        ARRET_DE := GLOBALES.PROGRAMMES( SUIVANT ).T;
+        SEGMENT_LOADER.SET_FRONT_PROGRAM( ARRET_DE );							--| DEVANT, POUR POUVOIR S'ADRESSER A L'UTILISATEUR
+        GLOBALES.GLOBS( GADR( ARRET_DE ) ).all.ARRET_DEMANDE := TRUE;
+        DEBUT_ATTENTE := CALENDAR.CLOCK;
+      end if;
+    elsif GLOBALES.GLOBS( GADR( ARRET_DE ) ).all.EN_DIALOGUE > 0 then						--| IL INTERROGE L'UTILISATEUR (OU UN DIALOGUE ETAIT DEJA
+      DEBUT_ATTENTE := CALENDAR.CLOCK;									--| OUVERT : LA DEMANDE ATTEND) : CE TEMPS NE COMPTE PAS
+    elsif CALENDAR.CLOCK - DEBUT_ATTENTE > ATTENTE_ARRET then
+      declare
+        P		: constant NATURAL	:= FICHE_DE( ARRET_DE );
+      begin
+        SEGMENT_LOADER.SET_FRONT_PROGRAM( GLOBALES.FINDER_TSK );						--| LE BUREAU DEVANT POUR SA QUESTION
+        DIALOGS.PARAM_TEXT( GLOBALES.PROGRAMMES( P ).NOM.S( 1 .. NATURAL( GLOBALES.PROGRAMMES( P ).NOM.LEN ) )
+                            & " ne s'est pas termin" & E_AIGU & ". OK : forcer sa fin. Annuler : ne pas " & E_AIGU & "teindre." );
+        SET_PORT( GET_W_MGR_PORT );
+        DLG := DIALOGS.GET_NEW_DIALOG( -2 );
+        DIALOGS.DRAW_DIALOG( DLG );
+        PLOT_ICON( ( (H=> 20, V=> 10), (H=> 52, V=> 42) ), GET_ICON( TOOL_UTILS.CAUTION_ICON_ID ) );
+        ITEM := DIALOGS.MODAL_DIALOG( DLG );
+        DIALOGS.DISPOSE_DIALOG( DLG );
+      end;
+      if DIALOGS."="( ITEM, DIALOGS.OK ) and then FICHE_DE( ARRET_DE ) /= 0 then
+        GLOBALES.GLOBS( GADR( ARRET_DE ) ).all.FIN_FORCEE := TRUE;						--| A SON PROCHAIN GET_NEXT_EVENT
+        DEBUT_ATTENTE := CALENDAR.CLOCK;
+      elsif not DIALOGS."="( ITEM, DIALOGS.OK ) then
+        RENONCE;
+      end if;
+    end if;
+  end VERIFIE_ARRET;
 
 
   procedure SIGNALE_ORPHELIN is									--| UN DOCUMENT DONT AUCUN VOLUME MONTE NE CONTIENT
@@ -1877,8 +2077,9 @@ begin
   begin
     GLOBALES.FINDER_TSK 	:= T;									--| LA TACHE FINDER EST CELLE CI
     GLOBALES.INTERACTIVE_TSK  := T;									--| LA TACHE INTERACTIVE ACTUELLE EST CELLE DU BUREAU
-    GLOBALES.INTERACTABLES	:=  T;									--| C EST UNE DES TACHE AVEC LESQUELLES ON PEUT INTERAGIR
+    GLOBALES.INTERACTABLES	:=  NOYAU.NO_TSK;									--| LOT 5A : LA CHAINE NE TIENT QUE LES PROGRAMMES EN ARRIERE-PLAN
     NOYAU.SET_GADR( T, FINDER_GLOBS'ADDRESS );								--| NE PAS OUBLIER LES GLOBALES AVANT TOUT APPEL LES UTILISANT (POTENTIELLEMENT TOUT APPEL SYSTEME)
+    SET_MENU_BAR( DESK_MBAR );									--| SA BARRE DES MENUS EST DANS SES GLOBALES (LOT 5B)
   end;
 
   declare												--| ON MET ENPLACE LES PILOTES ICI LE NOYAU ETANT DEMARRE LORS DE NOYAU.GO / FINDER
@@ -1968,7 +2169,9 @@ MOUSE_SURVOL_TEXT_EDIT:
             EXEC_FERMETURE( F, FALSE, EVT.WHERE );							--| TRAITER LA FERMETURE AVEC SUIVI DU CLIQUE DE SOURIS (DIRECT=FALSE)
           else											--| UN TEMPS ASSEZ LONG PEUT S'ECOULER SANS PRISE D'EVENEMENTS
             SET_EVENT_MASK( EVERY_EVENT - MOUSE_MOVE - KEY_UP );						--| INTERDIRE LE POSTAGE DES DEPLACEMENTS DE SOURIS LA OU ILS SONT INUTILES
-            if LIEU = IN_MENU then									--| BARRE DE MENUS TOUCHEE
+            if LIEU = IN_SYS_WIN then								--| LA FENETRE D'UN AUTRE PROGRAMME (LOT 5A) : RIEN,
+              null;										--| GET_NEXT_EVENT A DEJA COMMUTE
+            elsif LIEU = IN_MENU then
               EXEC_COMMANDE( MENU_SELECT( EVT.WHERE ) );							--| EXECUTER LA COMMANDE
             elsif LIEU = IN_DRAG then									--| BARRE DE TRACTION TOUCHEE
               SELECT_ORIGINE( F );									--| HILITE L'ICONE ORIGINE S'IL Y EN A UNE ( REPERTOIRE)
@@ -2073,10 +2276,45 @@ MOUSE_SURVOL_TEXT_EDIT:
       when others => null;
 
       end case;
+      case EVT.WHAT is										--| LES ACCESSOIRES, APRES CE QUI A PU CHANGER LE
+        when MOUSE_DOWN | KEY_DOWN | AUTO_KEY | DISK_EVENT | EN_AVANT_PLAN =>		--| DOSSIER Accessoires (LOT 5C)
+          MAJ_ACCESSOIRES;
+        when others =>
+          null;
+      end case;
+      if GLOBALES.ACCESSOIRE_DEMANDE /= 0 and not LANCEMENT_DEMANDE then			--| UN ACCESSOIRE CHOISI AU MENU PLUME, DANS
+        if GLOBALES.ACCESSOIRE_DEMANDE <= GLOBALES.NB_ACCESSOIRES then			--| N'IMPORTE QUEL PROGRAMME : LE LANCER COMME
+          NOM_A_LANCER      := GLOBALES.ACCESSOIRES( GLOBALES.ACCESSOIRE_DEMANDE );	--| UNE APPLICATION OUVERTE (S'IL TOURNE DEJA,
+          DOSSIER_A_LANCER  := GLOBALES.DOSSIER_ACCESSOIRES;				--| LAUNCH LE MET AU PREMIER PLAN)
+          NB_DOCUMENTS      := 0;
+          LANCEMENT_DEMANDE := TRUE;
+        end if;
+        GLOBALES.ACCESSOIRE_DEMANDE := 0;
+      end if;
+      if GLOBALES.EJECTION_DEMANDEE /= NO_VOLUME then						--| LOT 5E : EJECTER DEMANDE PAR STANDARD FILE, DANS UN
+        declare										--| PROGRAMME : FERMER LES FENETRES ET LE Desktop DU
+          V		: constant VOLUME	:= GLOBALES.EJECTION_DEMANDEE;				--| VOLUME PUIS L'EJECTER, COMME LE MENU (SAUF LE VOLUME
+        begin										--| DE DEMARRAGE)
+          GLOBALES.EJECTION_DEMANDEE := NO_VOLUME;
+          if V /= BOOT_VOL and then not GET_VOL_INFO( V ).FLAGS( IS_OFFLINE ) then
+            MOVES.EJECT_THROW_VOLUME( V, EJECT => TRUE, UNMOUNT => FALSE );
+          end if;
+        end;
+      end if;
+      if GLOBALES.VERSION_CATALOGUE /= VERSION_CATALOGUE_VUE then					--| LOT 5E : UN PROGRAMME A CHANGE LE CATALOGUE (UN
+        VERSION_CATALOGUE_VUE := GLOBALES.VERSION_CATALOGUE;					--| DOCUMENT ENREGISTRE...) : RELIRE LES FENETRES
+        LISTS.RELIT_FENETRES;									--| OUVERTES
+      end if;
       if LANCEMENT_DEMANDE then									--| UNE APPLICATION OUVERTE PENDANT CET EVENEMENT
         LANCE_APPLICATION;
       elsif DOCUMENT_ORPHELIN then									--| OU UN DOCUMENT SANS SON APPLICATION
         SIGNALE_ORPHELIN;
+      end if;
+      RELEVE_PROGRAMMES_TERMINES;								--| LES PROGRAMMES FINIS (LOT 5A)
+      if ARRET_EN_ATTENTE then									--| ETEINDRE, EN ATTENTE DE LEUR FIN (LOT 5B)
+        VERIFIE_ARRET;
+      else
+        GLOBALES.ARRET_REFUSE := FALSE;									--| LOT 5F : UN REFUS HORS D'UN ETEINDRE EST SANS EFFET
       end if;
 
       exception

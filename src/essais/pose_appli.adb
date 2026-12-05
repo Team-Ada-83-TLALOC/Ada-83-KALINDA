@@ -13,6 +13,8 @@
 --	OU :
 --	  DOCU, LE NOM DU DOCUMENT, SON TYPE, SON CREATEUR ET UNE LIGNE DE TEXTE, SON CONTENU.
 --	UN FICHIER DE MEME NOM (ET SA PARTIE RESSOURCES) EST REMPLACE.
+--	APPL:DOSSIER OU DOCU:DOSSIER POSE LE FICHIER DANS CE DOSSIER DE LA RACINE, CREE S'IL MANQUE (LOT 5C : LES
+--	ACCESSOIRES DE BUREAU SONT LES APPLICATIONS DU DOSSIER Accessoires).
 --
 --	UN VOLUME ISSU DU FA.xz DU LOT 0 DOIT D'ABORD ETRE REPARE (scripts/repare_volume_lot0.py) : SA CARTE DONNAIT
 --	LIBRE LE PREMIER BLOC DE Desktop, QUE LA POSE AURAIT ECRASE.
@@ -29,7 +31,7 @@ use  TYPES, KALINDA;
 
   VOL				: VOLUME;
   RACINE			: FOLDER;
-  MODE				: STRING( 1 .. 8 );
+  MODE				: STRING( 1 .. 64 );
   NOM, CHEMIN, CREATEUR, TAILLE	: STRING( 1 .. 200 );
   LM, LN, LC, LR, LT		: NATURAL;
   package TAILLES		is new MEMORY.HANDLES( SEGMENT_LOADER.SIZE_RES );
@@ -74,6 +76,25 @@ begin
   TEXT_IO.GET_LINE( CHEMIN, LC );									--| CHEMIN, OU TYPE DU DOCUMENT
   TEXT_IO.GET_LINE( CREATEUR, LR );
   TEXT_IO.GET_LINE( TAILLE, LT );									--| TAILLE EN KO, OU TEXTE DU DOCUMENT
+
+  for I in 1 .. LM loop										--| APPL:DOSSIER OU DOCU:DOSSIER (LOT 5C) : LE FICHIER
+    if MODE( I ) = ':' then									--| VA DANS CE DOSSIER DE LA RACINE, CREE S'IL MANQUE
+      declare										--| (EX. Accessoires)
+        DOSSIER		: constant STRING	:= MODE( I + 1 .. LM );
+      begin
+        begin
+          RACINE := ACCESS_FOLDER( ":" & DOSSIER, RACINE );
+        exception
+          when others =>								--| PAS DE TEL DOSSIER
+            CREATE( ":" & DOSSIER & ":", RACINE );
+            RACINE := ACCESS_FOLDER( ":" & DOSSIER, RACINE );
+            TEXT_IO.PUT_LINE( "DOSSIER " & DOSSIER & " CREE" );
+        end;
+        LM := I - 1;
+      end;
+      exit;
+    end if;
+  end loop;
 
   for PARTIE in 1 .. 2 loop									--| UN FICHIER DE MEME NOM, ET SA PARTIE
     declare											--| RESSOURCES, SONT REMPLACES

@@ -14,21 +14,18 @@ is												--| 1. FERMER SES FENETRES (ELLES ENREGISTRENT LEUR POSITION) ;
 												--| LIBERE LE LECTEUR), PUIS FILES.UNMOUNT ; 4. SON ICONE :
   SAVE_PORT	: GRAF_PORT	:= GET_PORT;							--| GRISEE (EJECTE, ON PEUT LE REINSERER) OU RETIREE (JETE)
 begin
-  FERMETURES:
-  loop												--| UNE FENETRE PAR TOUR : FERMER CHANGE LA LISTE DES FENETRES
-    declare
-      F		: WINDOW	:= FRONT_WINDOW;
-    begin
-      while F /= NO_WINDOW
-            and then not ( TYPE_OF( F ) = FOLDER_WIN
-                           and then LIST_OF( F ).all.all.E.FOLD /= NO_FOLDER
-                           and then PARVOL( LIST_OF( F ).all.all.E.FOLD ) = VOL ) loop
-        F := NEXT_OF( F );
-      end loop;
-      exit FERMETURES when F = NO_WINDOW;
-      EXEC_FERMETURE( F, TRUE );
-    end;
-  end loop FERMETURES;
+  if not EJECTION_PERMISE( VOL ) then									--| LOT 5F : UNE APPLICATION QUI TOURNE EST SUR LE VOLUME
+    return;
+  end if;
+  FERMETURES:											--| LOT 5E : LES FENETRES DU VOLUME SONT CHERCHEES DANS
+    loop												--| LES LISTES DU BUREAU (UNE FENETRE DE PROGRAMME N'A PAS
+      declare											--| D'INFORMATION BUREAU : EJECTER DEPUIS STANDARD FILE)
+        F		: WINDOW		:= FENETRE_DU_VOLUME( VOL );
+      begin
+        exit FERMETURES when F = NO_WINDOW;
+        EXEC_FERMETURE( F, TRUE );									--| UNE FENETRE PAR TOUR : FERMER CHANGE LES LISTES
+      end;
+    end loop FERMETURES;
 
   if FILES.IS_OPEN( DESKTOPS( VOL ) ) then
     ICONS.OUBLIE_VOLUME( VOL );									--| SES ICONES DE Desktop (LOT 4C)
@@ -230,6 +227,7 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
     SUR_PLACE	: constant BOOLEAN		:= DE = VERS;						--| DEPOT ; AU_BUREAU : POSE SUR LE BUREAU (RANGE DANS LA RACINE
     FI		: FINFO;										--| DE SON VOLUME, MARQUE ON_DESK, SON DOSSIER D'ORIGINE NOTE)
     NOUVEL	: FELT_REF;
+    RESSOURCES_PARTIES		: BOOLEAN			:= FALSE;					--| "#NOM" DEJA DEPLACEE (LOT 5C)
   begin
     if ANNULE
        or else ( SUR_PLACE and then LS /= DESKTOP_LIST and then not AU_BUREAU )			--| DEJA DANS CE DOSSIER : RIEN A FAIRE
@@ -264,14 +262,23 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
       COPIE_FICHIERS.COPIE( NOM, DE, NOM, VERS );
     else
       if not SUR_PLACE then
-        CAT_MOVE( ":" & NOM, DE, VERS );								--| LE DEPLACEMENT SUR LE DISQUE D'ABORD,
-        if LS.all.all.T( NELT ).INFO.ELTYP = FILE_ELT then						--| PUIS CELUI DE SA PARTIE RESSOURCES "#NOM"
-          begin												--| S'IL EN A UNE (LOT 4C)
-            CAT_MOVE( ":#" & NOM, DE, VERS );
-          exception
-            when IO_EXCEPTIONS.NAME_ERROR => null;
+        if LS.all.all.T( NELT ).INFO.ELTYP = FILE_ELT then						--| LE DEPLACEMENT SUR LE DISQUE D'ABORD : CELUI DE
+          begin												--| SA PARTIE RESSOURCES "#NOM" S'IL EN A UNE (LOT 4C),
+            CAT_MOVE( ":#" & NOM, DE, VERS );							--| EN PREMIER (LOT 5C) : OUVERTE PAR UNE APPLICATION
+            RESSOURCES_PARTIES := TRUE;
+          exception											--| QUI TOURNE, ELLE EST REFUSEE (USE_ERROR) ET RIEN
+            when IO_EXCEPTIONS.NAME_ERROR => null;						--| N'A BOUGE ; AVANT, LA PARTIE DONNEES PARTAIT SEULE
           end;
         end if;
+        begin												--| PUIS LE FICHIER LUI-MEME ; S'IL EST REFUSE, SA
+          CAT_MOVE( ":" & NOM, DE, VERS );							--| PARTIE RESSOURCES REVIENT
+        exception
+          when IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.NAME_ERROR =>
+            if RESSOURCES_PARTIES then
+              CAT_MOVE( ":#" & NOM, VERS, DE );
+            end if;
+            raise;
+        end;
       end if;
       INVALIDE( (LS, NELT) );										--| PLACE QUITTEE ; L'ELEMENT RESTE DANS LA LISTE DE DEPART,
       LS.all.all.T( NELT ).INFO.FLAGS( SELECTED )  := FALSE;					--| INVISIBLE : LES INDICES DES ELEMENTS (ET LES ORIGINES DES
@@ -478,7 +485,8 @@ begin
           begin
             COPIE_FICHIERS.COPIE( NOM, FOLD, COPIE, FOLD );
             GET_F_INFO( ":" & COPIE, FOLD, FI );
-            FI.ICON_LOCUS := FI.ICON_LOCUS + DECALAGE;
+            FI.ICON_LOCUS := LS.all.all.T( NELT ).INFO.ICON_LOCUS + DECALAGE;	--| LA OU L'ORIGINAL EST MONTRE (LE CATALOGUE
+								--| A (0,0) POUR UNE ICONE NON PLACEE) (LOT 5C)
             SET_F_INFO( ":" & COPIE, FOLD, FI );
             DESELECT( (LS, NELT) );									--| L'ORIGINAL N'EST PLUS SELECTIONNE...
             ADD( FI, COPIE, LS, NOUVEL );

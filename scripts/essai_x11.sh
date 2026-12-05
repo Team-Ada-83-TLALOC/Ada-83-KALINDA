@@ -5,7 +5,7 @@
 #         JOUE UN SCENARIO A LA SOURIS (XDOTOOL) ET ENREGISTRE CAPTURES ET TRACES.
 #         LE FICHIER FA DE TRAVAIL N'EST JAMAIS TOUCHE.
 #
-#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret ]          (DEFAUT : bureau)
+#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus ]          (DEFAUT : bureau)
 #         SORTIE      essais/AAAAMMJJ_HHMMSS_SCENARIO/  (*.png, console.txt, resume.txt, piles.txt)
 #         PAQUETS     xvfb xdotool imagemagick xz-utils (gdb facultatif, pour piles.txt)
 #
@@ -31,13 +31,44 @@ done
 mkdir -p "$SORTIE"
 xz -dc "$RACINE/FA.xz" > "$TRAVAIL/FA"
 cp "$TRAVAIL/FA" "$TRAVAIL/FB"								#| SECOND DISQUE (LECTEUR FLOPPY_B, "I FB")
-if [ "$SCENARIO" = application ] || [ "$SCENARIO" = liasse ]; then				#| L'APPLICATION BONJOUR POSEE SUR FA (DEMONSTRATEUR 4, LOTS 4B ET 4C)
+if [ "$SCENARIO" = application ] || [ "$SCENARIO" = liasse ] || [ "$SCENARIO" = multiprogramme ] || [ "$SCENARIO" = barres ] \
+   || [ "$SCENARIO" = accessoires ] || [ "$SCENARIO" = fichiers ] || [ "$SCENARIO" = ejecter ] \
+   || [ "$SCENARIO" = liste ] || [ "$SCENARIO" = occupe ] || [ "$SCENARIO" = refus ]; then							#| BONJOUR (ET L'HORLOGE) POSES SUR FA (DEMONSTRATEUR 4, LOTS 4B A 5C)
 	{ "$RACINE/make_appli_x86_64_X11.sh" bonjour \
 	  && "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Bonjour "$RACINE/appli_x86_64_X11/libbonjour.so" BJOR 256 \
 	       "$RACINE/src/appli/bonjour.pbm" TEXT "$RACINE/src/appli/bonjour_texte.pbm" \
 	  && "$RACINE/scripts/pose_document.sh" "$TRAVAIL/FA" Lettre TEXT BJOR "Ch"$'\xe8'"re Kalinda, ceci est une lettre." \
 	  && "$RACINE/scripts/pose_document.sh" "$TRAVAIL/FA" Orphelin TEXT ZZZZ "Personne ne m'a cr"$'\xe9\xe9'"."; } \
 	  > "$SORTIE/appli.txt" 2>&1 || { echo "APPLICATION BONJOUR : CONSTRUCTION OU POSE EN ECHEC (VOIR appli.txt)"; exit 2; }
+fi
+if [ "$SCENARIO" = multiprogramme ] || [ "$SCENARIO" = barres ]; then			#| ET L'HORLOGE (LOTS 5A ET 5B)
+	{ "$RACINE/make_appli_x86_64_X11.sh" horloge \
+	  && "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Horloge "$RACINE/appli_x86_64_X11/libhorloge.so" HORL 128 \
+	       "$RACINE/src/appli/horloge.pbm"; } \
+	  >> "$SORTIE/appli.txt" 2>&1 || { echo "APPLICATION HORLOGE : CONSTRUCTION OU POSE EN ECHEC (VOIR appli.txt)"; exit 2; }
+fi
+if [ "$SCENARIO" = fichiers ]; then							#| UNE NOTE RANGEE DANS LE DOSSIER Papiers (LOT 5D)
+	KALINDA_DOSSIER=Papiers "$RACINE/scripts/pose_document.sh" "$TRAVAIL/FA" Note TEXT BJOR "Une note rang"$'\xe9'"e dans Papiers." \
+	  >> "$SORTIE/appli.txt" 2>&1 || { echo "NOTE : POSE EN ECHEC (VOIR appli.txt)"; exit 2; }
+fi
+if [ "$SCENARIO" = dossiers ] || [ "$SCENARIO" = liste ]; then				#| L'APPLICATION D'ESSAI Dossiers ET TROIS DOSSIERS (LOT 5F)
+	{ "$RACINE/make_appli_x86_64_X11.sh" dossiers \
+	  && "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Dossiers "$RACINE/appli_x86_64_X11/libdossiers.so" DOSS 128 \
+	  && for D in Ancien Partant Vide; do
+		KALINDA_DOSSIER=$D "$RACINE/scripts/pose_document.sh" "$TRAVAIL/FA" Note TEXT BJOR "Une note dans $D." || exit 1
+	     done; } \
+	  >> "$SORTIE/appli.txt" 2>&1 || { echo "APPLICATION DOSSIERS : CONSTRUCTION OU POSE EN ECHEC (VOIR appli.txt)"; exit 2; }
+fi
+if [ "$SCENARIO" = occupe ]; then							#| BONJOUR AUSSI SUR FB (LOT 5F)
+	"$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FB" Bonjour "$RACINE/appli_x86_64_X11/libbonjour.so" BJOR 256 \
+	  "$RACINE/src/appli/bonjour.pbm" TEXT "$RACINE/src/appli/bonjour_texte.pbm" \
+	  >> "$SORTIE/appli.txt" 2>&1 || { echo "BONJOUR SUR FB : POSE EN ECHEC (VOIR appli.txt)"; exit 2; }
+fi
+if [ "$SCENARIO" = accessoires ]; then							#| L'HORLOGE EN ACCESSOIRE DE BUREAU (LOT 5C)
+	{ "$RACINE/make_appli_x86_64_X11.sh" horloge \
+	  && KALINDA_DOSSIER=Accessoires "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Horloge \
+	       "$RACINE/appli_x86_64_X11/libhorloge.so" HORL 128 "$RACINE/src/appli/horloge.pbm"; } \
+	  >> "$SORTIE/appli.txt" 2>&1 || { echo "ACCESSOIRE HORLOGE : CONSTRUCTION OU POSE EN ECHEC (VOIR appli.txt)"; exit 2; }
 fi
 
 #         ARRET PROPRE QUOI QU'IL ARRIVE
@@ -105,6 +136,7 @@ cpu()     { top -b -n 2 -d 2 -p $KPID | awk -v P=$KPID '$1==P {c=$9} END {print 
 #         POSITIONS CONNUES DU BUREAU (RELEVEES LE 03/12/2026)
 X_FILE=135;   X_EDITION=195;   X_CLEANUP=260;   X_PLUME=96						#| BARRE DES MENUS EN FRANCAIS (LOT 3F)
 X_DISQUE=980; Y_DISQUE=72
+X_ACCESSOIRES=188; X_BONJOUR=258							#| SCENARIO accessoires (LOT 5C) : ORPHELIN 98, ACCESSOIRES 188, BONJOUR 258, LETTRE 338
 Y_RESTART=135; Y_SHUTDOWN=155; Y_EJECTER=82; Y_INITIALISER=100
 Y_NEW_FOLDER=30; Y_OPEN=48; Y_CLOSE=66; Y_INFO=101; Y_DUPLIQUER=119; Y_RANGER=30; Y_IMPRIMER=206
 X_CORBEILLE=960; Y_CORBEILLE=705
@@ -268,17 +300,17 @@ case $SCENARIO in
 		inserer
 		inserer_b;                      capture fb_monte		#| FB EST SELECTIONNE ; FA EST LE VOLUME DE DEMARRAGE
 		menu $X_CLEANUP $Y_INITIALISER initialize; attendre 2; capture confirmation
-		clic 116 168;                   attendre 2; capture nom
+		clic 377 288;                   attendre 2; capture nom
 		taper Neuf;                     capture nom_tape
-		clic 106 168;                   attendre 8; capture initialise
+		clic 367 288;                   attendre 8; capture initialise
 		dbl_clic $X_DISQUE 135;         attendre 2; capture ouvert
 		;;
 	illisible)
 		inserer
 		head -c 1474560 /dev/zero > "$TRAVAIL/FC"				#| UN DISQUE VIERGE : ILLISIBLE, LE FINDER PROPOSE DE L'INITIALISER
 		echo "I FC" >&3;                attendre 4; capture illisible
-		clic 116 168;                   attendre 2; capture nom
-		taper Vierge;                   clic 106 168; attendre 8; capture initialise
+		clic 377 288;                   attendre 2; capture nom
+		taper Vierge;                   clic 367 288; attendre 8; capture initialise
 		clic 500 400;                   attendre 1; capture deselection	#| LES DEUX ICONES DE DISQUE INTACTES
 		;;
 	bureau_pose)
@@ -304,7 +336,7 @@ case $SCENARIO in
 		menu $X_FILE $Y_NEW_FOLDER new_folder3; attendre 1; clic 400 300; attendre 1; capture meme_nom_dedans
 		menu $X_FILE $Y_CLOSE close;    attendre 2
 		tirer $X_ICONE1 $Y_ICONE1 193 102; attendre 2; capture remplacer		#| "SANS TITRE" EXISTE DANS "SANS TITRE 2" : REMPLACER ?
-		clic 116 168;                   attendre 2; capture remplace
+		clic 377 288;                   attendre 2; capture remplace
 		dbl_clic 193 102;               attendre 2; capture contenu
 		;;
 	clignotement)
@@ -431,6 +463,166 @@ case $SCENARIO in
 		clic 112 114;                   attendre 1
 		tirer_vu 112 114 $X_DISQUE 135 survol_b; attendre 4; capture copie_vers_b	#| COPIE SUR LE SECOND DISQUE
 		dbl_clic $X_DISQUE 135;         attendre 3; capture b_ouvert		#| SA LIASSE ENREGISTREE DANS LE Desktop DE B : SON ICONE
+		;;
+	multiprogramme)										#| LOT 5A : PLUSIEURS PROGRAMMES (BONJOUR, HORLOGE,
+		inserer										#| PLACES : ORPHELIN 98, BONJOUR 178, HORLOGE 258, LETTRE 338)
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture volume
+		dbl_clic 258 100;               attendre 4; capture horloge		#| L'HORLOGE LANCEE PASSE DEVANT, LE BUREAU DERRIERE
+		clic 300 250;                   attendre 3; capture bureau_devant	#| CLIC DANS LA FENETRE DU BUREAU : IL REPASSE DEVANT
+		attendre 2;                     capture horloge_tourne			#| L'HORLOGE, DERRIERE, AVANCE TOUJOURS
+		menu 40 30 menu_programmes;     attendre 3; capture horloge_devant	#| LE MENU DES PROGRAMMES : L'HORLOGE
+		clic 300 250;                   attendre 2
+		dbl_clic 178 100;               attendre 4; capture bonjour		#| BONJOUR : TROIS PROGRAMMES
+		menu 40 48 menu_depuis_bonjour; attendre 3; capture horloge_devant_2	#| DEPUIS BONJOUR : BUREAU, PUIS HORLOGE
+		clic 709 410;                   attendre 3; capture horloge_finie	#| SA CASE DE FERMETURE : BONJOUR REVIENT DEVANT
+		taper e;                        attendre 3; capture alerte		#| EXCEPTION DANS BONJOUR : LE BUREAU LA SIGNALE
+		xdotool key Return;             attendre 2; capture fin
+		;;
+	barres)										#| LOT 5B : BARRE DES MENUS PAR PROGRAMME, UN SEUL EXEMPLAIRE,
+		inserer									#| DOCUMENTS A UN PROGRAMME QUI TOURNE, ETEINDRE AVEC DES
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture volume		#| PROGRAMMES OUVERTS (ORPHELIN 98, BONJOUR 178, HORLOGE 258,
+		dbl_clic 258 100;               attendre 4; capture horloge		#| LETTRE 338)
+		menu 145 30 quitter_horloge;    attendre 3; capture horloge_quittee	#| SA BARRE : FICHIER, QUITTER
+		dbl_clic 258 100;               attendre 4
+		dbl_clic 178 100;               attendre 2; capture bonjour		#| BONJOUR DEVANT, SA BARRE
+		taper i;                        attendre 1				#| LOT 5F : BONJOUR IGNORERA LA DEMANDE DE FIN
+		attendre 3;                     capture horloge_derriere		#| L'HORLOGE AVANCE DERRIERE
+		clic 60 200;                    attendre 2				#| LE BUREAU DEVANT
+		dbl_clic 338 100;               attendre 3; capture lettre		#| LA LETTRE VA A BONJOUR QUI TOURNE (OPEN_EVENT)
+		clic 60 200;                    attendre 2
+		clic 258 100;                   attendre 1
+		menu $X_FILE $Y_DUPLIQUER dupliquer; attendre 3; capture copie		#| COPIE DE HORLOGE : MEME BIBLIOTHEQUE
+		menu $X_FILE $Y_OPEN ouvrir_copie; attendre 3; capture copie_ouverte	#| PAS DE SECOND EXEMPLAIRE : L'HORLOGE PASSE DEVANT
+		clic 60 200;                    attendre 2
+		menu $X_CLEANUP $Y_SHUTDOWN eteindre; attendre 2; capture fin_demandee	#| L'HORLOGE FINIT, BONJOUR, DEVANT, IGNORE LA DEMANDE
+		attendre 6;                     capture forcer				#| LE BUREAU PROPOSE DE FORCER SA FIN
+		xdotool key Return							#| OK : BONJOUR FINIT, ARRET
+		fin 15
+		;;
+	accessoires)									#| LOT 5C : LE DOSSIER Accessoires ET LE MENU PLUME
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture volume		#| LE DOSSIER Accessoires (L'HORLOGE DEDANS)
+		menu $X_PLUME 30 au_sujet;      attendre 2; capture a_propos_bureau	#| "Au sujet de KALINDA..." DEPUIS LE BUREAU
+		xdotool key Return;             attendre 2
+		menu $X_PLUME 66 plume_bureau;  attendre 4; capture horloge		#| L'HORLOGE LANCEE DEPUIS LE MENU PLUME
+		menu 145 30 quitter_horloge;    attendre 3; capture horloge_quittee
+		dbl_clic $X_BONJOUR 100;        attendre 4; capture bonjour
+		menu $X_PLUME 66 plume_bonjour; attendre 4; capture horloge_depuis_bonjour	#| DEPUIS BONJOUR (LE BUREAU LA LANCE)
+		menu $X_PLUME 30 au_sujet_horloge; attendre 2; capture a_propos_horloge	#| DANS L'HORLOGE : DEUX PROGRAMMES OUVERTS
+		xdotool key Return;             attendre 2
+		menu $X_PLUME 66 plume_encore;  attendre 3; capture un_seul_exemplaire	#| DEJA LANCEE : ELLE RESTE DEVANT, SEULE
+		clic 60 200;                    attendre 2				#| LE BUREAU DEVANT
+		tirer $X_BONJOUR 100 $X_ACCESSOIRES 100; attendre 3; capture bonjour_reste	#| BONJOUR TOURNE : SA PARTIE RESSOURCES EST OUVERTE,
+		clic 490 200;                   attendre 2				#| IL RESTE A SA PLACE. SA FENETRE : IL PASSE DEVANT,
+		clic 490 200;                   attendre 3				#| PUIS UN CLIC LE TERMINE
+		clic 60 200;                    attendre 2
+		tirer $X_BONJOUR 100 $X_ACCESSOIRES 100; attendre 3; capture bonjour_range	#| BONJOUR RANGE DANS Accessoires
+		menu $X_PLUME 48 plume_deux;    attendre 2				#| LE MENU A DEUX ACCESSOIRES
+		dbl_clic $X_ACCESSOIRES 100;    attendre 3; capture dossier_accessoires	#| LE DOSSIER OUVERT : BONJOUR ET L'HORLOGE
+		;;
+	fichiers)									#| LOT 5D : STANDARD FILE DANS BONJOUR
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture volume
+		dbl_clic $X_BONJOUR 100;        attendre 4; capture bonjour
+		menu 145 30 ouvrir;             attendre 3; capture dialogue_ouvrir	#| LE DOSSIER DE BONJOUR : Papiers ; Lettre, Orphelin
+		dbl_clic 330 202;               attendre 3; capture dans_papiers		#| DOUBLE CLIC : DANS Papiers, LA NOTE
+		aller 330 172; xdotool mousedown 1; attendre 0.5				#| L'EN-TETE DEROULE LE CHEMIN : REMONTER
+		aller 330 187;                  attendre 0.5; capture chemin		#| A SANS TITRE
+		xdotool mouseup 1;              attendre 3; capture remonte
+		clic 540 202;                   attendre 1				#| LETTRE CHOISIE, OUVRIR
+		clic 685 374;                   attendre 3; capture lettre_ouverte
+		menu 145 48 enregistrer;        attendre 3; capture dialogue_enregistrer	#| NOM PROPOSE : Copie de Lettre
+		taper Reponse;                  attendre 1; capture nom_tape
+		xdotool key Return;             attendre 3; capture enregistre		#| Reponse ECRIT DANS SANS TITRE
+		menu 145 48 enregistrer2;       attendre 3
+		taper Reponse;                  attendre 1
+		xdotool key Return;             attendre 3; capture remplacer		#| LE NOM EXISTE : REMPLACER ?
+		xdotool key Return;             attendre 3; capture remplace
+		menu 145 30 ouvrir2;            attendre 3; capture reponse_listee		#| Reponse DANS LA LISTE
+		clic 685 204;                   attendre 3; capture niveau_bureau		#| LE BUREAU : LES VOLUMES
+		clic 685 406;                   attendre 2				#| ANNULER
+		menu 145 84 quitter;            attendre 3
+		clic 73 70;                     attendre 2				#| LE BUREAU RELIT LE VOLUME : Reponse Y EST
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture volume_relu
+		;;
+	ejecter)									#| LOT 5E : EJECTER DANS STANDARD FILE, FENETRES RELUES
+		inserer
+		inserer_b
+		clic $X_DISQUE 155;             attendre 1; taper Archives; clic 600 500; attendre 1	#| FB RENOMME, POUR LE DISTINGUER
+		dbl_clic $X_DISQUE 135;         attendre 2				#| LA FENETRE D'Archives (FB)
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture deux_fenetres		#| PUIS CELLE DE SANS TITRE (FA), DEVANT
+		dbl_clic 198 112;               attendre 4; capture bonjour			#| BONJOUR (PAS DE Papiers ICI : 2E ICONE)
+		menu 145 48 enregistrer;        attendre 3
+		taper Nouveau;                  attendre 1
+		xdotool key Return;             attendre 3; capture enregistre		#| Nouveau DANS SANS TITRE, DONT LA FENETRE EST OUVERTE
+		menu 145 30 ouvrir;             attendre 3
+		clic 685 204;                   attendre 3; capture niveau_bureau		#| LES DEUX VOLUMES
+		clic 330 202;                   attendre 1; capture archives_choisi		#| Archives (EN TETE) CHOISI : EJECTER ACTIF
+		clic 685 236;                   attendre 4; capture ejecte			#| LE BUREAU L'EJECTE ; LA LISTE SUIT
+		clic 685 406;                   attendre 2				#| ANNULER
+		menu 145 84 quitter;            attendre 3; capture fin			#| SANS TITRE MONTRE Nouveau ; Archives GRISE, FERME
+		;;
+	dossiers)									#| LOT 5F : UN PROGRAMME DETRUIT, RENOMME, DEPLACE DES
+		inserer									#| DOSSIERS DONT LES FENETRES SONT OUVERTES
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3; capture volume		#| VIDE 93, ANCIEN 176, DOSSIERS 260, PARTANT 338
+		dbl_clic 260 100;               attendre 4				#| L'APPLICATION D'ESSAI, SA FENETRE EN BAS A DROITE
+		clic 300 250;                   attendre 2				#| LE BUREAU DEVANT
+		tirer 250 70 250 420;           attendre 2				#| LA FENETRE DU VOLUME DESCEND : SES ICONES EN 452
+		dbl_clic 338 452;               attendre 2				#| LES TROIS DOSSIERS OUVERTS, EN ESCALIER
+		dbl_clic 176 452;               attendre 2
+		dbl_clic 93 452;                attendre 2; capture trois_fenetres
+		clic 900 600;                   attendre 2				#| L'APPLICATION DEVANT ; SON CLIC CHANGE LE CATALOGUE
+		clic 900 600;                   attendre 4; capture apres		#| Vide ET Partant FERMES ; Ancien DEVIENT Renomme ET
+		clic 900 600;                   attendre 3; capture fin			#| MONTRE Partant
+		;;
+	liste)										#| LOT 5F : STANDARD FILE SUIT LE CATALOGUE CHANGE PAR
+		inserer									#| UN AUTRE PROGRAMME (BONJOUR 258, DOSSIERS 340)
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3
+		dbl_clic 340 100;               attendre 4				#| L'APPLICATION D'ESSAI, EN BAS A DROITE
+		clic 300 250;                   attendre 2				#| LE BUREAU DEVANT
+		dbl_clic 258 100;               attendre 4				#| BONJOUR, PUIS SON DIALOGUE OUVRIR : Ancien,
+		menu 145 30 ouvrir;             attendre 3; capture dialogue		#| Partant, Vide ; Lettre, Orphelin
+		clic 900 600;                   attendre 2				#| Dossiers DEVANT, LE DIALOGUE RESTE OUVERT
+		clic 900 600;                   attendre 4; capture liste_relue		#| LE CATALOGUE CHANGE : LA LISTE, DERRIERE, EST RELUE
+		clic 700 160;                   attendre 2				#| BONJOUR DEVANT (CLIC SUR LE DIALOGUE)
+		dbl_clic 330 202;               attendre 3; capture dans_renomme		#| Renomme : Partant ; Note
+		clic 685 406;                   attendre 2				#| ANNULER
+		menu 145 84 quitter;            attendre 3
+		clic 900 600;                   attendre 2; clic 900 600; attendre 3; capture fin	#| Dossiers SE TERMINE
+		;;
+	occupe)										#| LOT 5F : ON N'EJECTE PAS LE VOLUME D'UNE APPLICATION
+		inserer									#| QUI TOURNE (BONJOUR AUSSI SUR FB)
+		inserer_b
+		clic $X_DISQUE 155;             attendre 1; taper Archives; clic 600 500; attendre 1	#| FB RENOMME
+		dbl_clic $X_DISQUE 135;         attendre 3				#| LA FENETRE D'Archives : BONJOUR EN 98
+		dbl_clic 98 100;                attendre 4; capture bonjour		#| BONJOUR LANCE DEPUIS Archives
+		clic 60 200;                    attendre 2				#| LE BUREAU DEVANT
+		clic $X_DISQUE 135;             attendre 1
+		menu $X_CLEANUP $Y_EJECTER ejecter; attendre 2; capture alerte_ejecter	#| "Archives EST UTILISE PAR BONJOUR"
+		xdotool key Return;             attendre 2
+		tirer $X_DISQUE 135 $X_CORBEILLE $Y_CORBEILLE; attendre 2; capture alerte_corbeille	#| DE MEME VERS LA CORBEILLE
+		xdotool key Return;             attendre 2
+		clic 490 200;                   attendre 2				#| BONJOUR DEVANT (SA FENETRE, A DROITE D'Archives)
+		menu 145 30 ouvrir;             attendre 3
+		clic 685 204;                   attendre 3				#| LE NIVEAU BUREAU : Archives EN TETE
+		clic 330 202;                   attendre 1; capture ejecter_inactif	#| Archives CHOISI : EJECTER RESTE INACTIF
+		clic 685 406;                   attendre 2				#| ANNULER
+		menu 145 84 quitter;            attendre 3
+		clic $X_DISQUE 135;             attendre 1
+		menu $X_CLEANUP $Y_EJECTER ejecter2; attendre 3; capture ejecte		#| BONJOUR FINI : Archives S'EJECTE
+		;;
+	refus)										#| LOT 5F : UNE APPLICATION REFUSE L'ARRET
+		inserer
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3
+		dbl_clic 178 100;               attendre 4; capture bonjour
+		clic 60 200;                    attendre 2				#| LE BUREAU DEVANT
+		menu $X_CLEANUP $Y_SHUTDOWN eteindre; attendre 3; capture question	#| BONJOUR PASSE DEVANT ET POSE SA QUESTION
+		attendre 6;                     capture attente				#| LE BUREAU NE PROPOSE PAS DE FORCER : BONJOUR PARLE
+		clic 471 288;                   attendre 3; capture refus		#| ANNULER : BONJOUR RESTE, KALINDA NE S'ETEINT PAS
+		clic 60 200;                    attendre 2
+		menu $X_CLEANUP $Y_SHUTDOWN eteindre2; attendre 3; capture question2
+		clic 377 288								#| OK : BONJOUR FINIT, L'ARRET SE FAIT
+		fin 10
 		;;
 	*)
 		echo "SCENARIO INCONNU : $SCENARIO"; exit 2;;

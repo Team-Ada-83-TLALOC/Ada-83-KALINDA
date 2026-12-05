@@ -175,7 +175,8 @@ package body X11_INPUT is
               end if;
             end if;
           when 4 =>
-            if KEYBOARD_ACTIVE and KEY >= 0 and KEY <= 255 then
+            if KEYBOARD_ACTIVE and KEY >= 0 and KEY <= 255 and CH /= 0 then	-- LOT 5E : PAS D'EVENEMENT POUR UNE TOUCHE SANS CARACTERE
+                                                                -- (MAJUSCULE, CONTROLE, OPTION... : COMME SUR LE MACINTOSH ; UN NUL S'INSERAIT DANS LES NOMS)
               if PRESSED(INTEGER(KEY)) then
                 POST_EVENT(AUTO_KEY, KEY*256+CH, null);
               else

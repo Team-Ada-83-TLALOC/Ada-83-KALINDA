@@ -1,6 +1,6 @@
 # Écrire une application pour KALINDA, la poser, lui donner des documents
 
-Mode d'emploi pour la cible X11 sous Linux, état du lot 4c.
+Mode d'emploi pour la cible X11 sous Linux, état du lot 5f.
 
 ## Ce qu'est une application
 
@@ -9,16 +9,19 @@ Une application est une **procédure principale Ada 83 sans paramètre**, compil
 - sa **partie données** contient le chemin absolu de la bibliothèque sur l'hôte ;
 - sa **partie ressources** (`#Nom`) contient la ressource `'SIZE'` −1, qui donne la taille de sa zone mémoire, et, si on lui en donne, ses icônes (`'ICON'`) et sa liasse (`'BNDL'` 128), qui dit quelle icône montrer pour chaque type de fichier.
 
-Un double-clic sur le fichier la lance (Segment Loader). Elle a alors sa tâche Ada, sa zone, ses globales et son fichier de ressources courant (`#Nom`). Le Bureau attend qu'elle se termine. La bibliothèque est chargée à chaque lancement et déchargée à la fin. **Rien ne survit d'un lancement à l'autre** : les variables de ses paquetages repartent de leur valeur initiale.
+Un double-clic sur le fichier la lance (Segment Loader). Elle a alors sa tâche Ada, sa zone, ses globales et son fichier de ressources courant (`#Nom`). Le Bureau ne l'attend pas : il reprend la main dès qu'elle demande un événement, et l'on peut lancer d'autres applications (paragraphe 6). La bibliothèque est chargée à chaque lancement et déchargée à la fin. **Rien ne survit d'un lancement à l'autre** : les variables de ses paquetages repartent de leur valeur initiale.
 
 ## 1. Écrire
 
 Le source se place dans `src/appli/nom.adb`, avec ses éventuels paquetages dans le même répertoire. Bonjour (`src/appli/bonjour.adb`) sert de modèle.
 
 - **Unités visibles** : seulement l'interface de KALINDA, `src/api` (`TYPES`, `MEMORY`, `KALINDA` et ses paquetages `DRAW`, `WINDOWS`, `EVENTS`, `FILES`, `RESOURCES`, `DIALOGS`, `SEGMENT_LOADER`…). Les appels passent par les tables du système déjà chargé. Évite `TEXT_IO`, qui écrit sur la console de l'hôte : ce n'est utile que pour une trace de mise au point.
-- **Structure** : créer une fenêtre (`NEW_WINDOW`, `SET_PORT( PORT_OF( W ) )`), puis boucler sur `GET_NEXT_EVENT`. Il faut traiter `UPDATE_EVENT` de ses propres fenêtres (`BEGIN_UPDATE`, dessin, `END_UPDATE`) et les clics (`FIND_WINDOW`). Les mises à jour des fenêtres du Bureau attendent le retour au Bureau.
-- **Fin** : par retour de la procédure, ou par `SEGMENT_LOADER.EXIT_TO_SHELL` de n'importe où. Une exception non traitée termine aussi l'application, et le Bureau affiche une alerte. Les fenêtres oubliées sont retirées par le Segment Loader.
-- **Documents reçus** : au démarrage, appeler `COUNT_APP_FILES( MESSAGE, N )`, puis pour I de 1 à N `GET_APP_FILES( I, DOC )`. Le document s'ouvre avec `FILES.OPEN( F, IN_FILE, ":" & nom, "", DOC.F_FOLDER )`. Une fois traité, appeler `CLR_APP_FILES( I )`.
+- **Structure** : créer une fenêtre (`NEW_WINDOW`, `SET_PORT( PORT_OF( W ) )`), puis boucler sur `GET_NEXT_EVENT`. Il faut traiter `UPDATE_EVENT` de ses propres fenêtres (`BEGIN_UPDATE`, dessin, `END_UPDATE`) et les clics (`FIND_WINDOW`). `IN_SYS_WIN` désigne une fenêtre d'un autre programme : le système a déjà fait le changement de premier plan, il n'y a rien à faire. Un clic dans la barre des menus (`IN_MENU`) se passe à `MENU_SELECT`, qui traite seul le menu des programmes et la plume ; une touche tapée avec Commande (`E.MODIF( ALT )`) se passe à `MENU_KEY`. Après la commande, `HILITE_MENU( 0 )` éteint le titre.
+- **Barre des menus** : chaque application a la sienne, montrée quand elle est devant. Au lancement, elle ne contient que le menu des programmes et la plume (positions 1 et 2). L'application y ajoute ses menus : `NEW_MENU( 3, "Fichier" )`, `APPEND_MENU( M, "Quitter/Q" )` (`/Q` : Commande-Q), `INSERT_MENU( M, THE_END )`, puis `DRAW_MENU_BAR`. `MENU_SELECT` et `MENU_KEY` rendent la position du menu dans la barre et le numéro de la ligne. Toute application devrait avoir un Fichier, Quitter. La plume est l'affaire du système (section 7).
+- **Partager le temps** : `GET_NEXT_EVENT` est le seul moment où les autres programmes et le Bureau tournent. Une application doit donc l'appeler souvent, même quand elle n'a rien à faire : il rend un événement nul (`NULL_EVENT`) après une attente d'un top au plus (1/60 s). Une boucle de calcul longue, ou un `delay`, bloque tout le monde, le Bureau compris. Pour une action périodique, comme l'aiguille de l'Horloge, on la fait sur l'événement nul quand l'heure voulue est passée.
+- **`WAIT_NEXT_EVENT( MASK, E, SLEEP )`** fait la même chose, mais ne rend l'événement nul qu'au bout de `SLEEP` (une `DURATION`) : pendant ce temps, les autres programmes ont toute la place. C'est l'appel à préférer. Avec `MOUSE_RGN`, il rend `MOUSE_MOVE` dès que la souris sort de la région. L'Horloge attend ainsi un quart de seconde.
+- **Fin** : par retour de la procédure (Fichier, Quitter), ou par `SEGMENT_LOADER.EXIT_TO_SHELL` de n'importe où. `STOP_EVENT` est la **demande de fin** du Bureau (Éteindre) : l'application range ce qu'elle doit et se termine. Elle peut aussi **refuser** : si l'utilisateur annule sa question (« Enregistrer les modifications ? »), elle appelle `SEGMENT_LOADER.CANCEL_SHUTDOWN` et continue ; le Bureau renonce alors à éteindre. Une exception non traitée termine aussi l'application, et le Bureau affiche une alerte. Les fenêtres oubliées sont retirées par le Segment Loader.
+- **Documents reçus** : au démarrage, appeler `COUNT_APP_FILES( MESSAGE, N )`, puis pour I de 1 à N `GET_APP_FILES( I, DOC )`. Le document s'ouvre avec `FILES.OPEN( F, IN_FILE, ":" & nom, "", DOC.F_FOLDER )`. Une fois traité, appeler `CLR_APP_FILES( I )`. Des documents ouverts pendant que l'application tourne lui arrivent par `OPEN_EVENT` : elle les lit de la même façon.
 - **Ouvrir ou imprimer** : `MESSAGE` vaut `APP_OPEN` (double-clic, ou documents lâchés sur l'application) ou `APP_PRINT` (Imprimer du Bureau). Pour `APP_PRINT`, l'application imprime ses documents et se termine sans attendre l'utilisateur, comme sur le Macintosh. Il n'y a pas encore de gestionnaire d'impression : Bonjour montre deux secondes ce qu'il imprimerait.
 - **Accents** : les sources restent en ASCII. Les lettres accentuées s'écrivent avec les constantes de `TYPES` (`E_AIGU`, `E_GRAVE`, `E_CIRC`, `O_CIRC`…).
 
@@ -52,6 +55,13 @@ Les icônes sont des PBM 32 × 32, en texte (P1, ce que sort GIMP en « ASCII »
 
 La pose a besoin d'un écran X : elle prend Xvfb s'il est installé, sinon l'écran de la session.
 
+**Dans un dossier.** Avec `KALINDA_DOSSIER=Nom`, le fichier est posé dans le dossier `Nom` de la racine du volume, créé s'il manque (il en va de même pour un document). C'est ainsi qu'on pose un accessoire de bureau (section 7) :
+
+```
+KALINDA_DOSSIER=Accessoires scripts/pose_appli.sh FA Horloge appli_x86_64_X11/libhorloge.so HORL 128 \
+        src/appli/horloge.pbm
+```
+
 - **Reposer sous le même nom** remplace l'application : le fichier et sa partie ressources sont recréés.
 - **Après une reconstruction de la bibliothèque**, il n'y a rien à reposer, car le fichier ne contient que son chemin. Le lancement suivant prend la nouvelle version, même sans quitter KALINDA.
 - La taille est prise telle quelle comme taille souhaitée et taille minimale. S'il ne reste pas assez de mémoire, le lancement est refusé.
@@ -76,7 +86,29 @@ Quand le Bureau voit pour la première fois une application qui a une liasse, il
 
 Une application reposée, ou copiée sur un autre volume, est enregistrée de nouveau, et sa liasse remplace l'ancienne. Un document dont l'application n'a jamais été vue sur son volume garde l'icône générique. Le Macintosh faisait de même.
 
-## 6. Copier, ranger, renommer dans KALINDA
+## 6. Plusieurs applications à la fois
+
+Le modèle est celui de MultiFinder : **coopératif**. Une seule tâche tient le jeton du système à un instant donné ; elle le rend en demandant un événement quand elle n'en a pas, et le reprend avant de retourner.
+
+- **Premier plan.** Le programme au premier plan reçoit le clavier et les clics. Les autres sont **en arrière-plan** : ils ne reçoivent que les événements nuls et les mises à jour de leurs fenêtres, et continuent donc à dessiner (l'Horloge avance).
+- **Changer de premier plan** : cliquer dans une fenêtre d'un autre programme, ou sur le fond du Bureau pour revenir au Bureau, ou choisir dans le **menu des programmes**, le premier titre de la barre. Ce titre est le nom, entre guillemets, du programme au premier plan ; ses lignes sont les autres, du plus récemment quitté au plus ancien. Les fenêtres du programme choisi passent devant, dans leur ordre.
+- **Événements de passage.** Un programme qui passe derrière reçoit `EN_ARRIERE_PLAN`, celui qui passe devant reçoit `EN_AVANT_PLAN`. Une application peut les ignorer.
+- **Un seul exemplaire.** Une application ne tourne qu'une fois. La relancer (double-clic, Ouvrir), ou lancer une copie qui désigne la même bibliothèque, ramène celle qui tourne au premier plan. Les documents ouverts alors lui sont donnés par `OPEN_EVENT` (avec `APP_OPEN` ou `APP_PRINT`) : une application à plusieurs documents, comme un traitement de texte, les ouvre tous dans le même exemplaire.
+- **Fin.** Quand une application se termine, au premier plan ou derrière, ses fenêtres disparaissent et le programme le plus récemment quitté revient devant. Le Bureau signale ensuite une fin sur exception par une alerte.
+- **Éteindre** demande leur fin aux programmes ouverts **un par un** (`STOP_EVENT`), comme le Finder de MultiFinder : chacun passe d'abord au premier plan, pour pouvoir poser sa question. Quand ils ont tous fini, KALINDA s'arrête. Un programme qui refuse (`CANCEL_SHUTDOWN`) fait renoncer à éteindre. Si un programme ne s'est pas terminé au bout de cinq secondes, une alerte du Bureau le nomme : OK impose sa fin (à son prochain `GET_NEXT_EVENT`, comme un `EXIT_TO_SHELL`), Annuler renonce à éteindre. Le temps passé dans un dialogue modal ne compte pas : le programme parle à l'utilisateur. La demande n'est d'ailleurs rendue qu'en dehors d'un dialogue modal, où elle serait perdue. Bonjour pose une question (OK : quitter, Annuler : ne pas éteindre) ; avec la touche I, il ignore la demande, pour montrer la fin imposée.
+- **Barre des menus.** Chacun a la sienne : l'écran montre celle du programme au premier plan.
+
+## 7. Les accessoires de bureau : le menu plume
+
+Sur le Macintosh, le menu pomme portait les accessoires de bureau : de petits programmes (Calculette, Réveil, Clavier…) que l'on ouvrait depuis n'importe quelle application. Dans KALINDA, le menu plume, deuxième titre de toutes les barres, joue ce rôle. Un accessoire n'y est pas un genre de programme à part : c'est une **application ordinaire**, rangée dans le dossier **`Accessoires`** à la racine du volume de démarrage.
+
+- **Le menu.** Sa première ligne est « Au sujet de KALINDA... ». Viennent ensuite un trait et les applications du dossier `Accessoires`, par ordre alphabétique (douze au plus). Le Bureau relit le dossier après chaque clic ou touche, et quand il repasse devant. Ranger une application dans `Accessoires` ou l'en sortir met donc à jour le menu de toutes les barres.
+- **Choisir un accessoire**, dans n'importe quel programme, le fait lancer par le Bureau (qui tourne derrière). Comme pour toute application, s'il tourne déjà, il passe devant.
+- **« Au sujet de KALINDA... »** montre une note dans le programme qui l'a choisi : le nombre d'applications ouvertes et la mémoire libre.
+- **Pour l'application, rien ne change.** `MENU_SELECT` traite la plume lui-même, comme le menu des programmes, et rend alors `(0, 0)`. Une application n'a pas à toucher à la plume. Un nom d'accessoire qui contient un caractère de commande des menus (`;` `/` `(` `#` `^` `!` `<`) apparaît comme une ligne « ? » inactive.
+- **Une application qui tourne ne se déplace pas** : sa partie ressources est ouverte. Le Bureau laisse son icône en place. Il faut la quitter avant de la ranger dans `Accessoires`.
+
+## 8. Copier, ranger, renommer dans KALINDA
 
 Les opérations du Bureau traitent les deux parties d'un fichier, la partie données et la partie ressources `#Nom` :
 - copier (tirer vers un autre volume, Dupliquer) ;
@@ -84,11 +116,65 @@ Les opérations du Bureau traitent les deux parties d'un fichier, la partie donn
 - renommer ;
 - vider la Corbeille.
 
-Le type, le créateur et la taille mémoire suivent. Une copie d'application désigne **la même bibliothèque** de l'hôte. Une copie de document s'ouvre avec la même application.
+Le type, le créateur et la taille mémoire suivent. Une copie d'application désigne **la même bibliothèque** de l'hôte. Une copie de document s'ouvre avec la même application. Dupliquer pose la copie en léger décalage de l'original (16 points en bas à droite).
+
+## 9. Ouvrir et enregistrer : Standard File
+
+Le paquetage `STANDARD_FILE` donne les deux dialogues du Macintosh, « Ouvrir » (`SF_GET_FILE`) et « Enregistrer » (`SF_PUT_FILE`). L'application n'a rien à dessiner ni à parcourir. Elle reçoit un dossier et un nom, puis ouvre ou crée le fichier avec `FILES`.
+
+- **Le dialogue.** En haut, le **chemin** : le nom du dossier montré. Un clic déroule les dossiers qui le contiennent, jusqu'au **Bureau**, et le relâchement sur l'un d'eux y remonte. Au-dessous, **deux listes** : à gauche les dossiers (un double-clic y entre), à droite les fichiers (un double-clic ouvre). Le bouton **Bureau** montre les volumes en ligne et ce qui est posé sur le bureau. Le bouton **Éjecter** éjecte le volume du dossier montré ou, au niveau Bureau, le volume choisi. Le Bureau ferme d'abord les fenêtres et le `Desktop` du volume, comme avec la commande Éjecter du menu. Le volume de démarrage et celui d'une application qui tourne, quelle qu'elle soit, ne s'éjectent pas. Un disque inséré pendant le dialogue y apparaît aussitôt, et les listes sont relues quand le catalogue change (un document enregistré par un autre programme, un dossier créé au Bureau…), en gardant le défilement et l'élément choisi. Les touches Retour et Entrée valent le bouton par défaut.
+- **Le dossier de départ** est le dossier courant du programme : au lancement, celui de son fichier d'application. Chaque réponse acceptée le remplace : le dialogue suivant rouvre là où l'utilisateur s'est arrêté.
+- **La réponse**, `SF_REPLY` :
+
+| Champ | Contenu |
+|---|---|
+| `GOOD` | faux si l'utilisateur a annulé |
+| `F_FOLDER` | le dossier du fichier (il tient lieu de volume et de répertoire, comme dans `APP_FILE`) |
+| `F_NAME` | le nom, sans « : » |
+| `F_TYPE` | Ouvrir : le type du fichier. Enregistrer : le type du fichier remplacé, sinon des blancs |
+| `REPLACING` | Enregistrer : le nom désigne un fichier existant, et l'utilisateur a accepté de le remplacer |
+
+- **Ouvrir.** `NUM_TYPES` et `TYPE_LIST` filtrent par type : jusqu'à quatre types, ou tous si `NUM_TYPES` est négatif. `FILE_FILTER`, facultatif, est une fonction appelée ensuite pour chaque fichier. **Elle rend vrai pour montrer le fichier**, à l'inverse du Macintosh, qui demandait vrai pour le cacher.
+
+```ada
+REPONSE : STANDARD_FILE.SF_REPLY;
+...
+STANDARD_FILE.SF_GET_FILE( ( 0, 0 ), "", SYSTEM.NULL_ADDRESS, 1, ( others => "TEXT" ), SYSTEM.NULL_ADDRESS, REPONSE );
+if REPONSE.GOOD then
+  LIS_FICHIER( REPONSE.F_NAME, REPONSE.F_FOLDER );
+end if;
+```
+
+- **Enregistrer.** `PROMPT` est l'invite au-dessus du nom, `ORIG_NAME` le nom proposé (sélectionné). La liste des fichiers est grisée, et un clic sur un dossier fait de « Enregistrer » un « Ouvrir ». « Enregistrer » reste inactif tant que le nom est vide, et au niveau du Bureau, qui ne peut rien contenir. Le dialogue refuse un nom qui commence par `#` (réservé aux parties ressources), un nom qui contient `:` et le nom d'un dossier. Pour un fichier existant, il demande « Le remplacer ? ». Le dialogue **ne crée ni ne détruit rien** : c'est l'application qui le fait.
+
+```ada
+STANDARD_FILE.SF_PUT_FILE( ( 0, 0 ), "Enregistrer le texte sous :", "Salutation", SYSTEM.NULL_ADDRESS, REPONSE );
+if REPONSE.GOOD then
+  declare
+    NOM : constant STRING := ":" & REPONSE.F_NAME.S( 1 .. NATURAL( REPONSE.F_NAME.LEN ) );
+  begin
+    if REPONSE.REPLACING then FILES.CAT_DELETE( NOM, REPONSE.F_FOLDER ); end if;
+    FILES.CREATE( NOM, REPONSE.F_FOLDER );
+    ...                                      -- OPEN, ECRIRE, CLOSE, SET_F_INFO (TYPE ET CREATEUR)
+    FILES.FLUSH_VOL( FILES.PARVOL( REPONSE.F_FOLDER ) );
+  end;
+end if;
+```
+
+- **Les variantes `SFP_`** prennent en plus le numéro d'un dialogue propre (`DLG_ID`, 0 pour le standard) et un filtre d'événements (`FILTER_PROC`, même profil que celui de `MODAL_DIALOG`, appelé avant celui du dialogue, événements nuls compris). Un dialogue propre garde les items 1 à 9 aux mêmes numéros (`OPEN_ITEM` … `DESKTOP_ITEM`, `EJECT_ITEM`, `PROMPT_ITEM`, `NAME_ITEM`) et peut en ajouter après. `DLG_HOOK`, facultatif, est appelé pour chaque item rendu ; il rend l'item à traiter.
+- **`WHERE`** place le coin haut gauche du dialogue. `(0, 0)` le laisse à la place de son modèle, au milieu de l'écran.
+
+Bonjour s'en sert : « Ouvrir... » (Commande-O) lit un document TEXT, « Enregistrer sous... » (Commande-S) écrit sa ligne dans un document de Bonjour.
+
+**Le Bureau suit les enregistrements.** Quand un programme crée, détruit, renomme ou déplace un élément, ou en change les informations, le Bureau relit ses fenêtres ouvertes. Un document enregistré y apparaît, avec son icône, sans qu'il faille refermer la fenêtre. La fenêtre d'un dossier détruit, ou déplacé ailleurs, se ferme ; celle d'un dossier renommé prend son nouveau nom.
+
+**Le volume d'une application qui tourne** ne s'éjecte pas, ne se jette pas à la Corbeille et ne s'initialise pas : sa partie ressources y est ouverte. Le Bureau le dit par une alerte.
+
+**Dialogues et alertes dans une application.** `MODAL_DIALOG` et les alertes s'appellent sans filtre (`SYSTEM.NULL_ADDRESS`, ou la valeur par défaut) : le filtre standard est pris, comme avec un `filterProc` nul sur le Macintosh. Pendant le dialogue, les mises à jour des autres fenêtres du programme sont différées : elles reviennent à sa fin.
 
 ## Limites actuelles
 
-- Une seule application à la fois : le Bureau attend sa fin.
+- Huit programmes au plus en même temps, dans la limite de la mémoire.
 - Le fichier d'une application ne contient qu'un chemin de l'hôte : un volume emporté sur une autre machine ne lance rien si la bibliothèque n'y est pas au même endroit.
 - Le `Desktop` n'est écrit sur le disque qu'à l'éjection du volume ou à l'arrêt par le menu. Si KALINDA est interrompu autrement, les liasses enregistrées pendant la session sont perdues, mais les applications restent marquées comme enregistrées. Il faut alors les reposer.
 - Le Bureau cherche une application en parcourant les catalogues des volumes : le `Desktop` ne note pas encore où elles sont.
