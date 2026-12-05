@@ -9,7 +9,7 @@ with UNCHECKED_CONVERSION, DISPATCH;
 
 --============================================================================================================
 
-  subtype MEMORY_TOC		is DISPATCH.TOC ( 0..28 );					--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE MEMORY
+  subtype MEMORY_TOC		is DISPATCH.TOC ( 0..29 );						--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE MEMORY
 
 --|-------------------------------------------------------------------------------------------------
 --|		CORPS D APPEL DES ROUTINES
@@ -505,10 +505,15 @@ end SET_GROW_ZONE;
 --|				GZ_SAVE_HND
 
 --|___________________________________________________________________________________________________________
-function GZ_SAVE_HND return HDL is
-begin 
-  return GZ_ROOT_HDL;
-end GZ_SAVE_HND;
+function GZ_SAVE_HND return HDL is									--| (29) LOT 6A : PAR LA TABLE ; DANS UNE APPLICATION,
+												--| GZ_ROOT_HDL EST UNE COPIE QUI RESTAIT NULLE
+  JMP_TBL : MEMORY_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_MEMORY );
+
+  function JMP_GZ_SAVE_HND return HDL;
+  pragma INTERFACE ( ADA, JMP_GZ_SAVE_HND ); for JMP_GZ_SAVE_HND use at JMP_TBL( 29 );
+
+begin return JMP_GZ_SAVE_HND; end GZ_SAVE_HND;
+pragma INLINE( GZ_SAVE_HND );
 
 --|___________________________________________________________________________________________________________
 
@@ -714,11 +719,9 @@ begin
     subtype OBJ	is OBJET ( I_FIRST, I_LAST );							--| TYPE DE LA TABLE RETAILLEE
     TEMP		: MEMORY.HDL := TO_MEM_HDL ( H );						--| CONVERSION POUR L'OPERATION SUR HDL NON TYPEE
   begin
-    if H.all = null then									--| HDL VIDE
-      MEMORY.REALLOC_HANDLE ( TEMP, OBJ'SIZE );							--| REALLOCATION PLUTOT QUE RETAILLE
-    else											--| HDL NON VIDE
-      MEMORY.SET_HANDLE_SIZE( TEMP, OBJ'SIZE );							--| RETAILLE
-    end if;
+    MEMORY.SET_HANDLE_SIZE( TEMP, OBJ'SIZE );								--| LOT 6A : RETAILLE, OU ALLOCATION D'UNE POIGNEE VIDE (PURGEE) QUI
+												--| GARDE SES ATTRIBUTS (REALLOC_HANDLE ETAIT REFUSE SI ELLE ETAIT
+												--| VERROUILLEE, ET UNE RESSOURCE RECHARGEE N'ETAIT PLUS PURGEABLE)
     EN_AINDICE( H.all.all.PREMIER'ADDRESS ).all := I_FIRST;						--| METTRE LA BORNE BASSE A SA VALEUR CORRECTE
     EN_AINDICE( H.all.all.DERNIER'ADDRESS ).all := I_LAST;						--| ET LA HAUTE
   end;
@@ -743,10 +746,8 @@ begin
     subtype OBJ	is OBJET ( I_FIRST, I_LAST );							--| TYPE DE LA TABLE A REALLOUER
     TEMP		: MEMORY.HDL := TO_MEM_HDL ( H );						--| CONVERSION POUR L'OPERATION SUR HDL NON TYPEE
   begin
-    if H.all /= null then									--| LA HDL N'EST PAS VIDE
-      MEMORY.DISPOS_HANDLE ( TEMP );								--| S'EN DEBARRASSER SANS SE PREOCCUPER DU CONTENU
-    end if;
-    MEMORY.REALLOC_HANDLE ( TEMP, OBJ'SIZE );							--| REALLOUER A LA TAILLE NECESSAIRE
+    MEMORY.REALLOC_HANDLE ( TEMP, OBJ'SIZE );								--| LOT 6A : REALLOC_HANDLE LIBERE LUI-MEME LES ANCIENNES DONNEES ;
+												--| DISPOS_HANDLE, AVANT, RENDAIT LE MAITRE A LA LISTE LIBRE
     EN_AINDICE( H.all.all.PREMIER'ADDRESS ).all := I_FIRST;						--| METTRE LA BORNE BASSE A SA VALEUR CORRECTE
     EN_AINDICE( H.all.all.DERNIER'ADDRESS ).all := I_LAST;						--| ET LA HAUTE
   end;

@@ -24,7 +24,7 @@ separate( MEMORY )
   function  NEW_HANDLE		( NB_BITS :LONG )				return HDL;	--| (7)
   procedure DISPOS_HANDLE		( H :in out HDL);						--| (8)
   function  GET_HANDLE_SIZE		( H :HDL )				return SBYTES;	--| (9)
-  procedure SET_HANDLE_SIZE		( H :in out HDL; NB_BITS :LONG );				--| (10)
+  procedure SET_HANDLE_SIZE		( H :HDL; NB_BITS :LONG );						--| (10) LOT 6A : H EN MODE IN, COMME LA SPECIFICATION
   function  HANDLE_ZONE		( H :HDL )				return ZONE;	--| (11)
   function  RECOVER_HANDLE		( P :PTR )				return HDL;	--| (12)
   procedure REALLOC_HANDLE		( H :HDL; NB_BITS :LONG );					--| (13)
@@ -48,11 +48,12 @@ separate( MEMORY )
   
   function  TOP_MEM								return PTR;	--| (27)
   procedure MOVE_HHI		( H :HDL );						--| (28)
+  function  GZ_SAVE_HND							return HDL;		--| (29) LOT 6A
 
 
 --|	REMPLIR ICI LA TABLE DE SAUT DE MEMORY DONT L'ADRESSE SERA PLACEE DANS LA TABLE ADRS_TOC DE DISPATCH
 
-  MEMORY_TOC	:constant DISPATCH.TOC ( 0..28 ) := (					--| TABLE DE SAUT
+  MEMORY_TOC	:constant DISPATCH.TOC ( 0..29 ) := (							--| TABLE DE SAUT
 		 0 => IMPL.NEW_ZONE'ADDRESS,		 1 => IMPL.MORE_MASTERS'ADDRESS,
 		 2 => IMPL.GET_ZONE'ADDRESS,		 3 => IMPL.SET_ZONE'ADDRESS,
 		 4 => IMPL.SYSTEM_ZONE'ADDRESS,	 5 => IMPL.ORIG_ZONE'ADDRESS,
@@ -67,7 +68,7 @@ separate( MEMORY )
 		22 => IMPL.COMPACT_MEM'ADDRESS,	23 => IMPL.RESRV_MEM'ADDRESS,
 		24 => IMPL.PURGE_SPACE'ADDRESS,	25 => IMPL.PURGE_MEM'ADDRESS,
 		26 => IMPL.EMPTY_HANDLE'ADDRESS,	27 => IMPL.TOP_MEM'ADDRESS,
-		28 => IMPL.MOVE_HHI'ADDRESS 
+                    28 => IMPL.MOVE_HHI'ADDRESS,		29 => IMPL.GZ_SAVE_HND'ADDRESS			--| LOT 6A
 		);
 
 
@@ -187,6 +188,24 @@ procedure UPD_FREE_BYTES ( Z :ZONE; FREED_HDRS :SHDRS ) is			--| AJOUTE ESPACE L
 begin Z.all.EZ.CBFREE := Z.all.EZ.CBFREE + S_IN_BYTES( FREED_HDRS ); end UPD_FREE_BYTES;
 pragma INLINE ( UPD_FREE_BYTES );
 --|-------------------------------------------------------------------------------------------------
+--|                 PROCEDURE ERREUR                        --| LOT 6A : L'ERREUR EST NOTEE DANS ERR PUIS LEVEE (ERR := ... NE FAISAIT RIEN, LE TRAITEMENT CONTINUAIT)
+procedure ERREUR ( CODE :EXCEPTION_CODE ) is
+begin
+  ERR := CODE;
+  if CODE = MEMORY_FULL then
+    raise STORAGE_ERROR;										--| PLUS DE PLACE : LA ZONE ET LE BLOC SONT LAISSES INTACTS
+  end if;
+  raise CONSTRAINT_ERROR;										--| MAUVAIS USAGE : POIGNEE NULLE, BLOC LIBRE, ZONE ABIMEE...
+end ERREUR;
+--|-------------------------------------------------------------------------------------------------
+--|                 PROCEDURE RECADRE_IALLOC                --| LOT 6A : IALLOC NE DOIT PAS TOMBER DANS UN BLOC REFAIT SUR [DEBUT, FIN[ (FUSION, AGRANDISSEMENT)
+procedure RECADRE_IALLOC ( Z :ZONE; DEBUT, FIN :IHDR ) is
+begin
+  if Z.all.EZ.IALLOC > DEBUT and Z.all.EZ.IALLOC < FIN then							--| SINON LA RECHERCHE SUIVANTE PARTAIT D'UNE FAUSSE EN-TETE, AU
+    Z.all.EZ.IALLOC := DEBUT;										--| MILIEU DES DONNEES D'UN BLOC (ET POUVAIT Y ECRIRE)
+  end if;
+end RECADRE_IALLOC;
+--|-------------------------------------------------------------------------------------------------
 --|		PROCEDURE GAIN_PAR_COMPACTION		--| CHERCHE REQUIS ENTETES PAR COMPACTION DE LA ZONE Z
 procedure GAIN_PAR_COMPACTION ( NEED :SHDRS; Z :ZONE; ABV :out IHDR; REAL_COMPACT :BOOLEAN; GAIN :out SHDRS ) is
   F		:IHDR	:= 1;		--| FRONT DE COMPACTION
@@ -293,7 +312,12 @@ TRAITE_BLOC:
       if not( H.all.ATTRS(LOCKED) ) and H.all.ATTRS(PURGEABLE) then		--| LE MOBILE EST NON VERROUILLE ET PURGEABLE
         GAIN := GAIN + T; 
         if PURGER then PURGE_BLOC ( Z, H, F ); end if;			--| AUGMENTER LE GAIN, LIBERER LE BLOC ET LA POIGNEE SI L'ON PURGE EFFECTIVEMENT
-          goto OK;
+        CUMUL := CUMUL + T;										--| LOT 6A : LE BLOC PURGE PREND PART A L'ESPACE CONTIGU (IL ETAIT
+        if CUMUL >= NEED and PURGER then								--| COMPTE COMME UN BLOC FIXE, SANS RAMENER LE CUMUL A ZERO)
+          BV := B; CONTIG := CUMUL;
+          goto FIN;
+        end if;
+        goto OK;
       end if;
     end if;
 <<FIX>>					--| LE BLOC EST FIXE OU VERROUILLE OU NON PURGEABLE
@@ -307,7 +331,7 @@ TRAITE_BLOC:
       
   CONTIG := CUMUL_MAX; BV := 0;				--| RETOURNER LE CUMUL MAXIMAL, PAS DE BLOC DE BASE SATISFAISANT POUR REQUIS
  <<FIN>>
-  UPD_FREE_BYTES ( Z, GAIN );				--| S'IL Y A EU GAIN PAR PURGE, MENTIONNER LES OCTETS LIBERES
+  if PURGER then UPD_FREE_BYTES ( Z, GAIN ); end if;							--| LOT 6A : SEULEMENT SI L'ON A PURGE (PURGE_SPACE, QUI NE FAIT QUE MESURER, GONFLAIT CBFREE)
   GAGNE := GAIN;					--| DANS TOUS LES CAS DONNER LE GAIN TOTAL OU SUFFISANT POUR REQUIS
 end GAIN_PAR_PURGE;
 --|-------------------------------------------------------------------------------------------------
@@ -352,7 +376,7 @@ CUMUL_TROUS:
             TAILLE := TAILLE + BLK(F).PHY_HSIZE;		--| LE BLOC SUIVANT EST LIBRE, ACCROITRE LA TAILLE REPEREE, TRAITER LE BLOC LIBRE SUIVANT
           end loop CUMUL_TROUS;
           BLK(B).PHY_HSIZE:= TAILLE;			--| RETAILLER LE BLOC BASE DU TROU
-          if TAILLE > REQUIS then 
+          if TAILLE >= REQUIS then									--| LOT 6A : A LA TAILLE EXACTE AUSSI
             goto FIN; end if;			--| ON A TROUVE ASSEZ DE PLACE, ESSAI REUSSI
         end if;					--| TROU TROP PETIT OU BLOC PRIS : CONTINUER APRES LUI
         B:= B + TAILLE;				--| PASSER AU BLOC SUIVANT ET REESSAYER
@@ -376,10 +400,16 @@ CUMUL_TROUS:
     if GAIN >= NEED then 
       goto FIN; end if;				--| ASSEZ D'ESPACE, C'EST BON
     GAIN_PAR_PURGE ( NEED, Z, BV, CONTIG, TRUE, GAIN );			--| PRENDRE LE GAIN PAR PURGE
-    if GAIN >= NEED then				--| ASSEZ D'ESPACE, C'EST BON
+    if BV /= 0 then											--| LOT 6A : LA PURGE A FAIT UN TROU CONTIGU ASSEZ GRAND : C'EST LUI
+      B := BV; GAIN := CONTIG;									--| (ON RENDAIT LE GAIN TOTAL ET LE BLOC DE LA COMPACTION, NUL)
       goto FIN; end if;
+    if GAIN /= 0 then										--| LOT 6A : DES BLOCS PURGES EPARS : COMPACTER DE NOUVEAU
+      GAIN_PAR_COMPACTION ( NEED, Z, B, TRUE, GAIN );
+      if GAIN >= NEED then
+        goto FIN; end if;
+    end if;
 
-    if (GAIN /= 0) and (Z.all.EZ.ARGP /= NULL_ADDRESS) then			--| PAS ENCORE ASSEZ DE PLACE BIEN QUE L'ON AIT GAGNE UN PEU, ON ESSAYE LA RGP S'IL Y EN A UNE
+    if Z.all.EZ.ARGP /= NULL_ADDRESS then								--| LOT 6A : LA RGP, QU'IL Y AIT EU UN GAIN PAR PURGE OU NON
       loop
         BYTE_NEED:= S_IN_BYTES( NEED );				--| DEMANDE A LA RGP EN NB D'UNITES DE STOCKAGE
         declare
@@ -433,6 +463,7 @@ begin					--| DEBUT ALLOCATION
   if B = 0 then TROU_PAR_TOUS_MOYENS( TB, TD, Z, B ); end if;		--| SI ECHEC, FAIRE UN TROU PAR TOUS LES MOYENS : COMPACTION, PURGEAGE ETC...
   if (B = 0) then return B;				--| SI ECHEC, ABANDONNER EN RETOURNANT 0
   else					--| ON A REUSSI A ALLOUER LE BLOC
+    RECADRE_IALLOC( Z, B, B + TD );									--| LOT 6A : UN TROU FAIT DE PLUSIEURS BLOCS (PURGE) VA ETRE DECOUPE
     VIDEENFIN:= UBYTE( S_IN_BYTES( TB-1 ) - S_IN_BYTES( BESOINENBITS ) );
 
     if (H /= null) then				--| BLOC MOBILE
@@ -484,48 +515,69 @@ end BLK_USED_SIZE;
 procedure DEGAGE_LES_MOBILES ( B :in out IHDR; BF :out IHDR; REQUIS :SHDRS; Z :ZONE ) is
   F		:IHDR		:= B;	--| LE FRONT EST AU DEBUT LA BASE
   H		:A_BP_HDR;
-  CUMUL		:SHDRS;			--| EST INITIALISE PLUS BAS 
+  CUMUL		:SHDRS		:= 0;								--| LOT 6A : NUL TANT QUE LA BASE N'EST PAS IMMOBILISEE
   TAILLE		:SHDRS;
   BLK		:CORPSZONE renames Z.all.CZ;
+
+  procedure LIBERE_LA_BASE is										--| LOT 6A : LA BASE IMMOBILISEE REDEVIENT LIBRE SUR TOUTE LA PLACE
+  begin												--| DEGAGEE, EN CAS DE SUCCES COMME D'ECHEC (UN ECHEC LAISSAIT UN
+    if CUMUL /= 0 then										--| BLOC FIXE PERDU)
+      BLK(B) := (
+                    TYP		=> FREE_BLK,
+                    PHY_HSIZE		=> CUMUL,
+                    ATTRS		=> (others => FALSE),
+                    ESPACE_VIDE	=> 0,
+                    Z		=> null,
+                    H_NEXT_FREE	=> null,
+                    ADATA		=> NULL_ADDRESS
+		);
+      RECADRE_IALLOC( Z, B, B + CUMUL );
+    end if;
+  end LIBERE_LA_BASE;
+
 begin
 TRAITEFRONT: 
   loop
     if BLK(F).TYP = FIX_BLK then				--| ON EST TOMBE SUR UN OS (BLOQUE SUR UN FIXE AVANT D'AVOIR LA TAILLE REQUISE
       goto ECHEC;
     end if;
-         
+
     TAILLE := BLK(F).PHY_HSIZE;				--| TAILLE DU BLOC (MOBILE OU LIBRE)
-         
+
     if BLK(F).TYP = REL_BLK then				--| LE BLOC EST MOBILE
       H := BLK(F).H_NEXT_FREE;				--| ALLER CHERCHER LE POINTEUR MAITRE
       if H.all.ATTRS(LOCKED) then				--| SI LE BLOC EST VERROUILLE, ECHEC DU DEGAGEMENT POUR TROUVER L'ESPACE DEMANDE
         goto ECHEC;
       end if;
-               
+
       declare
-        IDATA_DST	:IHDR;
+        ATTRS	: constant HDL_ATTRS	:= H.all.ATTRS;						--| LOT 6A : GARDES (L'ALLOCATION LES REMET A FAUX : UN BLOC DEPLACE
+        VIDE	: constant UBYTE		:= BLK(F).ESPACE_VIDE;					--| N'ETAIT PLUS PURGEABLE) ET LA TAILLE EN OCTETS (ELLE ETAIT ARRONDIE)
+        IDATA_DST	: IHDR;
       begin
+        H.all.ATTRS(LOCKED) := TRUE;									--| LOT 6A : NI DEPLACE NI PURGE PENDANT QU'ON LUI CHERCHE UNE PLACE
         IDATA_DST := ALLOCATION_DE_BLOC ( S_IN_BITS(TAILLE-1), H, Z );		--| TENTER L'ALLOCATION D'UN BLOC MOBILE DE MEME TAILLE UTILE (PLUS HAUT EN MEMOIRE, SI POSSIBLE)
+        H.all.ATTRS := ATTRS;
         if IDATA_DST /= 0 then				--| ALLOCATION REUSSIE
           BLOCK_MOVE ( Z, F+IHDR(1), IDATA_DST, TAILLE-1 );			--| TRANSFERER LES DONNEES
+          BLK( IDATA_DST - SHDRS(1) ).ESPACE_VIDE := VIDE;
           UPD_FREE_BYTES ( Z, TAILLE );				--| RENDRE LES OCTETS DEGAGES
-        else					--| L'ALLOCATION A ECHOUE
-          if H.all.ATTRS(PURGEABLE) then			--| SI L'ON PEUT PURGER LE BLOC
-            PURGE_BLOC ( Z, H, F );				--| ON LE FAIT
-          else 
-            goto ECHEC;				--| SI L'ON NE POUVAIT PAS PURGER LE BLOC, ECHEC DU DEGAGEMENT
-          end if;
+        elsif ATTRS(PURGEABLE) then									--| L'ALLOCATION A ECHOUE, MAIS L'ON PEUT PURGER LE BLOC
+          PURGE_BLOC ( Z, H, F );
+          UPD_FREE_BYTES ( Z, TAILLE );									--| LOT 6A : LA PLACE PURGEE EST LIBRE (ELLE N'ETAIT PAS COMPTEE)
+        else
+          goto ECHEC;										--| SI L'ON NE POUVAIT PAS PURGER LE BLOC, ECHEC DU DEGAGEMENT
         end if;
       end;
     end if;
-            
+
     if F = B then											--| AU DEBUT, LORSQUE LE FRONT EST SUR LA BASE DU DEGAGEMENT
       BLK(B) := (											--| LE BLOC ETAIT AMOVIBLEE, ON LE BLOQUE EN LE DECLARANT FIXE (UTILE POUR B AU DEPART SEULEMENT)
 		TYP		=> FIX_BLK,							--| ON LE BLOQUE
-		PHY_HSIZE		=> BLK(B).PHY_HSIZE,						--| REPORTER LA TAILLE
+                    PHY_HSIZE		=> TAILLE,
 		ATTRS		=> (others => FALSE),						--| PAS D'ATTRIBUTS, LE BLOC A ETE DEPLACE
-		ESPACE_VIDE	=> BLK(B).ESPACE_VIDE,						--| REPORTER
-		Z		=> BLK(B).Z,							--| REPORTER
+                    ESPACE_VIDE	=> 0,
+                    Z		=> Z,
 		H_NEXT_FREE	=> null,								--| PAS DE REFERENCE A UN PTR MAITRE NI A UNE LISTE DE PM LIBRES
 		ADATA		=> NULL_ADDRESS							--| PAS DE DONNEES SOUS PTR MAITRE
 		);
@@ -534,29 +586,23 @@ TRAITEFRONT:
       CUMUL := CUMUL + TAILLE;									--| ACCUMULER LA TAILLE DEGAGEE
       BLK(B).PHY_HSIZE := CUMUL;									--| LA BASE ENGLOBE TOUTE CETTE PLACE
     end if;
-   
+    RECADRE_IALLOC( Z, B, B + CUMUL );									--| LOT 6A : UN BLOC DEPLACE PEUT AVOIR ETE POSE DEVANT LE FRONT, DANS
+												--| UN TROU QUE LA BASE VIENT D'ENGLOBER : IALLOC Y POINTAIT ENCORE, ET
+												--| LE DEPLACEMENT SUIVANT ALLOUAIT DANS LA BASE (BLOCS SUPERPOSES)
+
 	--| SORTIE NORMALE DE LA BOUCLE
     exit when CUMUL >= REQUIS;									--| SORTIE AVEC SUCCES DE LA BOUCLE DE DEGAGEMENT DE BLOCS : ASSEZ DE PLACE
     F := F + TAILLE;										--| SI LA PLACE EST INSUFFISANTE, MONTER LE FRONT ET LE TRAITER
   end loop TRAITEFRONT;
-												--| ON EST SORTI AVEC ASSEZ DE PLACE DEGAGEE
-  if (BLK(B).TYP = FIX_BLK) then
-    BLK(B) := (
-		TYP		=> FREE_BLK,							--| LE BLOC DE BASE EST DECLARE LIBRE
-		PHY_HSIZE		=> BLK(B).PHY_HSIZE,						--| REPORTER
-		ATTRS		=> (others => FALSE),						--| SANS ATTRIBUTS
-		ESPACE_VIDE	=> 0,								--| SANS ESPACE VIDE D'AJUSTEMENT
-		Z		=> null,								--| N'AYANT PLUS DE ZONE MENTIONNEE
-		H_NEXT_FREE	=> null,								--| PAS DE REFERENCE A UN PTR MAITRE NI A UNE LISTE DE PM LIBRES
-		ADATA		=> NULL_ADDRESS							--| PAS DE DONNEES SOUS PTR MAITRE
-		);
-  end if;												--| POUR FINIR, SI LA BASE A ETE IMMOBILISEE, ON LA LIBERE DANS TOUS LES CAS (SUCCES OU ECHEC)
 
+  LIBERE_LA_BASE;											--| ON EST SORTI AVEC ASSEZ DE PLACE DEGAGEE
   BF := F;											--| BLOC FRONTAL A RETOURNER
   return;
-      
-<<ECHEC>>  B:= 0; BF := F + BLK(F).PHY_HSIZE;			--| SINON, LE DEGAGEMENT A ECHOUE, INDIQUER L'ECHEC EN NILANT LA BASE ET RETOURNER LE FRONT MONTE
-     
+
+<<ECHEC>>
+  LIBERE_LA_BASE;
+  B:= 0; BF := F + BLK(F).PHY_HSIZE;									--| SINON, LE DEGAGEMENT A ECHOUE, INDIQUER L'ECHEC EN NILANT LA BASE ET RETOURNER LE FRONT MONTE
+
 end DEGAGE_LES_MOBILES;
 --|-------------------------------------------------------------------------------------------------
 procedure FREEPM ( Z :ZONE; IPMX :in out IHDR ) is			--| INSERE UN POINTEUR MAITRE DANS LA LISTE DES LIBRES
@@ -584,6 +630,7 @@ begin
   NB_BITS := S_IN_BITS( SHDRS(N_PM) );				--| TAILLE A RESRV_MEM POUR LE BLOC DE PM
   RESRV_MEM ( NB_BITS, Z );				--| FAIRE UNE RESERVE BASSE POUR UN BLOC FIXE DEFINITIVEMENT
   IPMX := ALLOCATION_DE_BLOC ( NB_BITS, null, Z );			--| FAIRE L'ALLOCATION DU BLOC (EXCEPTION MEMORY_FULL SI ECHEC)
+  if IPMX = 0 then ERREUR( MEMORY_FULL ); end if;								--| LOT 6A : C'EST FAIT (FREEPM( Z, 0 ) : CONSTRAINT_ERROR)
   loop					--| CHAINER LES NOUVEAUX POINTEURS LIBRES
     FREEPM ( Z, IPMX ); IPMX := IPMX + SHDRS(1); N_PM := N_PM-1;
     exit when N_PM = 0;
@@ -609,7 +656,7 @@ is
   HEAP_SSIZE		: constant SHDRS	:= S_IN_HDRS( HEAP_SIZE + 2 * BP_HDR_SBYTES -1 );			--| NOMBRE D'ENTETES DANS LE TAS POUR ASSURER LA SBYTES DEMANDEE
   STACK_SSIZE		: constant SHDRS	:= S_IN_HDRS( STACK_SIZE + BP_HDR_SBYTES -1 );			--| NOMBRE D'ENTETES DANS LA PILE
   TOTAL_SSIZE		: constant SHDRS	:= HEAP_SSIZE + STACK_SSIZE;					--| NOMBRE TOTAL D'ENTETES DANS LA ZONE (ARRONDI VERS LE HAUT A UN NOMBRE ENTIER DE BP_HDR_SBYTES)
-  USABLE			: constant SBYTES	:= S_IN_BYTES( HEAP_SSIZE - 2 );				--| SBYTES DISPONIBLE EN UNITES DE STOCKAGE (ENTETES DES BLOCS FIXES RETIREES)
+  USABLE			: constant SBYTES	:= S_IN_BYTES( HEAP_SSIZE - 1 );				--| LOT 6A : LA TAILLE PHYSIQUE DU BLOC LIBRE INITIAL (CBFREE COMPTE LES BLOCS LIBRES EN-TETES COMPRISES)
       
   subtype NEW_ZONE_REC	is ZONE_REC( IHDR(TOTAL_SSIZE) );						--| DEFINITION DU TYPE CORRESPONDANT A LA ZONE CREEE
   NB_BITS			: constant LONG	:= NEW_ZONE_REC'SIZE;					--| TAILLE DE CETTE ZONE EN BITS
@@ -621,6 +668,7 @@ begin
 
   RESRV_MEM( NB_BITS, CUR_ZONE );									--| FAIRE UNE RESERVE BASSE POUR UN BLOC FIXE DEFINITIVEMENT
   IZ     := ALLOCATION_DE_BLOC( NB_BITS, null, CUR_ZONE );							--| FAIRE L'ALLOCATION DU BLOC FIXE POUR CETTE ZONE
+  if IZ = 0 then ERREUR( MEMORY_FULL ); end if;								--| LOT 6A
   NLLE_Z := EN_ZONE( CUR_ZONE.all.CZ( IZ )'ADDRESS );							--| CONVERTIR L'ADRESSE DU BLOC DE DONNEES EN ACCES DE ZONE
 
   declare
@@ -673,8 +721,8 @@ end	NEW_ZONE;
 --|		PROCEDURE VERIF_Z			--| VERIFIE QUE Z POINTE BIEN UNE ZONE EN REGARDANT S'IL Y A BIEN UN INDICE DE BLOC FIXE DE FIN CE DERNIER POINTANT LA ZONE
 procedure VERIF_Z( Z :ZONE ) is
 begin 
-  if Z /= Z.all.CZ( Z.all.EZ.ILIMIT ).Z then								--| ASSURER QUE LE BLOC DE FIN DE ZONE CONTIENT BIEN UNE REFERENCE A LA MEME ZONE
-    ERR := BAD_ZONE;										--| SINON, Z N'ET PAS UNE ZONE OU EST DEVENUE ANORMALE (BLOC DE FIN RATISSE)
+  if Z = null or else Z /= Z.all.CZ( Z.all.EZ.ILIMIT ).Z then						--| ASSURER QUE LE BLOC DE FIN DE ZONE CONTIENT BIEN UNE REFERENCE A LA MEME ZONE
+    ERREUR( BAD_ZONE );										--| SINON, Z N'ET PAS UNE ZONE OU EST DEVENUE ANORMALE (BLOC DE FIN RATISSE)
   end if;
 end;
 --|-------------------------------------------------------------------------------------------------
@@ -683,9 +731,14 @@ procedure VERIF_BLK_Z( H :A_BP_HDR; ADATA :PTR; Z :in out ZONE ) is						--| !!!
   AB		: A_BP_HDR	:= HDR_OF_PTR( ADATA );						--| POINTER L'ENTETE DU BLOC DONT LES DONNEES SONT POINTEES PAR LE PTR ADATA
   G		: HDR_TYP		:= AB.all.TYP;							--| PRENDRE SON.TYP
 begin
-  if G = FREE_BLK then ERR := BLK_IS_FREE;								--| LE BLOC NE DOIT PAS ETRE LIBRE
-  elsif G = FIX_BLK then Z := AB.all.Z;									--| RETIRER LE POINTEUR DE ZONE DU BLOC FIXE
-  else Z := H.all.Z;										--| RETIRER LE POINTEUR DE ZONE DU POINTEUR MAITRE
+  if G = FREE_BLK then ERREUR( BLK_IS_FREE );								--| LE BLOC NE DOIT PAS ETRE LIBRE
+  elsif H = null then										--| LOT 6A : UN POINTEUR DESIGNE UN BLOC FIXE
+    if G /= FIX_BLK then ERREUR( NO_FIX_BLK ); end if;
+    Z := AB.all.Z;											--| RETIRER LE POINTEUR DE ZONE DU BLOC FIXE
+  else												--| LOT 6A : ET UNE POIGNEE, LE BLOC RELOGEABLE QUI EST LE SIEN
+    if G /= REL_BLK then ERREUR( NO_REL_BLK ); end if;
+    if AB.all.H_NEXT_FREE /= H then ERREUR( NOT_IN_ZONE ); end if;
+    Z := H.all.Z;											--| RETIRER LE POINTEUR DE ZONE DU POINTEUR MAITRE
   end if;
   VERIF_Z( Z );											--| VERIFIER LA ZONE VERS LAQUELLE ON POINTE AINSI
 end;
@@ -771,9 +824,10 @@ begin
 		ADATA		=> NULL_ADDRESS							--| PAS DE DONNEES
 		);										--| REMPLIR LE POINTEUR MAITRE
   Z.all.EZ.CHDLS := Z.all.EZ.CHDLS + 1;									--| UNE POIGNEE DE PLUS
-  return TO_HDL( H );										--| ON RETOURNE LE POINTEUR D ENTETE SOUS FORME DE HDL (ACCES PTR)
 
-  if DEBUG then VALIDATION_ZONE( CUR_ZONE, "NEW_EMPTY_HANDLE SORTIE" ); end if;
+  if DEBUG then VALIDATION_ZONE( CUR_ZONE, "NEW_EMPTY_HANDLE SORTIE" ); end if;					--| LOT 6A : AVANT LE RETURN (ELLE ETAIT APRES, JAMAIS FAITE)
+
+  return TO_HDL( H );										--| ON RETOURNE LE POINTEUR D ENTETE SOUS FORME DE HDL (ACCES PTR)
 
 end	NEW_EMPTY_HANDLE;
 	--------------------------------------------------------------------------------------------------------------
@@ -803,7 +857,8 @@ begin
 		);
     Z.all.EZ.H_LIBRE := ABP;										--| RANGER LE POINTEUR MAITRE TERMINER LE RECHAINAGE
     Z.all.EZ.CHDLS:= Z.all.EZ.CHDLS - 1;								--| UNE POIGNEE DE MOINS (LA VIDE INUTILEMENT ALLOUEE)
-    return null;											--| RETOURNER UN POINTEUR VIDE
+    ERREUR( MEMORY_FULL );										--| LOT 6A : STORAGE_ERROR (LA POIGNEE NULLE RENDUE N'ETAIT TESTEE
+												--| NULLE PART : L'APPELANT LA DEREFERENCAIT)
   end if;
 
   if DEBUG then VALIDATION_ZONE( CUR_ZONE, "NEW_HANDLE SORTIE" ); end if;
@@ -818,6 +873,7 @@ end	NEW_HANDLE;
 is
   ADATA		: PTR		:= H.all.ADATA;
 begin
+  if H.all.TYP /= MAST then ERREUR( HDL_IS_NIL ); end if;							--| LOT 6A : POIGNEE DEJA DETRUITE (SON MAITRE EST LIBRE)
   if (ADATA = NULL_ADDRESS) or else H.all.ATTRS( INROM ) then Z := H.all.Z;					--| POIGNEE VIDE OU BLOC DE ROM, RETOURNER LA ZONE CONTENUE DANS LE CHAMP ZP DU POINTEUR MAITRE
   else VERIF_BLK_Z( H, ADATA, Z );									--| S'IL Y A EFFECTIVEMENT DES DONNEES POINTEES, VERIFIER LE CHAINAGE DU BLOC VERS LA ZONE AINSI QUE CETTE DERNIERE
   end if;
@@ -862,7 +918,7 @@ begin
     ABP.all.ADATA := NULL_ADDRESS; ABP.all.ATTRS( INROM ) := FALSE;						--| METTRE UN POINTEUR NIL ET ENLEVER LA MENTION BLOC DE ROM
     return;
   end if;
-  if ABP.all.ATTRS( LOCKED ) then ERR := BLK_IS_LOCKED; end if;						--| ENSUITE : SI LA POIGNEE EST.LOCKED, ON NE PEUT LA VIDER
+  if ABP.all.ATTRS( LOCKED ) then ERREUR( BLK_IS_LOCKED ); end if;						--| ENSUITE : SI LA POIGNEE EST.LOCKED, ON NE PEUT LA VIDER
   DETRUIRE_BLK( ABP.all.ADATA, Z ); ABP.all.Z := Z;							--| DETRUIRE LE BLOC ET MENTIONNER LA ZONE DANS ZONESAVE
   ABP.all.ADATA := NULL_ADDRESS;
 
@@ -907,7 +963,16 @@ function GET_HANDLE_SIZE ( H :HDL ) return SBYTES is
   ABP	:A_BP_HDR	:= TO_A_BP_HDR ( H );
   Z	:ZONE;
 begin
-  if ABP = null then ERR := NO_REL_BLK; end if;			--| EXCEPTION SI POINTEUR NIL
+  if ABP = null then ERR := HDL_IS_NIL; return 0; end if;							--| LOT 6A : POIGNEE NULLE OU VIDE : TAILLE NULLE, COMME GETHANDLESIZE
+  if ABP.all.ADATA = NULL_ADDRESS then return 0; end if;							--| (ON LISAIT UNE EN-TETE A L'ADRESSE -32 : VIOLATION D'ACCES)
+  if ABP.all.ATTRS( INROM ) then									--| LOT 6A : UNE RESSOURCE DE LA ROM : SA LONGUEUR PRECEDE SES DONNEES
+    declare											--| (IL N'Y A PAS D'EN-TETE DE BLOC)
+      LONGUEUR	: LONG;
+      for LONGUEUR use at OFFSET_ADDRESS( ABP.all.ADATA, -INT( LONG'SIZE / STORAGE_UNIT ) );
+    begin
+      return SBYTES( LONGUEUR );
+    end;
+  end if;
   VERIF_BLK_Z ( ABP, ABP.all.ADATA, Z );			--| VERIFIER
   return SBYTES( BLK_USED_SIZE( ABP.all.ADATA ) / STORAGE_UNIT );		--| RETOURNER LA TAILLE UTILE
 end GET_HANDLE_SIZE;
@@ -926,27 +991,48 @@ procedure SET_SIZE ( Z :ZONE; ADATA :PTR; ABP :A_BP_HDR; NB_BITS :LONG ) is					
   function TO_ADDRESS	is new UNCHECKED_CONVERSION( A_BP_HDR, ADDRESS );
   OFS			: INT			:= DIFF_ADDRESS( TO_ADDRESS(AEB) , BLK(1)'ADDRESS );
   IB			: IHDR			:= IHDR( OFS / (BP_HDR'SIZE/STORAGE_UNIT) + 1 );		--| CALCUL DE L'INDICE DE L'ENTETE DE BLOC
-     
-begin
-  if INCREASE = 0 then return; end if;									--| IL N'Y A QUELQUE CHOSE A FAIRE QUE SI LES TAILLES UTILES DE BLOC DIFFERENT
-         
---|	LE BLOC A RETAILLER DOIT ETRE RETRECI (CAS SIMPLE)
-  if INCREASE < 0 then
-    BLK( IB ).PHY_HSIZE := T_DEMANDEE;									--| MARQUER LA PARTIE BASSE DE TAILLE TPR
-    BLK( IB + T_DEMANDEE ) := (
-			TYP		=> FREE_BLK,						--| MARQUER LE BLOC LIBRE RESTANT
-			PHY_HSIZE		=> -INCREASE,
+  VIDE			: constant UBYTE		:= UBYTE( S_IN_BYTES( T_DEMANDEE - 1 ) - S_IN_BYTES( NB_BITS ) );	--| LOT 6A : LE VIDE DE FIN DE LA NOUVELLE TAILLE (ESPACE_VIDE N'ETAIT
+												--| PAS MIS A JOUR : GET_HANDLE_SIZE RENDAIT L'ANCIENNE TAILLE)
+  procedure LIBRE ( I :IHDR; T :SHDRS ) is								--| LOT 6A : ECRIRE UN BLOC LIBRE COMPLET
+  begin
+    BLK( I ) := (
+                              TYP		=> FREE_BLK,
+                              PHY_HSIZE		=> T,
 			ATTRS		=> (others => FALSE),
 			ESPACE_VIDE	=> 0,
 			Z		=> null,
 			H_NEXT_FREE	=> null,
 			ADATA		=> NULL_ADDRESS
                   		);
-    UPD_FREE_BYTES ( Z, -INCREASE );									--| MENTIONNER LES OCTETS LIBERES
+  end LIBRE;
 
-    return;											--| FINIR
+  procedure AGRANDIT_SUR_PLACE ( LIBRE_DERRIERE :SHDRS ) is							--| LOT 6A : LE BLOC PREND INCREASE ENTETES DU LIBRE QUI LE SUIT
+  begin
+    BLK( IB ).PHY_HSIZE := T_DEMANDEE;
+    BLK( IB ).ESPACE_VIDE := VIDE;
+    if LIBRE_DERRIERE > INCREASE then
+      LIBRE( IB + T_DEMANDEE, LIBRE_DERRIERE - INCREASE );							--| LE BLOC LIBRE RESTANT
+    end if;
+    UPD_FREE_BYTES ( Z, -INCREASE );									--| CBFREE : LA PLACE PRISE, ET ELLE SEULE
+  end AGRANDIT_SUR_PLACE;
+
+  procedure PLEIN is										--| LOT 6A : ECHEC SIGNALE (IL ETAIT MUET : L'APPELANT ECRIVAIT
+  begin												--| ALORS AU DELA DE SON BLOC)
+    GZ_ROOT_HDL := null; GZ_ROOT_PTR := NULL_ADDRESS;
+    ERREUR( MEMORY_FULL );
+  end PLEIN;
+
+begin
+  if INCREASE <= 0 then										--| LOT 6A : MEME TAILLE PHYSIQUE OU RETRECISSEMENT (CAS SIMPLE)
+    if INCREASE < 0 then
+      BLK( IB ).PHY_HSIZE := T_DEMANDEE;								--| LA PARTIE BASSE GARDE LE BLOC
+      LIBRE( IB + T_DEMANDEE, -INCREASE );								--| LE BLOC LIBRE RESTANT
+      UPD_FREE_BYTES ( Z, -INCREASE );									--| MENTIONNER LES OCTETS LIBERES
+    end if;
+    BLK( IB ).ESPACE_VIDE := VIDE;
+    return;
   end if;
-         
+
 --|	LE BLOC A RETAILLER DOIT ETRE AGRANDI (CAS PLUS COMPLEXE)
 
   GZ_ROOT_HDL := TO_HDL ( ABP );				--| CONSERVER LES POINTEURS DE POIGNEE ET DATA A NE PAS BOUGER POUR LE CAS OÙ L'ON DEPLACERAIT DES BLOCS
@@ -962,45 +1048,31 @@ ETENDRE_SUR_LIBRE:
       FREE_AFTER	:SHDRS	:= 0;			--| TAILLE REPEREE LIBRE DERRIERE LE BLOC A AGRANDIR MISE A 0
       FRONT	:IHDR	:= BASE;
     begin
-               
+
       while BLK( FRONT ).TYP = FREE_BLK loop			--| SI LE BLOC DE FRONT EST LIBRE
         FREE_AFTER := FREE_AFTER + BLK( FRONT ).PHY_HSIZE;			--| CUMULER
         BLK( BASE ).PHY_HSIZE := FREE_AFTER;			--| RETAILLER LE BLOC DE BASE
         FRONT := BASE + FREE_AFTER;
       end loop;
-               
+      RECADRE_IALLOC( Z, IB, FRONT );									--| LOT 6A : LES LIBRES SONT FUSIONNES, LE BLOC VA PEUT-ETRE LES PRENDRE
+
       TO_FIND := INCREASE - FREE_AFTER;				--| COMBIEN A TROUVER ENCORE ?
-               
+
       if FREE_AFTER >= INCREASE then				--| PLUS RIEN A TROUVER, IL N'Y A PAS BESOIN DE RECULER LE BLOC
-        BLK(IB).PHY_HSIZE := T_DEMANDEE;			--| MARQUER LA PARTIE BASSE DE TAILLE TPR
-        if FREE_AFTER > INCREASE then				--| SI NECESSAIRE
-          BLK(IB + T_DEMANDEE):= (				--| MARQUER LE BLOC LIBRE RESTANT
-	TYP	=> FREE_BLK,
-	PHY_HSIZE	=> FREE_AFTER - INCREASE,
-	ATTRS	=> (others => FALSE),
-	ESPACE_VIDE	=> 0,
-	Z	=> null,
-	H_NEXT_FREE	=> null,
-	ADATA	=> NULL_ADDRESS
-	);
-        end if;
-                  
-        UPD_FREE_BYTES ( Z, -INCREASE );			--| MENTIONNER LES OCTETS LIBERES
-        GZ_ROOT_HDL := null;				--| PLUS DE HDL
-        GZ_ROOT_PTR := NULL_ADDRESS;				--| NI DE ADR A NE PLUS BOUGER
-                  
-        return;					--| TERMINER
+        AGRANDIT_SUR_PLACE( FREE_AFTER );
+        goto FIN;
       end if;
 
     end;
 
     if (ABP = null) or else ABP.all.ATTRS( LOCKED ) then goto DEGAGER_DERRIERE; end if;	--| BLOC FIXE OU MOBILE VERROUILLE : ON VA ESSAYER DE DEPLACER DES BLOCS DERRIERE
-            
+
 --|	LE BLOC EST MOBILE ET PAS VERROUILLE, ESSAYER DE PRENDRE DE LA PLACE DEVANT, TENTER DE TROUVER UN TROU DEVANT PAR ASSOCIATION DE BLOC LIBRES
     declare
       BL	:IHDR	:= 1;			--| INDICE TOUT AU DEBUT
       FL	:IHDR;
       FREE_BEFORE	:SHDRS;
+      DEBUT	:IHDR;										--| LOT 6A : LE DEBUT DU TROU DEVANT
     begin
 
 CONCAT_LIBRES:
@@ -1029,30 +1101,28 @@ CUMUL_LIBRES:					--| ON A TROUVE UN BLOC LIBRE
         exit when FL = IB;				--| LE FRONT LIBRE A RENCONTRE LE BLOC A AGRANDIR
         BL := FL;					--| MONTER BL SUR FL
       end loop CONCAT_LIBRES;				--| ET REBOUCLER POUR TROUVER UN LIBRE
-               
+
       if FREE_BEFORE >= TO_FIND then				--| SI LA TAILLE ALIGNEE DEVANT EST SUFFISANTE
       --|	IL Y A ASSEZ DE PLACE LIBRE DEVANT (AJOUTEE A LA PLACE LIBRE DERRIERE)
+        DEBUT := BL;
         if FREE_BEFORE > TO_FIND then				--| S'IL RESTE DE QUOI FAIRE UN BLOC LIBRE DEVANT LE RECUL
           FREE_BEFORE := FREE_BEFORE - TO_FIND;			--| CALCULER LA TAILLE DU BLOC LAISSE LIBRE EN BAS
           BLK(BL).PHY_HSIZE := FREE_BEFORE;			--| ET LE RETAILLER
           BL := BL + FREE_BEFORE;				--| MONTER BL A L'EMPLACEMENT CHOISI
         end if;
-                  
+
             --|	ON RECULE LE BLOC MOBILE NON VERROUILLE (CE QUI LAISSERA LA PLACE JUSTE DESIREE DERRIERE)
         ABP.all.ADATA := PTR(Z.all.CZ( BL + SHDRS(1) )'ADDRESS);		--| POINTER SUR LE NOUVEAU DEBUT DE BLOC
-        if Z.all.EZ.IALLOC = IB then				--| SI L'ALLOC POINTAIT LE BLOC EN TRAITEMENT
-          Z.all.EZ.IALLOC:= BL;				--| RAMENER LE ALLOCPTR SUR LE NOUVEAU DEBUT DE BLOC
-        end if;
         BLOCK_MOVE ( Z, IB, BL, T_ACTUELLE );			--| DESCENDRE LE BLOC A RETAILLER
         BLK(BL).PHY_HSIZE := T_DEMANDEE;			--| CHANGER SA TAILLE
-        GZ_ROOT_HDL := null;				--| PLUS DE HDL
-        GZ_ROOT_PTR := NULL_ADDRESS;				--| NI DE ADR A NE PLUS BOUGER
-                  
-        return;					--| TERMINER
+        BLK(BL).ESPACE_VIDE := VIDE;									--| LOT 6A
+        UPD_FREE_BYTES ( Z, -INCREASE );								--| LOT 6A : LA PLACE PRISE N'ETAIT PAS DECOMPTEE
+        RECADRE_IALLOC( Z, DEBUT, BL + T_DEMANDEE );							--| LOT 6A : IALLOC SUR L'ANCIEN BLOC OU LE LIBRE PRIS DERRIERE
+        goto FIN;
       end if;
     end;
   end ETENDRE_SUR_LIBRE;
-            
+
 --|	TENTER D'ALLONGER LE BLOC A ETENDRE VERS LES ADRESSES SUPERIEURES
 
 <<DEGAGER_DERRIERE>>				--| IL Y A ASSEZ D'ESPACE LIBRE OU BIEN ON ESSAYE DE DEGAGER DE L'ESPACE DERRIERE
@@ -1060,90 +1130,52 @@ CUMUL_LIBRES:					--| ON A TROUVE UN BLOC LIBRE
 DEGAGEMENT_ARRIERE:
   declare
     IFR	:IHDR	:= IB + T_ACTUELLE;			--| POINTER LE PREMIER BLOC SUIVANT CELUI RETAILLE
+    IFM	:IHDR;
+    VERROU	:BOOLEAN	:= FALSE;
   begin
+    if ABP /= null then VERROU := ABP.all.ATTRS(LOCKED); ABP.all.ATTRS(LOCKED) := TRUE; end if;			--| S IL EST MOBILE VERROUILLER LE BLOC A RETAILLER POUR NE PAS LE BOUGER PENDANT LE DEGAGEMENT
+    DEGAGE_LES_MOBILES ( IFR, IFM, INCREASE, Z );								--| ON DEGAGE AU DESSUS PAR CUMUL LIBRE OU DEPLACEMENT DE BLOCS MOBILES (SI LE REQUIS EST <0 PAS DE PB, LE BLOC VIDE DE DERRIERE EST PRIS)
+    if ABP /= null then ABP.all.ATTRS(LOCKED) := VERROU; end if;						--| S IL ETAIT MOBILE REMETTRE L ETAT DE VERROUILLAGE
+    if IFR /= 0 then										--| DEGAGEMENT DERRIERE REUSSI : UN LIBRE D'AU MOINS INCREASE ENTETES
+      AGRANDIT_SUR_PLACE( BLK( IFR ).PHY_HSIZE );								--| LOT 6A : CBFREE PERDAIT T_DEMANDEE AU LIEU D'INCREASE
+      RECADRE_IALLOC( Z, IB, IFR + SHDRS(1) );
+      goto FIN;
+    end if;
+  end DEGAGEMENT_ARRIERE;
 
-    declare
-      VERROU	:BOOLEAN	:= FALSE;
-    begin   
-      if ABP /= null then VERROU := ABP.all.ATTRS(LOCKED); ABP.all.ATTRS(LOCKED) := TRUE; end if;	--| S IL EST MOBILE VERROUILLER LE BLOC A RETAILLER POUR NE PAS LE BOUGER PENDANT LE DEGAGEMENT
-      declare
-        IFM	:IHDR;
-      begin
-        DEGAGE_LES_MOBILES ( IFR, IFM, INCREASE, Z );			--| ON DEGAGE AU DESSUS PAR CUMUL LIBRE OU DEPLACEMENT DE BLOCS MOBILES (SI LE REQUIS EST <0 PAS DE PB, LE BLOC VIDE DE DERRIERE EST PRIS)
-      end;
-      if ABP /= null then ABP.all.ATTRS(LOCKED) := VERROU; end if;		--| S IL ETAIT MOBILE REMETTRE L ETAT DE VERROUILLAGE
-    end;
-
-    if IFR = 0 then					--| PAS DE BLOC DEGAGE SATISFAISANT
 --|	DEGAGEMENT DERRIERE ECHOUE
-      if (ABP = null) or else ABP.all.ATTRS(LOCKED) then			--| LE BLOC EST FIXE OU MOBILE MAIS VERROUILLE
-        GZ_ROOT_HDL := null; GZ_ROOT_PTR := NULL_ADDRESS;			--| PLUS DE HDL ET DE ADR A NE PLUS BOUGER
-        ERR := MEMORY_FULL;				--| RENDRE L'ERREUR ET TERMINER
-        return;
-      end if;
+  if (ABP = null) or else ABP.all.ATTRS(LOCKED) then							--| LE BLOC EST FIXE OU MOBILE MAIS VERROUILLE
+    PLEIN;
+  end if;
 
 --|	LE BLOC EST MOBILE NON VERROUILLE PAS D'AUTRE SOLUTION QUE DE FAIRE UNE REALLOCATION AILLEURS
 REALLOUER:       
-      declare
-        P		: BOOLEAN		:= ABP.all.ATTRS(PURGEABLE);		--| CONSERVER LES QUALITES DU PM CONCERNE (ON VA LES MODIFIER TEMPORAIREMENT)
-        OFS	: INT		:= DIFF_ADDRESS( ABP.all.ADATA , Z.all.CZ(1)'ADDRESS );
-        IDATA_SRC	: IHDR		:= IHDR( OFS / (BP_HDR'SIZE/STORAGE_UNIT) + 1 );
-        IDATA_DST	: IHDR;
-      begin
-        ABP.all.ATTRS(PURGEABLE) := FALSE;			--| LE BLOC EST MOBILE, S'IL EST PURGEABLE LE METTRE EN NON PURGEABLE (ON VA TENTER DE LE METTRE AILLEURS)
-        ABP.all.ATTRS(LOCKED) := TRUE;				--| LE VERROUILLER POUR QU'IL NE PARTE PAS LORS DE L'ALLOCATION
-        IDATA_DST := ALLOCATION_DE_BLOC ( NB_BITS, ABP, Z );
-        if IDATA_DST /= 0 then				--| SI L'ALLOCATION A REUSSI
-          BLOCK_MOVE ( Z, IDATA_SRC, IDATA_DST, T_ACTUELLE-1 );		--| TRANFERER LES DONNEES AU DESSUS DE L'ENTETE
-          BLK(IB) := (				--| LIBERER L'ANCIEN BLOC
-                              TYP		=> FREE_BLK,
-                             	PHY_HSIZE		=> BLK(IB).PHY_HSIZE,
-                             	ATTRS		=> (others => FALSE),
-                             	ESPACE_VIDE	=> 0,
-                             	Z		=> null,
-                             	H_NEXT_FREE	=> null,
-                             	ADATA		=> NULL_ADDRESS
-                              	);
-        else
-          ERR := MEMORY_FULL;				--| RENDRE UNE ERREUR
-        end if;
-        ABP.all.ATTRS(PURGEABLE) := P;				--| METTRE A JOUR LE PM
-        ABP.all.ATTRS(LOCKED) := FALSE;				--| DEVERROUILLER
-      end REALLOUER;
-
-    else
---|	DEGAGEMENT DERRIERE REUSSI
-
-      BLK( IB ).PHY_HSIZE := T_DEMANDEE;			--| MARQUER LA PARTIE BASSE DE TAILLE TPR
-      declare
-        TEST : SHDRS	:= BLK(IFR).PHY_HSIZE;
-      begin
-        if BLK(IFR).PHY_HSIZE > INCREASE then			--| S'IL EN RESTE
-          BLK( IB + T_DEMANDEE ) := (				--| MARQUER LE BLOC LIBRE RESTANT
-	TYP	=> FREE_BLK,              
-	PHY_HSIZE	=> BLK(IFR).PHY_HSIZE - INCREASE,
-	ATTRS	=> (others => FALSE),
-	ESPACE_VIDE	=> 0,
-	Z	=> null,
-	H_NEXT_FREE	=> null,
-	ADATA	=> NULL_ADDRESS
-	);
-        end if;
-      end;
-      UPD_FREE_BYTES ( Z, -T_DEMANDEE );			--| MENTIONNER LES OCTETS PRIS
+  declare
+    ATTRS	      : constant HDL_ATTRS  := ABP.all.ATTRS;							--| LOT 6A : TOUS LES ATTRIBUTS SONT RENDUS TELS QUELS
+    IDATA_SRC   : constant IHDR       := IB + SHDRS(1);
+    IDATA_DST   : IHDR;
+  begin
+    ABP.all.ATTRS(LOCKED) := TRUE;									--| LE VERROUILLER POUR QU'IL NE PARTE PAS LORS DE L'ALLOCATION
+    IDATA_DST := ALLOCATION_DE_BLOC ( NB_BITS, ABP, Z );
+    ABP.all.ATTRS := ATTRS;
+    if IDATA_DST = 0 then
+      PLEIN;											--| LOT 6A : LE BLOC RESTE TEL QUEL
     end if;
+    BLOCK_MOVE ( Z, IDATA_SRC, IDATA_DST, T_ACTUELLE-1 );							--| TRANFERER LES DONNEES AU DESSUS DE L'ENTETE
+    LIBRE( IB, T_ACTUELLE );										--| LIBERER L'ANCIEN BLOC
+    UPD_FREE_BYTES ( Z, T_ACTUELLE );									--| LOT 6A : SA PLACE EST LIBRE (ELLE N'ETAIT PAS COMPTEE)
+  end REALLOUER;
 
-    GZ_ROOT_HDL := null;				--| PLUS DE HDL
-    GZ_ROOT_PTR := NULL_ADDRESS;				--| NI DE ADR A NE PLUS BOUGER
-
-  end DEGAGEMENT_ARRIERE;
+<<FIN>>
+  GZ_ROOT_HDL := null;										--| PLUS DE HDL
+  GZ_ROOT_PTR := NULL_ADDRESS;									--| NI DE ADR A NE PLUS BOUGER
 
 end	SET_SIZE;
 	--------------------------------------------------------------------------------------------------------------
 
 
 					---------------
-	procedure				SET_HANDLE_SIZE			( H :in out HDL;
+          procedure				SET_HANDLE_SIZE			( H :HDL;
 									  NB_BITS :LONG )
 
 is
@@ -1153,25 +1185,25 @@ is
 begin
   if DEBUG then VALIDATION_ZONE( CUR_ZONE, "SET_HANDLE_SIZE ENTREE" ); end if;
 
-  if ABP = null then										--| SI LA POIGNEE EST NIL
-    H := NEW_HANDLE( NB_BITS );									--| LE SET_HANDLE_SIZE REVIENT A FAIRE UN NEW_HANDLE
-    return;											--| VITE FAIT
+  if ABP = null then										--| LOT 6A : POIGNEE NULLE : ERREUR (LE NEW_HANDLE FAIT ICI ETAIT PERDU,
+    ERREUR( HDL_IS_NIL );										--| H ETANT EN MODE IN DANS LA SPECIFICATION)
   end if;
   PROLOGUE_HDL( ABP, Z );										--| VERIFIER LE BLOC, RETOURNER L'ADRESSE DU MAITRE ET LA ZONE
-  if (ABP.all.ATTRS( LOCKED ) or else ABP.all.ATTRS( INROM )) then						--| PAS DE RETAILLE DES BLOCS ROM OU VERROUILLES
-    ERR := BLK_IS_LOCKED;
+  if ABP.all.ATTRS( INROM ) then									--| PAS DE RETAILLE DES BLOCS ROM ; UN BLOC VERROUILLE PEUT
+    ERREUR( BLK_IS_LOCKED );										--| CROITRE SUR PLACE (SET_SIZE)
   end if;
-         
-  declare
-    BLK		: CORPSZONE	renames Z.all.CZ;
-  begin
-   if ABP.all.ADATA = NULL_ADDRESS then									--| LA POIGNEE EST VIDE
-     IDATA := ALLOCATION_DE_BLOC( NB_BITS, ABP, Z );							--| TENTER D'ALLOUER LE BLOC DEMANDE
-     ABP.all.ADATA := PTR( BLK( IDATA )'ADDRESS );							--| SI ON A REUSSI, METTRE L'ADRESSE DE LA PARTIE DONNEES DANS LE ADATA DU MAITRE
-   else												--| LA POIGNEE N'EST PAS VIDE
-     SET_SIZE( Z, ABP.all.ADATA, ABP, NB_BITS );								--| LA RETAILLER
-   end if;
- end;
+
+  if ABP.all.ADATA = NULL_ADDRESS then									--| LA POIGNEE EST VIDE
+    declare
+      ATTRS	: constant HDL_ATTRS	:= ABP.all.ATTRS;						--| LOT 6A : GARDES (L'ALLOCATION LES REMET A FAUX)
+    begin
+      IDATA := ALLOCATION_DE_BLOC( NB_BITS, ABP, Z );							--| TENTER D'ALLOUER LE BLOC DEMANDE (QUI REMPLIT LE MAITRE)
+      ABP.all.ATTRS := ATTRS;
+    end;
+    if IDATA = 0 then ERREUR( MEMORY_FULL ); end if;							--| LOT 6A : (BLK( 0 ) : CONSTRAINT_ERROR)
+  else												--| LA POIGNEE N'EST PAS VIDE
+    SET_SIZE( Z, ABP.all.ADATA, ABP, NB_BITS );								--| LA RETAILLER
+  end if;
 
   if DEBUG then VALIDATION_ZONE( CUR_ZONE, "SET_HANDLE_SIZE SORTIE" ); end if;
 
@@ -1185,7 +1217,7 @@ function HANDLE_ZONE ( H :HDL ) return ZONE is
   Z	:ZONE;
   ABP	:A_BP_HDR	:= TO_A_BP_HDR ( H );
 begin
-  if ABP = null then ERR := NO_REL_BLK; end if;			--| SI LA POIGNEE EST NIL, UNE ERREUR SE PRODUIT
+  if ABP = null then ERREUR( HDL_IS_NIL ); end if;							--| SI LA POIGNEE EST NIL, UNE ERREUR SE PRODUIT
   PROLOGUE_HDL ( ABP, Z );				--| VERIFIER LE BLOC, RETOURNER L'APM ET LA ZONE
   return Z;					--| RETOURNER LA ZONE
 end HANDLE_ZONE;
@@ -1214,14 +1246,17 @@ procedure REALLOC_HANDLE ( H :HDL; NB_BITS :LONG ) is
   IB	:IHDR;
   ABP	:A_BP_HDR	:= TO_A_BP_HDR ( H );
 begin
-  if ABP = null then ERR := NO_REL_BLK; end if;			--| SI LA POIGNEE EST NIL, UNE ERREUR SE PRODUIT
+  if ABP = null then ERREUR( HDL_IS_NIL ); end if;							--| SI LA POIGNEE EST NIL, UNE ERREUR SE PRODUIT
   PROLOGUE_HDL ( ABP, Z );				--| VERIFIER LE BLOC, RETOURNER LA ZONE
   if ABP.all.ATTRS(LOCKED) or else ABP.all.ATTRS(INROM) then		--| POUR UNE POIGNEE POINTANT UN BLOC DE ROM OU.LOCKED
-    ERR := BLK_IS_LOCKED;				--| PAS DE REALLOCATION POSSIBLE
+    ERREUR( BLK_IS_LOCKED );										--| PAS DE REALLOCATION POSSIBLE
   end if;
-  if ABP.all.ADATA /= NULL_ADDRESS then DETRUIRE_BLK ( ABP.all.ADATA, Z ); end if;	--| S'IL EXISTE DES DONNEES DERRIERE, LES DETRUIRE
-  IB := ALLOCATION_DE_BLOC ( NB_BITS, ABP, Z );
-  ABP.all.ADATA := PTR( Z.all.CZ(IB)'ADDRESS );			--| TENTER D'ALLOUER LE BLOC DEMANDE
+  if ABP.all.ADATA /= NULL_ADDRESS then									--| S'IL EXISTE DES DONNEES DERRIERE, LES DETRUIRE
+    DETRUIRE_BLK ( ABP.all.ADATA, Z );
+    ABP.all.ADATA := NULL_ADDRESS;									--| LOT 6A : POIGNEE VIDE SI L'ALLOCATION ECHOUE (ELLE DESIGNAIT LE BLOC LIBERE)
+  end if;
+  IB := ALLOCATION_DE_BLOC ( NB_BITS, ABP, Z );								--| TENTER D'ALLOUER LE BLOC DEMANDE (QUI REMPLIT LE MAITRE)
+  if IB = 0 then ERREUR( MEMORY_FULL ); end if;								--| LOT 6A : (CZ( 0 ) : CONSTRAINT_ERROR)
 end REALLOC_HANDLE;
 --|#################################################################################################
    
@@ -1236,6 +1271,7 @@ function NEW_PTR ( NB_BITS :LONG; Z :ZONE:= GET_ZONE ) return PTR is
 begin
   RESRV_MEM ( NB_BITS, Z );				--| FAIRE UNE RESERVE BASSE POUR PLACER LE BLOC FIXE AUSSI BAS QUE POSSIBLE
   IB := ALLOCATION_DE_BLOC ( NB_BITS, null, Z );			--| ALLOUER LE BLOC DEMAND
+  if IB = 0 then ERREUR( MEMORY_FULL ); end if;								--| LOT 6A : (CZ( 0 ) : CONSTRAINT_ERROR)
   return PTR( Z.all.CZ(IB)'ADDRESS );
 end NEW_PTR;
 --|#################################################################################################
@@ -1253,7 +1289,7 @@ end DISPOS_PTR;
 function GET_PTR_SIZE ( P :PTR ) return LONG is
   Z	:ZONE;
 begin
-  if P = NULL_ADDRESS then ERR := NO_FIX_BLK; end if;			--| EXCEPTION SI POINTEUR NIL
+  if P = NULL_ADDRESS then ERREUR( NO_FIX_BLK ); end if;			--| EXCEPTION SI POINTEUR NIL
   VERIF_BLK_Z ( null, P, Z );				--| VERIFIER
   return BLK_USED_SIZE( P );				--| RETOURNER LA TAILLE UTILISEE
 end GET_PTR_SIZE;
@@ -1262,7 +1298,7 @@ end GET_PTR_SIZE;
 procedure SET_PTR_SIZE ( P :PTR; NB_BITS :LONG ) is
   Z	:ZONE;
 begin
-  if P = NULL_ADDRESS then ERR := NO_FIX_BLK; end if;			--| EXCEPTION SI POINTEUR NIL
+  if P = NULL_ADDRESS then ERREUR( NO_FIX_BLK ); end if;			--| EXCEPTION SI POINTEUR NIL
   VERIF_BLK_Z ( null, P, Z );				--| VERIFIER
   SET_SIZE ( Z, P, null, NB_BITS );				--| TENTER LA RETAILLE DE BLOC FIXE (ABP=NULL)
 end SET_PTR_SIZE;
@@ -1271,7 +1307,7 @@ end SET_PTR_SIZE;
 function PTR_ZONE ( P :PTR ) return ZONE is
   Z: ZONE;
 begin
-  if P = NULL_ADDRESS then ERR := NO_FIX_BLK; end if;			--| EXCEPTION SI POINTEUR NIL
+  if P = NULL_ADDRESS then ERREUR( NO_FIX_BLK ); end if;			--| EXCEPTION SI POINTEUR NIL
     VERIF_BLK_Z ( null, P, Z );				--| SINON, VERIFIER LE CHAINAGE DU BLOC VERS LA ZONE AINSI QUE CETTE DERNIERE
     return Z;					--| RETOURNER LA ZONE
 end PTR_ZONE;
@@ -1293,7 +1329,8 @@ function MAX_BLOCK ( Z :ZONE:= GET_ZONE ) return LONG is			--| RETOURNE LA TAILL
   GAIN	:SHDRS;
 begin
   GAIN_PAR_COMPACTION ( SHDRS'LAST, Z, IBV, FALSE, GAIN );			--| TESTER LE GAIN PAR COMPACTION AVEC UNE DEMANDE MAXIMALE
-  return S_IN_BITS( GAIN );
+  if GAIN = 0 then return 0; end if;
+  return S_IN_BITS( GAIN - 1 );									--| LOT 6A : LA TAILLE ALLOUABLE, SANS L'EN-TETE DU BLOC
 end MAX_BLOCK;
 --|#################################################################################################
 --|		PROCEDURE MAX_MEM
@@ -1302,7 +1339,7 @@ procedure MAX_MEM ( NB_BITS :out LONG; Z :ZONE:= GET_ZONE ) is		--| PLUS GRAND C
 begin
   GAIN_PAR_PURGE( SHDRS'LAST, TZ, INUTILE3, INUTILE2, TRUE, INUTILE1 );		--| PURGER LE TAS AU MAXIMUM
   GAIN_PAR_COMPACTION( SHDRS'LAST, TZ, INUTILE3, TRUE, GAIN );		--| COMPACTER LE TAS AU MAXIMUM, RETOURNER LA TAILLE DU PLUS GRAND BLOC CONTIGU
-  NB_BITS := S_IN_BITS( GAIN );
+  if GAIN = 0 then NB_BITS := 0; else NB_BITS := S_IN_BITS( GAIN - 1 ); end if;					--| LOT 6A : LA TAILLE ALLOUABLE
 end MAX_MEM;
 --|#################################################################################################
 --|		FUNCTION COMPACT_MEM
@@ -1312,7 +1349,8 @@ function COMPACT_MEM ( NB_BITS :LONG; Z :ZONE:= GET_ZONE ) return LONG is
   GAIN	:SHDRS;
 begin
   GAIN_PAR_COMPACTION ( REQUIS, Z, IBV, TRUE, GAIN ); 
-  return S_IN_BITS( GAIN );
+  if GAIN = 0 then return 0; end if;
+  return S_IN_BITS( GAIN - 1 );									--| LOT 6A : LA TAILLE ALLOUABLE
 end COMPACT_MEM;
 --|#################################################################################################
 --|		PROCEDURE RESRV_MEM
@@ -1344,6 +1382,8 @@ begin
     DEGAGE_LES_MOBILES ( B, F, HOLE_SIZE, Z );			--| ESSAYER DE DEGAGER AILLEURS LES RELOGEABLES OU DE PURGER LES BLOCS MOBILES
     if B = 0 then B := F; 
       goto CHERCHE_TROU; end if;				--| LE DEGAGEMENT A ECHOUE, ON RECOMMENCE AU FRONT MONTE PAR DEGAGELESMOBILES
+    Z.all.EZ.IALLOC := B;										--| LOT 6A : L'ALLOCATION QUI SUIT PARTIRA DE CE TROU BAS (ELLE PARTAIT
+												--| D'IALLOC, PEUT-ETRE PLUS HAUT : LE BLOC FIXE N'Y ALLAIT PAS)
     return;					--| ON A REUSSI A FAIRE LA RESERVE, TERMINER
   else F := F + BLK(F).PHY_HSIZE; 
     goto TRAITE_FRONT;				--| PAS ASSEZ D'ESPACE POTENTIEL, TRAITER LE BLOC DE FRONT SUIVANT
@@ -1522,7 +1562,7 @@ begin
 		PURGE_PROC	=> NULL_ADDRESS,							--| ROUTINE D'AVERTISSEMENT DE PURGE
 		ARGP		=> NULL_ADDRESS,							--| ROUTINE POUR GAGNER DE LA PLACE
 		CHDLS		=> 0,								--| NOMBRE DE HDL ALLOUEES
-		CBFREE		=> S_IN_BYTES( SHDRS( RAM.CZ'LENGTH ) ),				--| NOMBRE D'UNITES DE STOCKAGE LIBRES
+                    CBFREE		=> S_IN_BYTES( SHDRS( RAM.CZ'LAST ) - 1 ),				--| LOT 6A : LE BLOC LIBRE INITIAL (LE BLOC DE FIN EN EST RETIRE)
 		QUOTA		=> 32								--| NOMBRE DE POINTEURS MAITRES ALLOUES A CHAQUE REQUETE HDLSUPPLEMENTAIRES
  	           );
     RAM.CZ( 1 ) := (										--| TOUTE LES PLACES SAUF LA DERNIERE (FIXE DE FIN)

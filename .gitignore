@@ -11,6 +11,7 @@
 /test_kalinda
 /essai_catalogue_x86_64_X11
 /pose_appli_x86_64_X11
+/essai_memory
 
 #         APPLICATIONS CONSTRUITES PAR make_appli_x86_64_X11.sh (DEMONSTRATEUR 4)
 /appli_x86_64_X11/
