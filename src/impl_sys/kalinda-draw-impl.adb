@@ -307,6 +307,8 @@ separate ( KALINDA.DRAW )
   SOUS_CURSEUR			: BITS_PLANE(0..15,0..15);						--| RECOPIE DES PIXELS QUI SONT CACHES PAR LE CURSEUR
   CURSEUR_BITS			: BIT_MAP			:= ( LE_CURSEUR.DATA'ADDRESS, 2, ((0,0),(16,16)) );
   SOUS_CURS_BITS			: BIT_MAP			:= ( SOUS_CURSEUR'ADDRESS, 2, ((0,0),(16,16)) );
+  IMAGE_CURSEUR		  : BITS_PLANE( 0 .. 15, 0 .. 15 );						--| LOT 6F : LE CURSEUR POSE SUR CE QU'IL CACHE
+  IMAGE_BITS		  : BIT_MAP		  := ( IMAGE_CURSEUR'ADDRESS, 2, ( ( 0, 0 ), ( 16, 16 ) ) );
   CURSOR_RECT			: RECT;								--| RECTANGLE DELIMITANT LA PARTIE VISIBLE DU CURSEUR SUR L'IMAGE ET SUR LE MASQUE DE CE CURSEUR
   CURSOR_LOC			: POINT;								--| LES COORDONNEES ECRAN DU POINT GAUCHE HAUT DU RECTANGLE CURSEUR
   CURSOR_OBSCURED			: BOOLEAN			:= FALSE;					--| CURSEUR OBSCURCI (ObscureCursor) : CACHE JUSQU'A CE QUE LA
@@ -468,21 +470,23 @@ end V_PT;
 
 --______________________________________________________________________________________________________________________
 
-	procedure			INIT_PORT			( PORT :in out GRAF_PORT ) is
-
-  use GRAF_PORTS;
+procedure INIT_PORT ( PORT :in out GRAF_PORT ) is								--| LOT 6F : UN PORT QUI A DEJA SES REGIONS LES GARDE, REMISES AU
+  use GRAF_PORTS;											--| PORT_RECT (ELLES ETAIENT PERDUES, REMPLACEES PAR NULL)
+  VIS, CLIP		  : RGN_HDL		  := null;
 begin
   if PORT = null then										--| PAS DE PORT A INITIALISER
     PORT := GRAF_PORTS.NEW_HANDLE;									--| EN ALLOUER UN
     MEMORY.HLOCK( GRAF_PORTS.TO_HDL( PORT ) );								--| LOT 6B : VERROUILLE, IL NE BOUGERA PAS (DRAW LE RENOMME)
+  else
+    VIS := PORT.all.all.O.VIS_RGN; CLIP := PORT.all.all.O.CLIP_RGN;
   end if;
   PORT.all.all.NEXT := null;										--| PAS DE CHAINAGE DE L'OBJET PORT
   PORT.all.all.O :=	(
 		DEVICE		=> 0,
 		PORT_BITS		=> SCREEN_BITMAP,							--| ADRESSE D'UN PLAN IMAGE, ICI L'ECRAN
 		PORT_RECT		=> ( (0,0), SCREEN_BITMAP.BOUNDS.BOT_RIGHT ),				--| RECTANGLE DANS LEQUEL ON PEUT TRACER AU PORT
-		VIS_RGN		=> null,								--| PAS DE RESTRICTION DE VISIBILITE
-		CLIP_RGN		=> null,								--| PAS DE DECOUPE
+                    VIS_RGN		=> VIS,								--| NULLE : PAS DE RESTRICTION DE VISIBILITE
+                    CLIP_RGN		=> CLIP,								--| NULLE : PAS DE DECOUPE
 		BK_PAT		=> PAT_WHITE,							--| FOND BLANC
 		FILL_PAT		=> PAT_BLACK,							--| REMPLISSAGE NOIR
 		PN_STATE		=> (	PN_LOC	=> (0,0),						--| POSITION DE DEPART DE LA PLUME
@@ -501,6 +505,8 @@ begin
 		RGN_SAVE		=> null,
 		POLY_SAVE		=> null
 		);
+  if RGNS."/="( VIS, null ) then RECT_RGN( PORT.all.all.O.VIS_RGN, PORT.all.all.O.PORT_RECT ); end if;		--| LOT 6F
+  if RGNS."/="( CLIP, null ) then RECT_RGN( PORT.all.all.O.CLIP_RGN, PORT.all.all.O.PORT_RECT ); end if;
   SET_PORT( PORT );											--| EN FAIRE LE PORT COURANT
 
 end	INIT_PORT;
@@ -577,16 +583,10 @@ end	PORT_SIZE;
 
 --______________________________________________________________________________________________________________________
 
-	procedure			MOVE_PORT_TO		( TOP_LEFT_GLOBAL :POINT ) is
-
-  PORT		: GRAF_REC	renames GET_PORT.all.all.O;						--| ACCEDER AU PORT COURANT DE LA TACHE EN COURS
-  PBNDS		: RECT		renames PORT.PORT_BITS.BOUNDS;
-  PRECT		: RECT		renames PORT.PORT_RECT;
-  HL		: POINT		:= PRECT.BOT_RIGHT - PRECT.TOP_LEFT;					--| DIAGONALE HAUTEUR LARGEUR DU PORT_RECT
-  TL		: POINT		:= PBNDS.TOP_LEFT + TOP_LEFT_GLOBAL;					--| NOUVEAU TOP_LEFT DU PORT_RECT
-begin
-  PRECT := ( TL , TL + HL );										--| NOUVELLES COORDONNEES DU PORT_RECT
-
+procedure MOVE_PORT_TO ( TOP_LEFT_GLOBAL :POINT ) is							--| LOT 6F : RECRITE (INSIDE MACINTOSH). LE CADRE DU PLAN EST
+  PORT			  : GRAF_REC		  renames GET_PORT.all.all.O;				--| DEPLACE POUR QUE LE COIN DU PORT_RECT SOIT EN TOP_LEFT_GLOBAL
+begin												--| A L'ECRAN ; LE PORT_RECT NE BOUGE PAS (C'ETAIT LUI QUI BOUGEAIT)
+  OFFSET_RECT( PORT.PORT_BITS.BOUNDS, PORT.PORT_RECT.TOP_LEFT - TOP_LEFT_GLOBAL - PORT.PORT_BITS.BOUNDS.TOP_LEFT );
 end	MOVE_PORT_TO;
 
 --______________________________________________________________________________________________________________________
@@ -754,11 +754,15 @@ begin
             CURSOR_RECT := ( CSI, CSI + (H=>NH,V=>NV) );
             declare
               CSE		: POINT		:= CURSOR_LOC + CSI;					--| COORDONNEES DE DEBUT DE TRANSFERT
-              MSK_MMP	: BIT_MAP		:= (LE_CURSEUR.MASK'ADDRESS, 2, ((0,0),(16,16)));
             begin
               CURSOR_LOC := CSE;
               VIDEO_DRVR.READ_LINES        ( SOUS_CURS_BITS, CSE, CSI, NV, NH );				--| SAUVER LA LIGNE ECRAN DANS LE SOUS CURSEUR
-              VIDEO_DRVR.WRITE_MASKED_LINES( CURSEUR_BITS, CSI, CSE, NV, NH, SRC_COPY, MSK_MMP );			--| ECRIRE UNE LIGNE CURSEUR
+              for V in CSI.V .. CSI.V + NV - 1 loop							--| LOT 6F : LA REGLE DU MACINTOSH. MASQUE 1 : LE DESSIN (NOIR OU
+                for H in CSI.H .. CSI.H + NH - 1 loop							--| BLANC) ; MASQUE 0 : L'ECRAN, INVERSE OU LE DESSIN VAUT 1 (C'ETAIT
+                  IMAGE_CURSEUR( V, H ) := ( SOUS_CURSEUR( V, H ) and not LE_CURSEUR.MASK( V, H ) ) xor LE_CURSEUR.DATA( V, H );	--| UNE ECRITURE MASQUEE : SANS
+                end loop;										--| L'INVERSION)
+              end loop;
+              VIDEO_DRVR.WRITE_LINES( IMAGE_BITS, CSI, CSE, NV, NH, SRC_COPY );
             end;
             CURSOR_VISIBLE := TRUE;									--| LE CURSEUR EST VISIBLE
           end if;
@@ -993,27 +997,14 @@ begin
 end;
 --|#################################################################################################
 --|	FUNCTION GET_FONT_INFO
-function GET_FONT_INFO return FONT_INFO is
-  use FONTS;
-  PORT	: GRAF_REC	renames GET_PORT.all.all.O;
-  FMI	: constant FM_INPUT:= (
-		FAMILY	=> PORT.TX_FONT,
-		SIZE	=> PORT.TX_SIZE,
-		FACE	=> PORT.TX_FACE,
-		NEED_BITS	=> FALSE,
-		DEVICE	=> 0,
-		NUMER	=> (1,1),
-		DENOM	=> (1,1)
-		);
-
-  FMO	: FM_OUT_PTR;
+function GET_FONT_INFO return FONT_INFO is								--| LOT 6F : LES MESURES DE LA POLICE QUE LE GESTIONNAIRE DES
+  PORT			  : GRAF_REC		  renames GET_PORT.all.all.O;				--| POLICES CHOISIT (SUBSTITUTION COMPRISE) ; LA LARGEUR MAXIMALE
+  FO			  : constant FONTS.FM_OUTPUT	  := FONTS.FM_SWAP_FONT(				--| COMPTE LE STYLE
+                                       ( FAMILY => PORT.TX_FONT, SIZE => PORT.TX_SIZE, FACE => PORT.TX_FACE, NEED_BITS => FALSE,
+                                         DEVICE => 0, NUMER => ( 1, 1 ), DENOM => ( 1, 1 ) ) ).all;
 begin
-  FMO := FONTS.FM_SWAP_FONT( FMI );
-  return (	ASCENT	=> SHORT ( FMO.ASCENT ),
-	DESCENT	=> SHORT ( FMO.DESCENT ),
-	WID_MAX	=> SHORT ( FMO.WID_MAX ),
-	LEADING	=> SHORT ( FMO.LEADING )
-	);
+  return ( ASCENT => SHORT( FO.ASCENT ), DESCENT => SHORT( FO.DESCENT ), WID_MAX => SHORT( FO.WID_MAX ),
+           LEADING => SHORT( FO.LEADING ) );
 end GET_FONT_INFO;
 --|#################################################################################################
 

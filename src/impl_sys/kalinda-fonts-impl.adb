@@ -99,114 +99,83 @@ end;
       
 --|#################################################################################################
 --|	PROCEDURE FM_SWAP_FONT
-function FM_SWAP_FONT ( IN_REC :FM_INPUT ) return FM_OUT_PTR is
-       
-  function TO_FM_OUTPUT is new UNCHECKED_CONVERSION ( ADDRESS, FM_OUT_PTR );
-          
-  I	: FMO_IDX	:= FIRST_FMO;
-  P	: FMO_IDX	:= 0;
-begin
-      
-  while I /= 0 and then ( FMO(I).FAMILY /= IN_REC.FAMILY or FMO(I).SIZE /= IN_REC.SIZE ) loop
-    P := I;
-    I := FMO(I).NEXT;
-  end loop;
-
-  if I = 0 then					--| PAS TROUVE DANS LE CACHE
-    if FREE_FMO /= 0 then				--| IL Y A UNE PAGE LIBRE
-      I := FREE_FMO;				--| LA PRENDRE
-      FREE_FMO := FMO(FREE_FMO).NEXT;				--| RECULER LE DEBUT DES LIBRES
-    else					--| PAS DE LIBRE
-      declare
-        I		: FMO_IDX	:= FIRST_FMO;		--| INDICE DE PARCOURS
-        P		: FMO_IDX	:= 0;		--| L'INDICE DE PAGE PRECEDENTE
-      begin
-        while FMO(I).NEXT /= 0 loop				--| ALLER JUSQU'EN FIN DE LISTE
-          P := I;					--| CONSERVER LE PRECEDENT
-          I := FMO(I).NEXT;				--| AVANCER L'INDICE D'EXPLORATION
-        end loop;
-        FMO(P).NEXT := 0;				--| FINIR LA LISTE AU PRECEDENT
-      end;
-    end if;
-            
-            --| ON A ICI L'INDICE D'UNE PAGE QUI ETAIT LIBRE OU DE LA PLUS ANCIENNE
-    FMO(I).NEXT := FIRST_FMO;
-    FIRST_FMO := I;
-    FMO(I).FAMILY := IN_REC.FAMILY;
-    FMO(I).SIZE := IN_REC.SIZE;
-            
-    declare
-      FH	: FONT_HDL;				--| LA POIGNEE DE POLICE (OU NULL SI PAS NEED_BITS)
-      ASCENT	: SBYTE;				--| LES PARAMETRES A EXTRAIRE DE LA RESSOURCE FONT OU FWID
-      DESCENT	: SBYTE;
-      WID_MAX	: SBYTE;
-      LEADING	: SBYTE;
-      BOLD_VAL	: SBYTE;
+function FM_SWAP_FONT ( IN_REC :FM_INPUT ) return FM_OUT_PTR is						--| LOT 6F : RECRITE. LE CACHE GARDE LA POLICE TROUVEE POUR UNE
+  I			  : FMO_IDX		  := FIRST_FMO;					--| FAMILLE ET UNE TAILLE ; LE STYLE EST CALCULE A CHAQUE APPEL (IL
+  P			  : FMO_IDX		  := 0;						--| RESTAIT CELUI DU PREMIER APPEL, ET BOLD N'AVAIT PAS DE VALEUR
+  GRAS, OMBRE, LARGEUR, PENTE	  : SBYTE			  := 0;						--| HORS DU GRAS). LA POLICE ABSENTE EST REMPLACEE (ELLE LEVAIT
+												--| CONSTRAINT_ERROR), ET LE CACHE PLEIN RECYCLE SA PLUS ANCIENNE
+  function  TROUVE ( FAMILLE, TAILLE :SHORT ) return FONT_HDL is						--| PAGE (L'INDICE RESTAIT A 0 : CONSTRAINT_ERROR). LA POLICE :
+    function TO_FONT_HDL	  is new UNCHECKED_CONVERSION ( MEMORY.HDL, FONT_HDL );				--| LA TAILLE 0 EST CELLE DU SYSTEME (12), APPL_FONT EST GENEVA
+    FA			  : SHORT			  := FAMILLE;					--| (MACINTOSH PLUS) ; SINON LA TAILLE LA PLUS PROCHE DE LA
+    TA			  : SHORT			  := TAILLE;					--| FAMILLE (SANS MISE A L'ECHELLE), SINON LE CHICAGO 12
+    H			  : MEMORY.HDL;
+    function  ESSAI ( F, S :SHORT ) return MEMORY.HDL is
     begin
-            
-               --IF IN_REC.NEED_BITS THEN			--| ON VEUT LES IMAGES DES CARACTERES
-      declare
-        function TO_FONT_HDL is new UNCHECKED_CONVERSION ( MEMORY.HDL, FONT_HDL );
-      begin
-        FH := TO_FONT_HDL (  RESOURCES.GET_RESOURCE ( ('F','O','N','T'),		--| ALLER CHERCHER LA RESSOURCE FONT
-                        	IN_REC.FAMILY * 128 + IN_REC.SIZE )
-                        );
-        declare
-          FR	: FONT_REC	renames FH.all.all;			--| ACCES AU FONT_REC
-        begin
-          ASCENT := SBYTE(FR.ASCENT);				--| AMENER LES PARAMETRES
-          DESCENT := SBYTE(FR.DESCENT);
-          WID_MAX := SBYTE(FR.WID_MAX);
-          LEADING := SBYTE(FR.LEADING);
-        end;
-      end;
-               -- ELSE					--| ON NE VEUT PAS DES IMAGES DE CARACTERES
-                  -- DECLARE
-                      -- FUNCTION TO_FWID_HDL IS NEW UNCHECKED_CONVERSION ( MEMORY_HDL, FWID_HDL );
-                     -- FWH: FWID_HDL := TO_FWID_HDL ( RESOURCES.GET_RESOURCE ( ('F','W','I','D'),,	--| ALLER CHERCHER LA RESSOURCE FWID
-                  --    		IN_REC.FAMILY * 128 + IN_REC.SIZE )
-                  -- 		);	
-                     -- FW	: FWID_REC	RENAMES FWH.ALL.ALL;	--| ACCES AU FWID_REC
-                  -- BEGIN
-                     -- ASCENT := BYTE(FW.ASCENT);			--| AMENER LES PARAMETRES
-                     -- DESCENT := BYTE(FW.DESCENT);
-                     -- WID_MAX := BYTE(FW.WID_MAX);
-                     -- LEADING := BYTE(FW.LEADING);
-                     -- FH := NULL;
-                  -- END;
-               --END IF;
-            
-      if IN_REC.FACE(BOLD) then	--| A COMPLETER
-        BOLD_VAL := 1;
-      end if;
-            
-      FMO(I).BLK := (	
-	FNT_HDL	=> FH,
-	BOLD	=> BOLD_VAL,
-	ITALIC	=> 0,
-	UL_OFFSET	=> 0,
-	UL_SHADOW	=> 0,
-	UL_THICK	=> 0,
-	SHADOW	=> 0,
-	EXTRA	=> 0,
-	ASCENT	=> ASCENT,
-	DESCENT	=> DESCENT,
-	WID_MAX	=> WID_MAX,
-	LEADING	=> LEADING,
-	UNUSED	=> 0,
-	NUMER	=> IN_REC.NUMER,
-	DENOM	=> IN_REC.DENOM
-	);
-    end;           
-  else
-    if P /= 0 then					--| TROUVE DANS LE CACHE, METTRE EN TETE DE LISTE (PLUS RECEMMENT UTILISE)
-      FMO(P).NEXT := FMO(I).NEXT;
-      FMO(I).NEXT := FIRST_FMO;
-      FIRST_FMO := I;
+      if F < 0 or F > 255 or S < 1 or S > 127 then return null; end if;
+      return RESOURCES.GET_RESOURCE( ( 'F', 'O', 'N', 'T' ), F * 128 + S );
+    end ESSAI;
+  begin
+    if TA <= 0 then TA := 12; end if;
+    if FA = 1 then FA := 3; end if;
+    H := ESSAI( FA, TA );
+    for D in SHORT range 1 .. 126 loop
+      exit when MEMORY."/="( H, null );
+      H := ESSAI( FA, TA - D );
+      if MEMORY."="( H, null ) then H := ESSAI( FA, TA + D ); end if;
+    end loop;
+    if MEMORY."="( H, null ) then H := ESSAI( 0, 12 ); end if;
+    return TO_FONT_HDL( H );
+  end TROUVE;
+
+begin
+  while I /= 0 and then ( FMO( I ).FAMILY /= IN_REC.FAMILY or FMO( I ).SIZE /= IN_REC.SIZE ) loop
+    P := I;
+    I := FMO( I ).NEXT;
+  end loop;
+  if I = 0 then											--| PAS DANS LE CACHE : UNE PAGE LIBRE, OU LA PLUS ANCIENNE
+    if FREE_FMO /= 0 then
+      I := FREE_FMO;
+      FREE_FMO := FMO( I ).NEXT;
+    else
+      I := FIRST_FMO; P := 0;
+      while FMO( I ).NEXT /= 0 loop P := I; I := FMO( I ).NEXT; end loop;
+      FMO( P ).NEXT := 0;
     end if;
+    FMO( I ).NEXT := FIRST_FMO;
+    FIRST_FMO := I;
+    FMO( I ).FAMILY := IN_REC.FAMILY;
+    FMO( I ).SIZE := IN_REC.SIZE;
+    FMO( I ).BLK.FNT_HDL := TROUVE( IN_REC.FAMILY, IN_REC.SIZE );
+  elsif P /= 0 then											--| DANS LE CACHE : EN TETE (LA PLUS RECEMMENT UTILISEE)
+    FMO( P ).NEXT := FMO( I ).NEXT;
+    FMO( I ).NEXT := FIRST_FMO;
+    FIRST_FMO := I;
   end if;
-         
-  return TO_FM_OUT_PTR ( FMO(I).BLK'ADDRESS );
+  if IN_REC.FACE( BOLD ) then GRAS := 1; end if;								--| LE STYLE : GRAS 1, ITALIQUE 1, CONTOUR 1, OMBRE 2, ETENDU +1,
+  if IN_REC.FACE( ITALIC ) then PENTE := 1; end if;							--| CONDENSE -1 ; EXTRA EN EST LA SOMME (L'AVANCE DE CHAQUE
+  if IN_REC.FACE( SHADOW ) then OMBRE := 2; elsif IN_REC.FACE( OUTLINE ) then OMBRE := 1; end if;			--| CARACTERE)
+  if IN_REC.FACE( EXTEND ) then LARGEUR := LARGEUR + 1; end if;
+  if IN_REC.FACE( CONDENSE ) then LARGEUR := LARGEUR - 1; end if;
+  declare
+    FR			  : FONT_REC		  renames FMO( I ).BLK.FNT_HDL.all.all;
+  begin
+    FMO( I ).BLK := ( FNT_HDL	  => FMO( I ).BLK.FNT_HDL,
+                      BOLD	  => GRAS,
+                      ITALIC	  => PENTE,
+                      UL_OFFSET => 1,
+                      UL_SHADOW => 1,
+                      UL_THICK  => 1,
+                      SHADOW	  => OMBRE,
+                      EXTRA	  => GRAS + OMBRE + LARGEUR,
+                      ASCENT	  => SBYTE( FR.ASCENT ),
+                      DESCENT	  => SBYTE( FR.DESCENT ),
+                      WID_MAX	  => SBYTE( FR.WID_MAX ) + GRAS + OMBRE + LARGEUR,
+                      LEADING	  => SBYTE( FR.LEADING ),
+                      UNUSED	  => 0,
+                      NUMER	  => IN_REC.NUMER,
+                      DENOM	  => IN_REC.DENOM );
+  end;
+  return TO_FM_OUT_PTR( FMO( I ).BLK'ADDRESS );
 end FM_SWAP_FONT;
 --|#################################################################################################
    

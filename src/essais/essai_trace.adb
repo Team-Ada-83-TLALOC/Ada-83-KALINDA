@@ -1,4 +1,4 @@
---        ESSAI_TRACE                   BANC DU TRACE DE DRAW (LOTS 6C A 6E), SANS BUREAU
+--        ESSAI_TRACE                   BANC DU TRACE DE DRAW (LOTS 6C A 6F), SANS BUREAU
 --
 --        LANCE PAR scripts/essai_trace.sh (SOUS XVFB). LE FICHIER ESSAI_TRACE.PARAM DU REPERTOIRE COURANT DONNE LE
 --        NOMBRE DE GRAINES, LE NOMBRE D'OPERATIONS PAR GRAINE ET LA PREMIERE GRAINE.
@@ -34,8 +34,19 @@
 -- 1), SELON LE MODE ; LES VALEURS SOURCE SONT CELLES D'AVANT LE TRANSFERT. LE MODELE DU DEFILEMENT : LES PIXELS VUS DE
 -- R (DECOUPE, VISIBILITE) DONT LA SOURCE (H - DH, V - DV) EST VUE LA RECOIVENT ; LES AUTRES PRENNENT LE MOTIF DU FOND
 -- ET FORMENT LA REGION A METTRE A JOUR.
+--
+-- LOT 6F : LE TEXTE (DRAW_STRING, DRAW_CHAR, DRAW_TEXT) EN CHICAGO, GENEVA, MONACO OU UNE POLICE ABSENTE (REMPLACEE),
+-- DANS LES HUIT MODES, AVEC STYLES, SPACE_EXTRA, CARACTERES ABSENTS DE LA POLICE ET PLUME PARFOIS CACHEE ; L'AVANCE DE
+-- LA PLUME, STRING_WIDTH, CHAR_WIDTH ET GET_FONT_INFO. L'ORIGINE DU PORT DEPLACEE PAR SET_ORIGIN (LA DECOUPE SUIT) AVANT
+-- UN TRACE. MOVE_PORT_TO, PORT_SIZE, LOCAL_TO_GLOBAL ET GLOBAL_TO_LOCAL. UN CURSEUR TIRE AU HASARD, MONTRE PUIS CACHE A
+-- LA SOURIS. LE MODELE DU TEXTE : LES DESSINS DES CARACTERES, LUS DANS LA POLICE, SONT POSES EN OU DANS UN PLAN D'ENCRE,
+-- LEURS RECTANGLES DANS UN PLAN DE CADRE ; PUIS LE GRAS ETALE D'UNE COLONNE, L'ITALIQUE DECALE LA LIGNE V DE
+-- PLANCHER( -V / 2 ), LE CONTOUR GARDE L'ELARGI (UN POINT DANS TOUS LES SENS, ET POUR L'OMBRE L'ELARGI DECALE EN BAS A
+-- DROITE) MOINS LE DESSIN, LE SOULIGNE TRACE LA LIGNE 1 SOUS LA BASE SAUF A UN POINT DE L'ENCRE ; LE PIXEL DU CADRE
+-- PREND L'ENCRE SELON LE MODE. LE CURSEUR : ( ECRAN ET NON MASQUE ) OU EXCLUSIF DESSIN.
 
 with TEXT_IO;
+with UNCHECKED_CONVERSION;
 with ASM_CODE, TYPES, MEMORY, KALINDA;
 use  TYPES, KALINDA;
 
@@ -73,7 +84,7 @@ use  TYPES, KALINDA;
   LR			  : NATURAL		  := 0;
   DERNIERE		  : STRING( 1 .. 200 );
   LD			  : NATURAL		  := 0;
-  COMPTES			  : array ( 0 .. 22 ) of NATURAL := ( others => 0 );
+  COMPTES			  : array ( 0 .. 26 ) of NATURAL := ( others => 0 );
   PIXELS_LUS		  : LONG			  := 0;
   GRAINE_RANDOM		  : LONG_LONG		  := 1;						--| LOT 6D : LA GRAINE QUE RANDOM DOIT AVOIR
   type TABLE_SINUS_B	  is array ( LONG range 0 .. 90 ) of LONG_LONG;
@@ -94,6 +105,9 @@ use  TYPES, KALINDA;
   ECRAN_AVANT		  : GRILLE;
   MEMOIRE_BORNES		  : constant RECT		  := ( ( H => 96, V => 72 ), ( H => 304, V => 248 ) );
   type GENRE_PLAN		  is ( DU_PORT, DE_SOURCE, DE_MASQUE, DE_DESTINATION );
+  type PLAN_TEXTE		  is array ( SHORT range -40 .. 40, SHORT range -80 .. 440 ) of BOOLEAN;		--| LOT 6F : LE MODELE DU
+  pragma PACK( PLAN_TEXTE );										--| TEXTE, PAR RAPPORT A LA PLUME DE DEPART
+  ENCRE_T, CADRE_T, TEMP_T	  : PLAN_TEXTE;
 
 
   function  HASARD		  ( N :LONG ) return LONG is
@@ -846,8 +860,366 @@ use  TYPES, KALINDA;
     end if;
   end OP_DEFILEMENT;
 
+  -- LOT 6F : TEXTE, PORTS, CURSEUR -------------------------------------------------------------------------------
+
+  function  "+" ( A, B :POINT ) return POINT is
+  begin
+    return ( H => A.H + B.H, V => A.V + B.V );
+  end "+";
+
+  function  "-" ( A, B :POINT ) return POINT is
+  begin
+    return ( H => A.H - B.H, V => A.V - B.V );
+  end "-";
+
+  function  POLICE_DU_BANC ( FAMILLE, TAILLE :SHORT ) return FONTS.FONT_HDL is					--| LA REGLE DE SUBSTITUTION : TAILLE 0 -> 12, APPL_FONT -> GENEVA,
+    function TO_FONT_HDL	  is new UNCHECKED_CONVERSION ( MEMORY.HDL, FONTS.FONT_HDL );			--| LA TAILLE LA PLUS PROCHE (LA PLUS PETITE D'ABORD), SINON LE
+    F			  : SHORT			  := FAMILLE;					--| CHICAGO 12
+    S			  : SHORT			  := TAILLE;
+    H			  : MEMORY.HDL		  := null;
+    function  LA ( F, S :SHORT ) return MEMORY.HDL is
+    begin
+      if F not in 0 .. 255 or S not in 1 .. 127 then return null; end if;
+      return RESOURCES.GET_RESOURCE( ( 'F', 'O', 'N', 'T' ), F * 128 + S );
+    end LA;
+  begin
+    if S = 0 then S := 12; end if;
+    if F = 1 then F := 3; end if;
+    for D in SHORT range 0 .. 130 loop
+      H := LA( F, S - D );
+      exit when MEMORY."/="( H, null );
+      H := LA( F, S + D );
+      exit when MEMORY."/="( H, null );
+    end loop;
+    if MEMORY."="( H, null ) then H := LA( 0, 12 ); end if;
+    return TO_FONT_HDL( H );
+  end POLICE_DU_BANC;
+
+  procedure DESSIN_DU_BANC ( FR :FONTS.FONT_REC; C :CHARACTER; LOC, OFS, PAS, LARG :out SHORT ) is
+    K			  : CHARACTER		  := C;						--| LE CARACTERE ABSENT PREND LE DERNIER DE LA POLICE ; LA LARGEUR
+    J			  : CHARACTER;								--| DU DESSIN VA JUSQU'A LA COLONNE DU PROCHAIN CARACTERE QUI EN
+    W			  : SHORT;								--| A UNE, OU AU BOUT DE L'IMAGE
+  begin
+    if K not in FR.FIRST_CHAR .. FR.LAST_CHAR then K := FR.LAST_CHAR; end if;
+    if FR.OW_TABLE( K ).OFFSET = -1 and FR.OW_TABLE( K ).WIDTH = -1 then K := FR.LAST_CHAR; end if;
+    LOC := FR.LOC_TABLE( K ); OFS := SHORT( FR.OW_TABLE( K ).OFFSET ); PAS := SHORT( FR.OW_TABLE( K ).WIDTH );
+    W := FR.COL - FR.LOC_TABLE( K );
+    J := K;
+    while J /= FR.LAST_CHAR loop
+      J := CHARACTER'VAL( CHARACTER'POS( J ) + 1 );
+      if FR.LOC_TABLE( J ) >= 0 then W := FR.LOC_TABLE( J ) - FR.LOC_TABLE( K ); exit; end if;
+    end loop;
+    if W < 0 or FR.LOC_TABLE( K ) < 0 then W := 0; end if;
+    LARG := W;
+  end DESSIN_DU_BANC;
+
+  function  DANS_T ( V, H :LONG ) return BOOLEAN is
+  begin
+    return V in -40 .. 40 and H in -80 .. 440;
+  end DANS_T;
+
+  procedure MODELE_TEXTE ( FR :FONTS.FONT_REC; T :STRING; P0 :POINT; FACE :STYLE; MODE :TRANSFER_MODE; EXTRA :SHORT;
+                           DESSINE :BOOLEAN; AVANCE :out SHORT ) is						--| LE TEXTE T, PLUME EN P0 : SES PLANS, PUIS L'ECRAN SI DESSINE
+    ASC			  : constant SHORT		  := FR.ASCENT;
+    HT			  : constant SHORT		  := FR.F_RECT_HEIGHT;
+    GRAS, OMBRE, SUPPL, X, G	  : SHORT			  := 0;
+    LOC, OFS, PAS, LARG	  : SHORT;
+    E			  : BOOLEAN;
+    function DEC ( V :SHORT ) return SHORT is								--| PLANCHER( -V / 2 )
+      Q			  : SHORT			  := ( -V ) / 2;
+    begin
+      if ( -V ) < 0 and ( -V ) mod 2 /= 0 then Q := Q - 1; end if;
+      return Q;
+    end DEC;
+  begin
+    if FACE( BOLD ) then GRAS := 1; end if;
+    if FACE( SHADOW ) then OMBRE := 2; elsif FACE( OUTLINE ) then OMBRE := 1; end if;
+    SUPPL := GRAS + OMBRE;
+    if FACE( EXTEND ) then SUPPL := SUPPL + 1; end if;
+    if FACE( CONDENSE ) then SUPPL := SUPPL - 1; end if;
+    ENCRE_T := ( others => ( others => FALSE ) ); CADRE_T := ENCRE_T;						--| LES DESSINS, EN OU, ET LEURS RECTANGLES
+    for K in T'RANGE loop
+      DESSIN_DU_BANC( FR, T( K ), LOC, OFS, PAS, LARG );
+      G := X + FR.KERN_MAX + OFS;
+      for V in 0 .. HT - 1 loop
+        for C in 0 .. LARG - 1 loop
+          CADRE_T( V - ASC, G + C ) := TRUE;
+          ENCRE_T( V - ASC, G + C ) := ENCRE_T( V - ASC, G + C ) or FR.BIT_IMAGE( V + 1, LOC + C + 1 );
+        end loop;
+      end loop;
+      X := X + PAS + SUPPL;
+      if T( K ) = ' ' then X := X + EXTRA; end if;
+    end loop;
+    AVANCE := X;
+    if not DESSINE or T'LENGTH = 0 then return; end if;
+    if GRAS = 1 then										--| GRAS
+      TEMP_T := ENCRE_T;
+      for V in PLAN_TEXTE'RANGE( 1 ) loop
+        for C in SHORT range -79 .. 440 loop ENCRE_T( V, C ) := TEMP_T( V, C ) or TEMP_T( V, C - 1 ); end loop;
+      end loop;
+      TEMP_T := CADRE_T;
+      for V in PLAN_TEXTE'RANGE( 1 ) loop
+        for C in SHORT range -79 .. 440 loop CADRE_T( V, C ) := TEMP_T( V, C ) or TEMP_T( V, C - 1 ); end loop;
+      end loop;
+    end if;
+    if FACE( ITALIC ) then										--| ITALIQUE
+      TEMP_T := ENCRE_T;
+      for V in PLAN_TEXTE'RANGE( 1 ) loop
+        for C in PLAN_TEXTE'RANGE( 2 ) loop
+          ENCRE_T( V, C ) := DANS_T( LONG( V ), LONG( C - DEC( V ) ) ) and then TEMP_T( V, C - DEC( V ) );
+        end loop;
+      end loop;
+      TEMP_T := CADRE_T;
+      for V in PLAN_TEXTE'RANGE( 1 ) loop
+        for C in PLAN_TEXTE'RANGE( 2 ) loop
+          CADRE_T( V, C ) := DANS_T( LONG( V ), LONG( C - DEC( V ) ) ) and then TEMP_T( V, C - DEC( V ) );
+        end loop;
+      end loop;
+    end if;
+    if OMBRE > 0 then										--| CONTOUR, OMBRE
+      for PASSE in 1 .. 2 loop
+        if PASSE = 1 then TEMP_T := ENCRE_T; else TEMP_T := CADRE_T; end if;
+        for V in PLAN_TEXTE'RANGE( 1 ) loop
+          for C in PLAN_TEXTE'RANGE( 2 ) loop
+            E := FALSE;
+            for DV in SHORT range -1 .. 1 loop								--| L'ELARGI EN (V, C) ; POUR L'OMBRE, AUSSI EN (V - 1, C - 1)
+              for DC in SHORT range -1 .. 1 loop
+                if DANS_T( LONG( V + DV ), LONG( C + DC ) ) and then TEMP_T( V + DV, C + DC ) then E := TRUE; end if;
+                if OMBRE = 2 and then ( DANS_T( LONG( V - 1 + DV ), LONG( C - 1 + DC ) ) and then TEMP_T( V - 1 + DV, C - 1 + DC ) ) then
+                  E := TRUE;
+                end if;
+              end loop;
+            end loop;
+            if PASSE = 1 then ENCRE_T( V, C ) := E and not TEMP_T( V, C ); else CADRE_T( V, C ) := E; end if;
+          end loop;
+        end loop;
+      end loop;
+    end if;
+    if FACE( UNDERLINE ) and X > 0 then									--| SOULIGNE
+      TEMP_T := ENCRE_T;
+      for C in 0 .. X - 1 loop
+        if not ( TEMP_T( 1, C - 1 ) or TEMP_T( 1, C ) or TEMP_T( 1, C + 1 ) ) then ENCRE_T( 1, C ) := TRUE; end if;
+        CADRE_T( 1, C ) := TRUE;
+      end loop;
+    end if;
+    if FACE( OVERLINE ) and X > 0 then									--| SURLIGNE
+      for C in 0 .. X - 1 loop ENCRE_T( -ASC - 1, C ) := TRUE; CADRE_T( -ASC - 1, C ) := TRUE; end loop;
+    end if;
+    for V in GRILLE'RANGE( 1 ) loop									--| L'ECRAN
+      for H in GRILLE'RANGE( 2 ) loop
+        if ( DECOUPE( V, H ) and VISIBLE( V, H ) and DANS_T( LONG( V - P0.V ), LONG( H - P0.H ) ) )
+           and then CADRE_T( V - P0.V, H - P0.H ) then
+          ECRAN( V, H ) := APPLIQUE( ECRAN( V, H ), ENCRE_T( V - P0.V, H - P0.H ), MODE );
+        end if;
+      end loop;
+    end loop;
+  end MODELE_TEXTE;
+
+  procedure OP_TEXTE is										--| 23 : LE TEXTE
+    N			  : constant INTEGER	  := INTEGER( HASARD( 13 ) );
+    S			  : STRING( 1 .. 12 );
+    FAMILLE		  : SHORT;
+    TAILLE		  : SHORT;
+    FACE			  : STYLE			  := ( others => FALSE );
+    MODE			  : constant TRANSFER_MODE	  := TRANSFER_MODE'VAL( HASARD( 8 ) );
+    EXTRA			  : constant SHORT		  := SHORT( HASARD( 4 ) );
+    CACHEE		  : constant BOOLEAN	  := HASARD( 8 ) = 0;
+    VARIANTE		  : constant LONG		  := HASARD( 3 );
+    JAMBAGES		  : constant STRING( 1 .. 7 )	  := "gjpqy,;";					--| DRAW_STRING, DRAW_CHAR UN A UN, DRAW_TEXT
+    P0			  : constant POINT		  := ( H => ENTRE( ZONE.TOP_LEFT.H - 70, ZONE.BOT_RIGHT.H - 10 ),
+                                                                   V => ENTRE( ZONE.TOP_LEFT.V + 5, ZONE.BOT_RIGHT.V + 5 ) );
+    FH			  : FONTS.FONT_HDL;
+    SUPPL, X, A		  : SHORT			  := 0;
+    P1			  : POINT;
+    INFO			  : FONT_INFO;
+  begin
+    for K in S'RANGE loop										--| DES IMPRIMABLES ; PARFOIS N'IMPORTE QUEL CARACTERE, UN BLANC,
+      case HASARD( 16 ) is										--| UN JAMBAGE (QUE LE SOULIGNE CONTOURNE) OU UN CARACTERE HORS DE
+        when 0 | 1	=> S( K ) := CHARACTER'VAL( HASARD( 256 ) );						--| LA POLICE (253 A 255)
+        when 2 | 3	=> S( K ) := ' ';
+        when 4 | 5	=> S( K ) := JAMBAGES( INTEGER( 1 + HASARD( 7 ) ) );
+        when 6	=> S( K ) := CHARACTER'VAL( 253 + HASARD( 3 ) );
+        when others => S( K ) := CHARACTER'VAL( 33 + HASARD( 94 ) );
+      end case;
+    end loop;
+    case HASARD( 8 ) is
+      when 0 | 1 | 2 => FAMILLE := 0;
+      when 3 | 4	 => FAMILLE := 3;
+      when 5	 => FAMILLE := 4;
+      when 6	 => FAMILLE := 1;
+      when others	 => FAMILLE := SHORT( 2 + 3 * HASARD( 3 ) );						--| 2, 5, 8 : ABSENTES
+    end case;
+    case HASARD( 6 ) is
+      when 0      => TAILLE := 0;
+      when 1      => TAILLE := 9;
+      when 2      => TAILLE := 12;
+      when others => TAILLE := SHORT( 1 + HASARD( 30 ) );
+    end case;
+    if HASARD( 3 ) /= 0 then
+      for K in STYLE'RANGE loop FACE( K ) := HASARD( 3 ) = 0; end loop;
+    end if;
+    if FACE( BOLD ) then SUPPL := 1; end if;
+    if FACE( SHADOW ) then SUPPL := SUPPL + 2; elsif FACE( OUTLINE ) then SUPPL := SUPPL + 1; end if;
+    if FACE( EXTEND ) then SUPPL := SUPPL + 1; end if;
+    if FACE( CONDENSE ) then SUPPL := SUPPL - 1; end if;
+    FH := POLICE_DU_BANC( FAMILLE, TAILLE );
+    declare
+      FR			  : FONTS.FONT_REC		  renames FH.all.all;
+      ASC			  : constant SHORT		  := FR.ASCENT;
+      HT			  : constant SHORT		  := FR.F_RECT_HEIGHT;
+    begin
+      if VARIANTE = 1 then										--| CARACTERE PAR CARACTERE : CHACUN SON TRANSFERT
+        for K in 1 .. N loop
+          MODELE_TEXTE( FR, S( K .. K ), ( H => P0.H + X, V => P0.V ), FACE, MODE, EXTRA, not CACHEE, A ); X := X + A;
+        end loop;
+      else
+        MODELE_TEXTE( FR, S( 1 .. N ), P0, FACE, MODE, EXTRA, not CACHEE, X );
+      end if;
+
+      TEXT_FONT( FAMILLE ); TEXT_SIZE( TAILLE ); TEXT_FACE( FACE ); TEXT_MODE( MODE ); SPACE_EXTRA( FIXED( EXTRA ) );
+      MOVE_TO( P0 );
+      NOTE( "TEXTE " & '"' & S( 1 .. N ) & '"' & SHORT'IMAGE( FAMILLE ) & SHORT'IMAGE( TAILLE ) & " " & TRANSFER_MODE'IMAGE( MODE )
+            & " STYLE" & INTEGER'IMAGE( BOOLEAN'POS( FACE( BOLD ) ) + 2 * BOOLEAN'POS( FACE( ITALIC ) ) + 4 * BOOLEAN'POS( FACE( UNDERLINE ) )
+            + 8 * BOOLEAN'POS( FACE( OUTLINE ) ) + 16 * BOOLEAN'POS( FACE( SHADOW ) ) + 32 * BOOLEAN'POS( FACE( CONDENSE ) )
+            + 64 * BOOLEAN'POS( FACE( EXTEND ) ) + 128 * BOOLEAN'POS( FACE( OVERLINE ) ) ) & SHORT'IMAGE( EXTRA )
+            & " EN" & IMG_PT( P0 ) & " CACHEE " & BOOLEAN'IMAGE( CACHEE ) & " VARIANTE" & LONG'IMAGE( VARIANTE ) );
+      if CACHEE then HIDE_PEN; end if;
+      case VARIANTE is
+        when 0	=> DRAW_STRING( S( 1 .. N ) );
+        when 1	=> for K in 1 .. N loop DRAW_CHAR( S( K ) ); end loop;
+        when others => if N > 0 then DRAW_TEXT( S'ADDRESS, 0, N ); end if;
+      end case;
+      if CACHEE then SHOW_PEN; end if;
+      GET_PEN( P1 );
+      if P1.H /= P0.H + X or P1.V /= P0.V then
+        ECHOUE( "TEXTE : PLUME EN" & IMG_PT( P1 ) & " AU LIEU DE" & IMG_PT( ( H => P0.H + X, V => P0.V ) ) );
+      end if;
+      if STRING_WIDTH( S( 1 .. N ) ) /= X then
+        ECHOUE( "STRING_WIDTH" & SHORT'IMAGE( STRING_WIDTH( S( 1 .. N ) ) ) & " AU LIEU DE" & SHORT'IMAGE( X ) );
+      end if;
+      if N = 1 and then CHAR_WIDTH( S( 1 ) ) /= X then
+        ECHOUE( "CHAR_WIDTH" & SHORT'IMAGE( CHAR_WIDTH( S( 1 ) ) ) & " AU LIEU DE" & SHORT'IMAGE( X ) );
+      end if;
+      INFO := GET_FONT_INFO;
+      if INFO.ASCENT /= FR.ASCENT or INFO.DESCENT /= FR.DESCENT or INFO.LEADING /= FR.LEADING or INFO.WID_MAX /= FR.WID_MAX + SUPPL then
+        ECHOUE( "GET_FONT_INFO" & SHORT'IMAGE( INFO.ASCENT ) & SHORT'IMAGE( INFO.DESCENT ) & SHORT'IMAGE( INFO.WID_MAX )
+                & SHORT'IMAGE( INFO.LEADING ) & " AU LIEU DE" & SHORT'IMAGE( FR.ASCENT ) & SHORT'IMAGE( FR.DESCENT )
+                & SHORT'IMAGE( FR.WID_MAX + SUPPL ) & SHORT'IMAGE( FR.LEADING ) );
+      end if;
+      TEXT_FONT( 0 ); TEXT_SIZE( 12 ); TEXT_FACE( ( others => FALSE ) ); TEXT_MODE( SRC_COPY ); SPACE_EXTRA( 0 );
+      MOVE_TO( PLUME_LIEU );										--| LA PLUME DES LIGNES DU BANC
+      CONTROLE( ( ( H => P0.H - 30, V => P0.V - ASC - 4 ), ( H => P0.H + X + 30, V => P0.V + HT - ASC + 4 ) ), FALSE );
+    end;
+  end OP_TEXTE;
+
+  procedure OP_ORIGINE is										--| 24 : UN TRACE APRES SET_ORIGIN (LA DECOUPE DEPLACEE AVEC)
+    PR			  : constant RECT		  := PORT.all.all.O.PORT_RECT;
+    BD			  : constant RECT		  := PORT.all.all.O.PORT_BITS.BOUNDS;
+    D			  : constant POINT		  := ( H => ENTRE( -60, 60 ), V => ENTRE( -60, 60 ) );
+    Q			  : constant RECT		  := RECT_TIRE( 20 );
+    Q2			  : RECT			  := Q;
+    VERBE			  : constant INTEGER	  := 1 + VERBE_TIRE mod 4;
+    SAUVE			  : RGN_HDL		  := NEW_RGN;
+    C			  : RGN_HDL		  := NEW_RGN;
+    PLEINE		  : GRILLE;
+    G0			  : constant POINT		  := LOCAL_TO_GLOBAL( PR.TOP_LEFT );
+  begin
+    NOTE( "SET_ORIGIN" & IMG_PT( PR.TOP_LEFT + D ) & " PUIS " & NOM_VERBE( VERBE ) & "_RECT " & IMG_RECT( Q ) );
+    GET_CLIP( SAUVE );
+    SET_ORIGIN( PR.TOP_LEFT + D );
+    if PORT.all.all.O.PORT_RECT /= ( PR.TOP_LEFT + D, PR.BOT_RIGHT + D ) or PORT.all.all.O.PORT_BITS.BOUNDS /= ( BD.TOP_LEFT + D, BD.BOT_RIGHT + D )
+       or LOCAL_TO_GLOBAL( PR.TOP_LEFT + D ) /= G0 then
+      ECHOUE( "SET_ORIGIN : PORT_RECT " & IMG_RECT( PORT.all.all.O.PORT_RECT ) & " CADRE " & IMG_RECT( PORT.all.all.O.PORT_BITS.BOUNDS ) );
+    end if;
+    COPY_RGN( SAUVE, C ); OFFSET_RGN( C, D ); SET_CLIP( C );
+    OFFSET_RECT( Q2, D );
+    case VERBE is
+      when 1 => PAINT_RECT( Q2 ); when 2 => ERASE_RECT( Q2 ); when 3 => INVERT_RECT( Q2 ); when others => FILL_RECT( Q2, REMPLI );
+    end case;
+    SET_ORIGIN( PR.TOP_LEFT ); SET_CLIP( SAUVE );
+    DISPOSE_RGN( SAUVE ); DISPOSE_RGN( C );
+    if PORT.all.all.O.PORT_RECT /= PR or PORT.all.all.O.PORT_BITS.BOUNDS /= BD then
+      ECHOUE( "SET_ORIGIN : RETOUR " & IMG_RECT( PORT.all.all.O.PORT_RECT ) & " CADRE " & IMG_RECT( PORT.all.all.O.PORT_BITS.BOUNDS ) );
+    end if;
+    MODELE_RECT( PLEINE, Q ); if VIDE_RECT( Q ) then PLEINE := VIDE; end if;
+    TRACE_VERBE( VERBE, PLEINE, PLEINE );
+    CONTROLE( Q, FALSE );
+  end OP_ORIGINE;
+
+  procedure OP_PORTS is										--| 25 : MOVE_PORT_TO, PORT_SIZE, LOCAL_TO_GLOBAL, GLOBAL_TO_LOCAL
+    PR			  : constant RECT		  := PORT.all.all.O.PORT_RECT;
+    BD			  : constant RECT		  := PORT.all.all.O.PORT_BITS.BOUNDS;
+    G			  : constant POINT		  := ( H => ENTRE( -300, 300 ), V => ENTRE( -300, 300 ) );
+    T			  : constant POINT		  := ( H => ENTRE( 0, 400 ), V => ENTRE( 0, 300 ) );
+    P, Q			  : POINT;
+  begin
+    NOTE( "MOVE_PORT_TO" & IMG_PT( G ) & " PORT_SIZE" & IMG_PT( T ) );
+    MOVE_PORT_TO( G );
+    if PORT.all.all.O.PORT_RECT /= PR or LOCAL_TO_GLOBAL( PR.TOP_LEFT ) /= G
+       or PORT.all.all.O.PORT_BITS.BOUNDS.BOT_RIGHT - PORT.all.all.O.PORT_BITS.BOUNDS.TOP_LEFT /= BD.BOT_RIGHT - BD.TOP_LEFT then
+      ECHOUE( "MOVE_PORT_TO : PORT_RECT " & IMG_RECT( PORT.all.all.O.PORT_RECT ) & " CADRE " & IMG_RECT( PORT.all.all.O.PORT_BITS.BOUNDS ) );
+    end if;
+    for K in 1 .. 5 loop
+      P := ( H => ENTRE( -500, 500 ), V => ENTRE( -500, 500 ) );
+      Q := LOCAL_TO_GLOBAL( P );
+      if Q /= P + G - PR.TOP_LEFT or GLOBAL_TO_LOCAL( Q ) /= P then
+        ECHOUE( "LOCAL_TO_GLOBAL" & IMG_PT( P ) & " =" & IMG_PT( Q ) );
+      end if;
+    end loop;
+    PORT_SIZE( T );
+    if PORT.all.all.O.PORT_RECT /= ( PR.TOP_LEFT, PR.TOP_LEFT + T ) then
+      ECHOUE( "PORT_SIZE : PORT_RECT " & IMG_RECT( PORT.all.all.O.PORT_RECT ) );
+    end if;
+    PORT.all.all.O.PORT_RECT := PR; PORT.all.all.O.PORT_BITS.BOUNDS := BD;
+  end OP_PORTS;
+
+  procedure OP_CURSEUR is										--| 26 : UN CURSEUR MONTRE PUIS CACHE ; L'ECRAN EST LU PAR GET_PIXEL
+    C			  : CURSOR_REC;
+    M			  : constant POINT		  := EVENTS.GET_MOUSE;
+    AVANT			  : BITS_PLANE( 0 .. 15, 0 .. 15 );
+    BITS			  : constant BIT_MAP	  := PORT.all.all.O.PORT_BITS;
+    H0, V0		  : SHORT;
+    function SUR_ECRAN ( V, H :SHORT ) return BOOLEAN is
+    begin
+      return V0 + V in 0 .. SCREEN_HEIGHT - 1 and H0 + H in 0 .. SCREEN_WIDTH - 1;
+    end SUR_ECRAN;
+  begin
+    for V in SHORT range 0 .. 15 loop
+      for H in SHORT range 0 .. 15 loop C.DATA( V, H ) := HASARD( 2 ) = 0; C.MASK( V, H ) := HASARD( 2 ) = 0; end loop;
+    end loop;
+    C.HOT_SPOT := ( H => ENTRE( 0, 15 ), V => ENTRE( 0, 15 ) );
+    H0 := M.H - C.HOT_SPOT.H; V0 := M.V - C.HOT_SPOT.V;
+    NOTE( "CURSEUR A LA SOURIS" & IMG_PT( M ) & ", POINT CHAUD" & IMG_PT( C.HOT_SPOT ) );
+    SET_PORT_BITS( BITS_ECRAN );
+    for V in SHORT range 0 .. 15 loop
+      for H in SHORT range 0 .. 15 loop
+        if SUR_ECRAN( V, H ) then AVANT( V, H ) := GET_PIXEL( H0 + H, V0 + V ); end if;
+      end loop;
+    end loop;
+    SET_CURSOR( C );										--| LE CURSEUR EST CACHE (NIVEAU -1) : RIEN NE CHANGE
+    SHOW_CURSOR;
+    for V in SHORT range 0 .. 15 loop
+      for H in SHORT range 0 .. 15 loop
+        if SUR_ECRAN( V, H ) and then GET_PIXEL( H0 + H, V0 + V ) /= ( ( AVANT( V, H ) and not C.MASK( V, H ) ) xor C.DATA( V, H ) ) then
+          HIDE_CURSOR; SET_PORT_BITS( BITS );
+          ECHOUE( "CURSEUR MONTRE : PIXEL (" & IMG( LONG( H ) ) & "," & IMG( LONG( V ) ) & ") DU CURSEUR" );
+        end if;
+      end loop;
+    end loop;
+    HIDE_CURSOR;
+    for V in SHORT range 0 .. 15 loop
+      for H in SHORT range 0 .. 15 loop
+        if SUR_ECRAN( V, H ) and then GET_PIXEL( H0 + H, V0 + V ) /= AVANT( V, H ) then
+          SET_PORT_BITS( BITS );
+          ECHOUE( "CURSEUR CACHE : PIXEL (" & IMG( LONG( H ) ) & "," & IMG( LONG( V ) ) & ") DU CURSEUR" );
+        end if;
+      end loop;
+    end loop;
+    SET_PORT_BITS( BITS );
+  end OP_CURSEUR;
+
   procedure UNE_OPERATION	  ( NUMERO :INTEGER ) is
-    GENRE			  : constant INTEGER	  := INTEGER( HASARD( 23 ) );
+    GENRE			  : constant INTEGER	  := INTEGER( HASARD( 27 ) );
     Q, QI			  : RECT;
     PLEINE, CADRE, G2	  : GRILLE;
     VERBE			  : INTEGER;
@@ -1361,6 +1733,14 @@ use  TYPES, KALINDA;
         OP_TRANSFERT( GENRE );
       when 22 =>											--| LOT 6E : SCROLL_RECT
         OP_DEFILEMENT;
+      when 23 =>											--| LOT 6F : TEXTE
+        OP_TEXTE;
+      when 24 =>											--| LOT 6F : ORIGINE DU PORT
+        OP_ORIGINE;
+      when 25 =>											--| LOT 6F : ALGEBRE DES PORTS
+        OP_PORTS;
+      when 26 =>											--| LOT 6F : CURSEUR
+        OP_CURSEUR;
       when others =>										--| UN TRACE QUI DEBORDE LARGEMENT : LA
         Q := ( ( H => ENTRE( -500, 100 ), V => ENTRE( -500, 80 ) ), ( H => ENTRE( 300, 1500 ), V => ENTRE( 240, 1200 ) ) );	--| DECOUPE LE RAMENE A LA ZONE
         VERBE := 1 + VERBE_TIRE mod 4;
@@ -1395,6 +1775,11 @@ begin
   end if;
   OPEN_PORT( PORT );
   BITS_ECRAN := PORT.all.all.O.PORT_BITS;								--| LOT 6E
+  declare												--| LOT 6F : LE PILOTE DE LA SOURIS (DRVR 0), POUR GET_MOUSE ET
+    PILOTE		  : DEVICES.DRIVER;								--| SHOW_CURSOR ; IL MONTRE LE CURSEUR (INIT_CURSOR), QUE LA LIGNE
+  begin												--| SUIVANTE CACHE
+    DEVICES.OPEN_DRIVER( PILOTE, 0 );
+  end;
   HIDE_CURSOR;											--| LE CURSEUR NE DOIT PAS SE MELER AUX PIXELS
 
   for GRAINE in PREMIERE .. PREMIERE + NB_GRAINES - 1 loop

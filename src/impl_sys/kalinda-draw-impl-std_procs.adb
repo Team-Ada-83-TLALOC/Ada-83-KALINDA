@@ -10,124 +10,203 @@ separate( KALINDA.DRAW.IMPL )
 
 --______________________________________________________________________________________________________________________
 
-	procedure				STD_TEXT				( BYTE_COUNT :LONG;
-									  TEXT_BUF :ADDRESS;
-									  NUMER, DENOM :POINT ) is
-  use FONTS;
-  type CHAR_ARRAY		is array (1 .. BYTE_COUNT) of CHAR;
-  THE_CHARS		: CHAR_ARRAY;			for THE_CHARS	 use at TEXT_BUF;
-  THE_PORT		: GRAF_PORT	:= GET_PORT;
-  PORT			: GRAF_REC	renames THE_PORT.all.all.O;
-  FMOP			: FM_OUT_PTR	:= FM_SWAP_FONT ( (
-         						FAMILY	=> PORT.TX_FONT,
-               					SIZE	=> PORT.TX_SIZE,
-               					FACE	=> PORT.TX_FACE,
-               					NEED_BITS	=> TRUE,
-               					DEVICE	=> 0,
-         						NUMER	=> NUMER,
-               					DENOM	=> DENOM
-         						)
-         		               		 );
-  FR			: FONT_REC	renames FMOP.all.FNT_HDL.all.all;
-      
-begin
-  for IC in 1 .. BYTE_COUNT loop
-    declare
-      C		: CHAR		:= THE_CHARS(IC);
-      OFS		: SHORT		:= -1;
-      STEP	: SHORT		:= -1;
-      PS		: PEN_STATE	renames PORT.PN_STATE;
-      CHAR_WID	: SHORT;
-    begin
-      if C >= FR.FIRST_CHAR and C <= FR.LAST_CHAR then							--| CARACTERE COUVERT PAR LA POLICE (UN CARACTERE HORS
-        OFS  := SHORT( FR.OW_TABLE(C).OFFSET );								--| DES TABLES, COMME UNE FLECHE CHR(28), LEVAIT
-        STEP := SHORT( FR.OW_TABLE(C).WIDTH );								--| CONSTRAINT_ERROR)
-      end if;
-      if (OFS = -1) and (STEP = -1) then								--| SYMBOLE MANQUANT : LE DERNIER DE LA POLICE
-        C := FR.LAST_CHAR;
-        OFS := SHORT( FR.OW_TABLE(C).OFFSET );
-        STEP := SHORT( FR.OW_TABLE(C).WIDTH );
-      end if;
-            
-      declare											--| LARGEUR DU GRAPHISME : JUSQU'AU SUIVANT QUI A UNE IMAGE,
-        CS	:CHAR	:= C;									--| OU JUSQU'AU BOUT DE L'IMAGE POUR LE DERNIER (LA RECHERCHE
-      begin											--| SORTAIT DE LA TABLE POUR LE SYMBOLE MANQUANT)
-        loop
-          if CS = FR.LAST_CHAR then
-            CHAR_WID := SHORT( FR.BIT_IMAGE'LAST(2) ) - FR.LOC_TABLE( C );
-            exit;
-          end if;
-          CS := CHAR'SUCC( CS );
-          if FR.LOC_TABLE( CS ) /= -1 then
-            CHAR_WID := SHORT( FR.LOC_TABLE( CS ) - FR.LOC_TABLE( C ) );
-            exit;
-          end if;
-        end loop;
-      end;
-            
-      declare
-        LOC		: SHORT	:= FR.LOC_TABLE( C );
-        HEI		: SHORT	:= FR.F_RECT_HEIGHT;
-        TEST		: SHORT	:= FR.KERN_MAX;
-        TEST2		: POINT	:= PS.PN_LOC;
-        DST_TOP_LEFT	: POINT	:= PS.PN_LOC + (V => -FR.ASCENT, H =>FR.KERN_MAX + OFS );
-        DST_BOT_RIGHT	: POINT	:= DST_TOP_LEFT + (V =>FR.F_RECT_HEIGHT, H =>CHAR_WID);
-      begin
-        COPY_BITS ( 
-                     SRC_BITS	=> ( 
-                     	BASE_ADDR	=> FR.BIT_IMAGE'ADDRESS,
-                     	ROW_BYTES	=> (FR.BIT_IMAGE'LAST(2)+7) / 8,
-                     	BOUNDS	=> ( ( 0, 0 ) ,
-                     		( H =>FR.BIT_IMAGE'LAST(2), V =>FR.BIT_IMAGE'LAST(1) ) )
-                     	),
-                     DST_BITS	=> PORT.PORT_BITS,
-                     SRC_RECT	=> ( (H=> LOC , V=> 0) , (H=> LOC+CHAR_WID , V=> HEI) ),
-                     DST_RECT	=> ( DST_TOP_LEFT , DST_BOT_RIGHT ),
-                     MODE	=> SRC_COPY,
-                     MASK	=> null
-                     );
-      end;
-      PS.PN_LOC.H := PS.PN_LOC.H + STEP; 
-    end;
-  end loop;
+  procedure GLYPHE ( FR :FONTS.FONT_REC; C :CHAR; LOC, OFS, PAS, LARG :out SHORT ) is				--| LOT 6F : LE DESSIN DU CARACTERE C : SA COLONNE DANS L'IMAGE
+    G			  : CHAR			  := C;						--| DE LA POLICE, SON DECALAGE, SON AVANCE ET SA LARGEUR (JUSQU'AU
+    CS			  : CHAR;									--| DESSIN SUIVANT, OU AU BOUT DE L'IMAGE). UN CARACTERE QUE LA
+    L			  : SHORT;								--| POLICE N'A PAS PREND LE SYMBOLE MANQUANT, LE DERNIER DE LA
+  begin												--| POLICE (STD_TX_MEAS LISAIT SA TABLE SANS CE CONTROLE)
+    if G < FR.FIRST_CHAR or G > FR.LAST_CHAR then
+      G := FR.LAST_CHAR;
+    elsif FR.OW_TABLE( G ).OFFSET = -1 and FR.OW_TABLE( G ).WIDTH = -1 then
+      G := FR.LAST_CHAR;
+    end if;
+    OFS := SHORT( FR.OW_TABLE( G ).OFFSET );
+    PAS := SHORT( FR.OW_TABLE( G ).WIDTH );
+    LOC := FR.LOC_TABLE( G );
+    L := FR.COL - FR.LOC_TABLE( G );
+    CS := G;
+    while CS < FR.LAST_CHAR loop
+      CS := CHAR'SUCC( CS );
+      if FR.LOC_TABLE( CS ) /= -1 then L := FR.LOC_TABLE( CS ) - FR.LOC_TABLE( G ); exit; end if;
+    end loop;
+    if FR.LOC_TABLE( G ) < 0 or L < 0 then L := 0; end if;
+    LARG := L;
+  end GLYPHE;
 
-end	STD_TEXT;
+  function  AVANCE ( FO :FONTS.FM_OUTPUT; SP_EXTRA :FIXED; C :CHAR; PAS :SHORT ) return SHORT is			--| LOT 6F : L'AVANCE DE LA PLUME : LA LARGEUR DU CARACTERE, LE
+  begin												--| SUPPLEMENT DU STYLE (GRAS, CONTOUR, OMBRE, ETENDU, CONDENSE) ET,
+    if C = ' ' then return PAS + SHORT( FO.EXTRA ) + SHORT( SP_EXTRA ); end if;					--| POUR UN BLANC, SPACE_EXTRA (EN PIXELS)
+    return PAS + SHORT( FO.EXTRA );
+  end AVANCE;
 
-
+  function  POLICE ( PORT :GRAF_REC; NUMER, DENOM :POINT ) return FONTS.FM_OUTPUT is				--| LOT 6F : LA POLICE DU PORT, PAR LE GESTIONNAIRE DES POLICES
+  begin
+    return FONTS.FM_SWAP_FONT( ( FAMILY => PORT.TX_FONT, SIZE => PORT.TX_SIZE, FACE => PORT.TX_FACE, NEED_BITS => TRUE,
+                                 DEVICE => 0, NUMER => NUMER, DENOM => DENOM ) ).all;
+  end POLICE;
 --______________________________________________________________________________________________________________________
 
-	function				STD_TX_MEAS			( BYTE_COUNT :LONG;
-									  TEXT_BUF :ADDRESS;
-									  NUMER, DENOM :POINT )
-										return SHORT is
-  use FONTS;
-  type CHAR_ARRAY		is array (1 .. BYTE_COUNT) of CHAR;
-  THE_CHARS		: CHAR_ARRAY;			for THE_CHARS use at TEXT_BUF;
-  THE_PORT		: GRAF_PORT	:= GET_PORT;
-  L			: SHORT		:= 0;
-  
-  FMOP		: FM_OUT_PTR	:= FM_SWAP_FONT ( (
-         					FAMILY	=> THE_PORT.all.all.O.TX_FONT,
-               				SIZE	=> THE_PORT.all.all.O.TX_SIZE,
-               				FACE	=> THE_PORT.all.all.O.TX_FACE,
-               				NEED_BITS	=> TRUE,
-               				DEVICE	=> 0,
-         					NUMER	=> NUMER,
-               				DENOM	=> DENOM
-         					)
-				     );
-  FR		: FONT_REC	renames FMOP.all.FNT_HDL.all.all;
-begin
-  for IC in 1..BYTE_COUNT loop
-    declare
-      C			: CHAR		:= THE_CHARS(IC);
-      STEP		: SHORT		:= SHORT( FR.OW_TABLE(C).WIDTH );
-    begin
-      L := L + STEP;
-    end;
-  end loop;
-  return L;
+procedure STD_TEXT ( BYTE_COUNT :LONG; TEXT_BUF :ADDRESS; NUMER, DENOM :POINT ) is				--| LOT 6F : RECRITE. LA CHAINE EST COMPOSEE DANS DEUX PLANS : L'ENCRE
+  use FONTS;											--| (LES DESSINS DES CARACTERES, EN OU) ET LE CADRE (LEURS
+  type CHAR_ARRAY		  is array ( 1 .. BYTE_COUNT ) of CHAR;						--| RECTANGLES). LE STYLE S'Y APPLIQUE (GRAS, ITALIQUE, CONTOUR,
+  type ACCES_PLAN		  is access BITS_PLANE;							--| OMBRE, SOULIGNE, SURLIGNE), PUIS L'ENCRE EST TRANSFEREE AU PORT
+  procedure LIBERER		  is new UNCHECKED_DEALLOCATION( BITS_PLANE, ACCES_PLAN );				--| AVEC LE MODE DU TEXTE, SUR LE CADRE SEULEMENT (EN SRC_COPY, LE
+  THE_CHARS		  : CHAR_ARRAY;		  for THE_CHARS use at TEXT_BUF;			--| FOND DES DESSINS EST ECRIT, PAS L'ENTRE-DEUX). LA PLUME
+  PORT			  : GRAF_REC		  renames GET_PORT.all.all.O;				--| AVANCE DE LA SOMME DES AVANCES ; CACHEE, ELLE AVANCE SANS
+  FO			  : constant FM_OUTPUT	  := POLICE( PORT, NUMER, DENOM );			--| TRACER. C'ETAIT UN TRANSFERT PAR CARACTERE, TOUJOURS EN
+  FR			  : FONT_REC		  renames FO.FNT_HDL.all.all;				--| SRC_COPY, SANS STYLE NI SPACE_EXTRA, MEME LA PLUME CACHEE
+  P0			  : constant POINT		  := PORT.PN_STATE.PN_LOC;
+  ASC			  : constant SHORT		  := FR.ASCENT;
+  HT			  : constant SHORT		  := FR.F_RECT_HEIGHT;
+  MARGE			  : constant SHORT		  := 6 + ( HT + 4 ) / 2 + SHORT( FO.BOLD );
+  T			  : constant SHORT		  := -ASC - 3;					--| LES LIGNES DES PLANS, PAR RAPPORT A LA LIGNE DE BASE
+  B			  : constant SHORT		  := HT - ASC + 3;
+  TOTAL, GMIN, GMAX, X, G	  : SHORT			  := 0;
+  LOC, OFS, PAS, LARG	  : SHORT;
+  L, R			  : SHORT;
+  ENCRE, CADRE		  : ACCES_PLAN		  := null;
 
+  procedure DECALE ( P :ACCES_PLAN; V, D :SHORT ) is							--| LA LIGNE V DE P, DECALEE DE D COLONNES VERS LA DROITE
+  begin
+    if D > 0 then
+      for H in reverse P'FIRST( 2 ) .. P'LAST( 2 ) loop
+        if H - D >= P'FIRST( 2 ) then P( V, H ) := P( V, H - D ); else P( V, H ) := FALSE; end if;
+      end loop;
+    elsif D < 0 then
+      for H in P'FIRST( 2 ) .. P'LAST( 2 ) loop
+        if H - D <= P'LAST( 2 ) then P( V, H ) := P( V, H - D ); else P( V, H ) := FALSE; end if;
+      end loop;
+    end if;
+  end DECALE;
+
+  function  PENTE ( V :SHORT ) return SHORT is								--| LE DECALAGE DE L'ITALIQUE : PLANCHER( -V / 2 )
+  begin
+    if V <= 0 then return ( -V ) / 2; end if;
+    return -( ( V + 1 ) / 2 );
+  end PENTE;
+
+  procedure GRAISSE ( P :ACCES_PLAN ) is								--| CHAQUE POINT S'ETEND D'UNE COLONNE VERS LA DROITE
+  begin
+    for V in P'RANGE( 1 ) loop
+      for H in reverse P'FIRST( 2 ) + 1 .. P'LAST( 2 ) loop P( V, H ) := P( V, H ) or P( V, H - 1 ); end loop;
+    end loop;
+  end GRAISSE;
+
+  function  ELARGI ( P :ACCES_PLAN; OMBRE :BOOLEAN ) return ACCES_PLAN is					--| P ELARGI D'UN POINT DANS TOUS LES SENS ; POUR L'OMBRE, AUSSI
+    Q			  : constant ACCES_PLAN	  := new BITS_PLANE( P'RANGE( 1 ), P'RANGE( 2 ) );	--| DEPUIS LE POINT EN HAUT A GAUCHE (L'ELARGI DECALE D'UN POINT
+    E			  : BOOLEAN;								--| VERS LA DROITE ET LE BAS)
+  begin
+    for V in P'RANGE( 1 ) loop
+      for H in P'RANGE( 2 ) loop
+        E := FALSE;
+        for DV in SHORT range -2 .. 1 loop
+          for DH in SHORT range -2 .. 1 loop
+            if ( ( DV >= -1 and DH >= -1 ) or ( OMBRE and DV <= 0 and DH <= 0 ) )
+               and then ( V + DV in P'RANGE( 1 ) and H + DH in P'RANGE( 2 ) ) and then P( V + DV, H + DH ) then
+              E := TRUE;
+            end if;
+          end loop;
+        end loop;
+        Q( V, H ) := E;
+      end loop;
+    end loop;
+    return Q;
+  end ELARGI;
+
+begin
+  X := 0; GMIN := 0; GMAX := 0;									--| LES AVANCES, ET L'ETENDUE DES DESSINS
+  for IC in 1 .. BYTE_COUNT loop
+    GLYPHE( FR, THE_CHARS( IC ), LOC, OFS, PAS, LARG );
+    if LARG > 0 then
+      if X + FR.KERN_MAX + OFS < GMIN then GMIN := X + FR.KERN_MAX + OFS; end if;
+      if X + FR.KERN_MAX + OFS + LARG > GMAX then GMAX := X + FR.KERN_MAX + OFS + LARG; end if;
+    end if;
+    X := X + AVANCE( FO, PORT.SP_EXTRA, THE_CHARS( IC ), PAS );
+  end loop;
+  TOTAL := X;
+  L := GMIN - MARGE; if L > -MARGE then L := -MARGE; end if;
+  R := GMAX + MARGE; if R < TOTAL + MARGE then R := TOTAL + MARGE; end if;
+  if PORT.PN_VIS >= 0 and BYTE_COUNT > 0
+     and LONG( P0.H ) + LONG( L ) > -32000 and LONG( P0.H ) + LONG( R ) < 32000
+     and LONG( P0.V ) + LONG( T ) > -32000 and LONG( P0.V ) + LONG( B ) < 32000 then
+    ENCRE := new BITS_PLANE( T .. B - 1, L .. R - 1 );
+    CADRE := new BITS_PLANE( T .. B - 1, L .. R - 1 );
+    for V in T .. B - 1 loop
+      for H in L .. R - 1 loop ENCRE( V, H ) := FALSE; CADRE( V, H ) := FALSE; end loop;
+    end loop;
+    X := 0;
+    for IC in 1 .. BYTE_COUNT loop									--| LES DESSINS, EN OU, ET LEURS RECTANGLES
+      GLYPHE( FR, THE_CHARS( IC ), LOC, OFS, PAS, LARG );
+      G := X + FR.KERN_MAX + OFS;
+      for V in 0 .. HT - 1 loop
+        for K in 0 .. LARG - 1 loop
+          CADRE( V - ASC, G + K ) := TRUE;
+          if FR.BIT_IMAGE( V + 1, LOC + K + 1 ) then ENCRE( V - ASC, G + K ) := TRUE; end if;
+        end loop;
+      end loop;
+      X := X + AVANCE( FO, PORT.SP_EXTRA, THE_CHARS( IC ), PAS );
+    end loop;
+    for K in 1 .. FO.BOLD loop GRAISSE( ENCRE ); GRAISSE( CADRE ); end loop;					--| GRAS : ETALE VERS LA DROITE
+    if PORT.TX_FACE( ITALIC ) then									--| ITALIQUE : LA LIGNE V DECALEE DE PLANCHER( -V / 2 ) VERS LA
+      for V in T .. B - 1 loop									--| DROITE (V < 0 AU-DESSUS DE LA LIGNE DE BASE)
+        DECALE( ENCRE, V, PENTE( V ) ); DECALE( CADRE, V, PENTE( V ) );
+      end loop;
+    end if;
+    if FO.SHADOW > 0 then										--| CONTOUR, OMBRE : L'ELARGI MOINS LE DESSIN ; LE CADRE ELARGI
+      declare
+        E1		  : ACCES_PLAN		  := ELARGI( ENCRE, FO.SHADOW > 1 );
+        E2		  : ACCES_PLAN		  := ELARGI( CADRE, FO.SHADOW > 1 );
+      begin
+        for V in T .. B - 1 loop
+          for H in L .. R - 1 loop ENCRE( V, H ) := E1( V, H ) and not ENCRE( V, H ); CADRE( V, H ) := E2( V, H ); end loop;
+        end loop;
+        LIBERER( E1 ); LIBERER( E2 );
+      end;
+    end if;
+    if PORT.TX_FACE( UNDERLINE ) and TOTAL > 0 then							--| SOULIGNE : LA LIGNE V = UL_OFFSET SOUS LA LIGNE DE BASE, DE LA
+      declare											--| PLUME DE DEPART A LA PLUME D'ARRIVEE, INTERROMPUE D'UN POINT
+        U			  : constant SHORT		  := SHORT( FO.UL_OFFSET );				--| AUTOUR DES JAMBAGES QUI LA CROISENT
+        TROU		  : array ( SHORT range 0 .. TOTAL - 1 ) of BOOLEAN;
+      begin
+        for H in 0 .. TOTAL - 1 loop
+          TROU( H ) := ENCRE( U, H ) or ( H > L and then ENCRE( U, H - 1 ) ) or ( H < R - 1 and then ENCRE( U, H + 1 ) );
+        end loop;
+        for H in 0 .. TOTAL - 1 loop
+          if not TROU( H ) then ENCRE( U, H ) := TRUE; end if;
+          CADRE( U, H ) := TRUE;
+        end loop;
+      end;
+    end if;
+    if PORT.TX_FACE( OVERLINE ) and TOTAL > 0 then							--| SURLIGNE (KALINDA) : LA LIGNE AU-DESSUS DES DESSINS
+      for H in 0 .. TOTAL - 1 loop ENCRE( -ASC - 1, H ) := TRUE; CADRE( -ASC - 1, H ) := TRUE; end loop;
+    end if;
+    declare
+      Z			  : constant RECT		  := ( ( H => P0.H + L, V => P0.V + T ), ( H => P0.H + R, V => P0.V + B ) );
+    begin
+      TRANSFERER( ( ENCRE.all'ADDRESS, 0, Z ), TRUE, ( CADRE.all'ADDRESS, 0, Z ), PORT.PORT_BITS, Z, Z, Z, PORT.TX_MODE, null );
+    end;
+    LIBERER( ENCRE ); LIBERER( CADRE );
+  end if;
+  PORT.PN_STATE.PN_LOC.H := P0.H + TOTAL;
+end	STD_TEXT;
+--______________________________________________________________________________________________________________________
+
+function STD_TX_MEAS ( BYTE_COUNT :LONG; TEXT_BUF :ADDRESS; NUMER, DENOM :POINT ) return SHORT is			--| LOT 6F : RECRITE. LA SOMME DES AVANCES DE STD_TEXT (STYLE ET
+  type CHAR_ARRAY		  is array ( 1 .. BYTE_COUNT ) of CHAR;						--| SPACE_EXTRA COMPRIS), BORNEE AUX SHORT. UN CARACTERE ABSENT DE
+  THE_CHARS		  : CHAR_ARRAY;		  for THE_CHARS use at TEXT_BUF;			--| LA POLICE COMPTE POUR LE SYMBOLE MANQUANT (IL COMPTAIT -1)
+  PORT			  : GRAF_REC		  renames GET_PORT.all.all.O;
+  FO			  : constant FONTS.FM_OUTPUT	  := POLICE( PORT, NUMER, DENOM );
+  FR			  : FONTS.FONT_REC		  renames FO.FNT_HDL.all.all;
+  S			  : LONG			  := 0;
+  LOC, OFS, PAS, LARG	  : SHORT;
+begin
+  for IC in 1 .. BYTE_COUNT loop
+    GLYPHE( FR, THE_CHARS( IC ), LOC, OFS, PAS, LARG );
+    S := S + LONG( AVANCE( FO, PORT.SP_EXTRA, THE_CHARS( IC ), PAS ) );
+  end loop;
+  if S > LONG( SHORT'LAST ) then return SHORT'LAST; end if;
+  if S < LONG( SHORT'FIRST ) then return SHORT'FIRST; end if;
+  return SHORT( S );
 end	STD_TX_MEAS;
 
 
