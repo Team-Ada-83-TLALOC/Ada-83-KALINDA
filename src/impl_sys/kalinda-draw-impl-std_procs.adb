@@ -1,4 +1,5 @@
 with text_io; use text_io;
+with UNCHECKED_DEALLOCATION;
 separate( KALINDA.DRAW.IMPL )
 --======================================================================================================================
 
@@ -165,12 +166,41 @@ end	STD_TX_MEAS;
     end case;
   end CHOISIR;
 
-  procedure REMPLIR_RECT	  ( R :RECT; MO :PATTERN; MODE :TRANSFER_MODE ) is				--| LOT 6C : R, LOCAL, NON VIDE ET DANS LE CADRE DU PLAN
-    HG			  : constant POINT		  := GET_PORT.all.all.O.PORT_BITS.BOUNDS.TOP_LEFT;
-  begin
-    HIDE_CURSOR;
-    VIDEO_DRVR.WRITE_PAT_LINES( MO, R.TOP_LEFT - HG, NV => R.BOT_RIGHT.V - R.TOP_LEFT.V, NH => R.BOT_RIGHT.H - R.TOP_LEFT.H, MODE => MODE );
-    SHOW_CURSOR;
+  function  APPLIQUE	  ( D, S :BOOLEAN; MODE :TRANSFER_MODE ) return BOOLEAN is				--| LOT 6E : LE PIXEL D DE LA DESTINATION ET S DE LA SOURCE (OU DU
+  begin												--| MOTIF), SELON LE MODE DE TRANSFERT, COMME LE PILOTE VIDEO
+    case MODE is
+      when SRC_COPY		  => return S;
+      when SRC_OR		  => return D or S;
+      when SRC_XOR		  => return D xor S;
+      when SRC_BIC		  => return D and not S;
+      when NOT_SRC_COPY	  => return not S;
+      when NOT_SRC_OR	  => return D or not S;
+      when NOT_SRC_XOR	  => return D xor not S;
+      when NOT_SRC_BIC	  => return D and S;
+    end case;
+  end APPLIQUE;
+
+  procedure REMPLIR_RECT	  ( R :RECT; MO :PATTERN; MODE :TRANSFER_MODE ) is				--| LOT 6C : R, LOCAL, NON VIDE ET DANS LE CADRE DU PLAN. LOT 6E :
+    PB			  : constant BIT_MAP	  := GET_PORT.all.all.O.PORT_BITS;			--| UN PLAN EN MEMOIRE EST REMPLI DIRECTEMENT (C'ETAIT TOUJOURS
+    HG			  : constant POINT		  := PB.BOUNDS.TOP_LEFT;				--| L'ECRAN) ; LE MOTIF Y EST CALE SUR LE COIN DU PLAN, COMME A
+  begin												--| L'ECRAN
+    if PB.BASE_ADDR = NULL_ADDRESS then
+      HIDE_CURSOR;
+      VIDEO_DRVR.WRITE_PAT_LINES( MO, R.TOP_LEFT - HG, NV => R.BOT_RIGHT.V - R.TOP_LEFT.V, NH => R.BOT_RIGHT.H - R.TOP_LEFT.H, MODE => MODE );
+      SHOW_CURSOR;
+      return;
+    end if;
+    declare
+      type PLAN		  is new BITS_PLANE( PB.BOUNDS.TOP_LEFT.V .. PB.BOUNDS.BOT_RIGHT.V - 1,
+                                                   PB.BOUNDS.TOP_LEFT.H .. PB.BOUNDS.BOT_RIGHT.H - 1 );
+      BITS		  : PLAN;			  for BITS use at PB.BASE_ADDR;
+    begin
+      for V in R.TOP_LEFT.V .. R.BOT_RIGHT.V - 1 loop
+        for H in R.TOP_LEFT.H .. R.BOT_RIGHT.H - 1 loop
+          BITS( V, H ) := APPLIQUE( BITS( V, H ), MO( ( V - HG.V ) mod 8, ( H - HG.H ) mod 8 ), MODE );
+        end loop;
+      end loop;
+    end;
   end REMPLIR_RECT;
 
   procedure REMPLIR_RGN	  ( S :RGN_HDL; MO :PATTERN; MODE :TRANSFER_MODE ) is				--| LOT 6C : S, LOCALE, NON VIDE ET DANS LE CADRE DU PLAN. CHAQUE
@@ -180,12 +210,12 @@ end	STD_TX_MEAS;
     declare
       TA			  : constant NATURAL	  := S.all.all.T'LENGTH;				--| UN CUMUL A MOINS DE TA VALEURS
       CQ, CT		  : SEGMENTS		  := RGNS.NEW_HANDLE( TA );
-      HG			  : constant POINT		  := GET_PORT.all.all.O.PORT_BITS.BOUNDS.TOP_LEFT;
+      ECRAN		  : constant BOOLEAN	  := GET_PORT.all.all.O.PORT_BITS.BASE_ADDR = NULL_ADDRESS;	--| LOT 6E
       LA			  : SHORT			  := UN;
       V, VN, IC, A, B	  : SHORT;
     begin
       CQ.all.all.T( UN ) := END_MARK;
-      HIDE_CURSOR;
+      if ECRAN then HIDE_CURSOR; end if;
       V := S.all.all.T( LA );
       while V /= END_MARK loop
         LA := LA + 1;
@@ -195,12 +225,12 @@ end	STD_TX_MEAS;
           IC := UN;
           while CQ.all.all.T( IC ) /= END_MARK loop
             A := CQ.all.all.T( IC ); B := CQ.all.all.T( IC + 1 ); IC := IC + 2;
-            VIDEO_DRVR.WRITE_PAT_LINES( MO, ( V => V - HG.V, H => A - HG.H ), VN - V, B - A, MODE );
+            REMPLIR_RECT( ( ( V => V, H => A ), ( V => VN, H => B ) ), MO, MODE );				--| LOT 6E : L'ECRAN OU UN PLAN EN MEMOIRE
           end loop;
         end if;
         V := VN;
       end loop;
-      SHOW_CURSOR;
+      if ECRAN then SHOW_CURSOR; end if;
       RGNS.DISPOS_HANDLE( CQ ); RGNS.DISPOS_HANDLE( CT );
     end;
   end REMPLIR_RGN;
@@ -244,10 +274,7 @@ end	STD_TX_MEAS;
 
 --______________________________________________________________________________________________________________________
 
-	procedure			UNPROTECTED_FILL_RECT			( R :RECT; MO :PATTERN ) is	--| ECRITURE D'UN RECTANGLE A L'ECRAN SANS PROTECTION
-begin												--| LOT 6C : R DOIT ETRE DANS LE CADRE DU PLAN ; LE MODE DE LA PLUME
-  if not EMPTY_RECT( R ) then REMPLIR_RECT( R, MO, GET_PORT.all.all.O.PN_STATE.PN_MODE ); end if;
-end	UNPROTECTED_FILL_RECT;
+--| LOT 6E : UNPROTECTED_FILL_RECT EST RETIREE (ELLE NE SERVAIT QU'A L'ANCIEN SCROLL_RECT)
 
 
 --|-------------------------------------------------------------------------------------------
@@ -256,10 +283,7 @@ end	UNPROTECTED_FILL_RECT;
 
 
 				--------------------
-procedure UNPROTECTED_FILL_RGN ( R :RGN_HDL; MO :PATTERN ) is						--| ECRITURE D'UNE REGION A L'ECRAN SANS PROTECTION D'ADRESSAGE (REGION EN COORDONNEES LOCALES DU PORT)
-begin												--| LOT 6C : PAR REMPLIR_RGN (LA TABLE DE TRAVAIL DE 512 VALEURS
-  if not EMPTY_RGN( R ) then REMPLIR_RGN( R, MO, GET_PORT.all.all.O.PN_STATE.PN_MODE ); end if;			--| DEBORDAIT) ; LE MODE DE LA PLUME. DROITE_BRESENHAM EST RETIREE
-end	UNPROTECTED_FILL_RGN;
+--| LOT 6E : UNPROTECTED_FILL_RGN EST RETIREE (ELLE NE SERVAIT QU'A L'ANCIEN SCROLL_RECT)
 
 					-----------
 --| LOT 6D : SAVE_IN_RGN EST RETIREE (ELLE CALCULAIT EN FIXED, QUI EST UN ENTIER) : STD_LINE DONNE L'ARETE A AJOUTE_ARETE
@@ -518,143 +542,196 @@ end	STD_RGN;
 
 
 					--------
-	procedure				STD_BITS			( SRC_BITS	:BIT_MAP;
-								  DST_BITS	:in out BIT_MAP;
-								  SRC_RECT, DST_RECT:RECT;
-								  MODE		:TRANSFER_MODE;
-								  MASKRGN		:RGN_HDL )
-is
-  THE_PORT			: GRAF_PORT	:= GET_PORT;
-  PORT				: GRAF_REC	renames THE_PORT.all.all.O;
-  RGV				: RGN_HDL		renames PORT.VIS_RGN;
-  RGD				: RGN_HDL		renames PORT.CLIP_RGN;
-  SRCHEI, SRCWID, DSTHEI, DSTWID	: SHORT;
-  LHSRC, LVSRC, LHDST, LVDST, DH, DV	: SHORT;
-  TRSFHEI, TRSFWID			: SHORT;
-  CHANGEECHELLE			: BOOLEAN;
-  HEIRATIO, WIDRATIO		: FIXED;
-  INTER_RECTS, INTER_RECTD, SRCSCALEDDST: RECT;
-  HG_DST				: POINT;
-  HG_SRC				: POINT;
-  DVDH_SRC, DVDH_DST		: POINT;
-         
-  procedure SCALE_RECT_INTER_D ( R :RECT ) is
-  begin null;
-  end SCALE_RECT_INTER_D;
-      
-begin
-      
-  SRCHEI := SRC_RECT.BOT_RIGHT.V - SRC_RECT.TOP_LEFT.V;
-  DSTHEI := DST_RECT.BOT_RIGHT.V - DST_RECT.TOP_LEFT.V;							--| HAUTEURS SOURCE ET DESTINATION	
-  SRCWID := SRC_RECT.BOT_RIGHT.H - SRC_RECT.TOP_LEFT.H;
-  DSTWID := DST_RECT.BOT_RIGHT.H - DST_RECT.TOP_LEFT.H;							--| LARGEURS SOURCE ET DESTINATION	
-  CHANGEECHELLE := ( (SRCHEI /= DSTHEI) or (SRCWID /= DSTWID) );
+procedure TRANSFERER ( SRC_BITS :BIT_MAP; AVEC_MASQUE :BOOLEAN; MSK_BITS, DST_BITS :BIT_MAP;
+                       SRC_RECT, MSK_RECT, DST_RECT :RECT; MODE :TRANSFER_MODE; MASK_RGN :RGN_HDL ) is
+												--| LOT 6E : LE MOTEUR DE COPY_BITS ET DE COPY_MASK (INSIDE
+												--| MACINTOSH). LE RESULTAT EST DECOUPE PAR LE CADRE DU PLAN
+												--| DESTINATION ET PAR MASK_RGN (EN COORDONNEES DE LA
+												--| DESTINATION) ; SI LA DESTINATION EST LE PLAN DU PORT COURANT,
+												--| COMME TOUT TRACE (PORT_RECT, VISIBILITE, DECOUPE). LE PIXEL
+												--| (H, V) DE LA DESTINATION PREND LE PIXEL SOURCE
+												--| (S.L + (H - D.L) * LARGEUR S / LARGEUR D, DE MEME EN V),
+												--| DIVISIONS ENTIERES : MISE A L'ECHELLE. SI CE PIXEL SOURCE
+												--| (OU SON PIXEL DU MASQUE) EST HORS DE SON PLAN, OU SI LE
+												--| MASQUE Y VAUT 0, LE PIXEL DESTINATION NE CHANGE PAS. LA
+												--| SOURCE ET LE MASQUE SONT D'ABORD COPIES : UN RECOUVREMENT DE
+												--| LA SOURCE ET DE LA DESTINATION EST SANS EFFET
+  type ACCES_PLAN		  is access BITS_PLANE;
+  procedure LIBERER		  is new UNCHECKED_DEALLOCATION( BITS_PLANE, ACCES_PLAN );
+  PORT			  : GRAF_REC		  renames GET_PORT.all.all.O;
+  DU_PORT			  : constant BOOLEAN	  := DST_BITS = PORT.PORT_BITS;
+  A_L_ECRAN		  : constant BOOLEAN	  := DST_BITS.BASE_ADDR = NULL_ADDRESS or SRC_BITS.BASE_ADDR = NULL_ADDRESS
+                                                                 or ( AVEC_MASQUE and then MSK_BITS.BASE_ADDR = NULL_ADDRESS );
+  SW			  : constant LONG_LONG	  := LONG_LONG( SRC_RECT.BOT_RIGHT.H ) - LONG_LONG( SRC_RECT.TOP_LEFT.H );
+  SH			  : constant LONG_LONG	  := LONG_LONG( SRC_RECT.BOT_RIGHT.V ) - LONG_LONG( SRC_RECT.TOP_LEFT.V );
+  DW			  : constant LONG_LONG	  := LONG_LONG( DST_RECT.BOT_RIGHT.H ) - LONG_LONG( DST_RECT.TOP_LEFT.H );
+  DH			  : constant LONG_LONG	  := LONG_LONG( DST_RECT.BOT_RIGHT.V ) - LONG_LONG( DST_RECT.TOP_LEFT.V );
+  C, SB, MB		  : RECT;									--| DESTINATION UTILE, SOURCE UTILE, MASQUE UTILE
+  X			  : RGN_HDL		  := null;					--| LA DESTINATION UTILE, SI ELLE N'EST PAS UN RECTANGLE
+  SOURCE, MASQUE		  : ACCES_PLAN		  := null;
 
-					--|	CALCULER L'INTERSECTION DESTINATION	
-
-  declare
-    RECTDST_BITS		: RECT	:= DST_BITS.BOUNDS;
+  function  COLONNE ( H :SHORT ) return SHORT is								--| LA COLONNE SOURCE DE LA COLONNE H DE LA DESTINATION
   begin
-    HG_DST        := DST_BITS.BOUNDS.TOP_LEFT;
-    INTER_RECTD   := N_RECT_INTERSECT (	( DST_RECT,							--| RECTANGLE DESTINATION
-                  			  RECTDST_BITS,							--| CADRE IMAGE DESTINATION
-                 			  RGV.all.all.E,							--| RECTANGLE DE VISIBILITE
-                  			  RGD.all.all.E,							--| RECTANGLE DE DECOUPE
-                  			  PORT.PORT_RECT )							--| RECTANGLE DU PORT
-                  			);
-  end;
-  if RGNS."/=" ( MASKRGN , null ) then
-    INTER_RECTD:= N_RECT_INTERSECT( (INTER_RECTD, MASKRGN.all.all.E) );
-  end if;
-  if EMPTY_RECT( INTER_RECTD ) then return; end if;							--| L'INTERSECTION EST VIDE, IL N'Y A RIEN A TRACER	
+    return SHORT( LONG_LONG( SRC_RECT.TOP_LEFT.H ) + ( LONG_LONG( H ) - LONG_LONG( DST_RECT.TOP_LEFT.H ) ) * SW / DW );
+  end COLONNE;
 
-		--|	CALCULER LE RECTANGLE INTERSECTION DESTINATION REPORTE SUR LA SOURCE	
-
-  SRCSCALEDDST := INTER_RECTD;									--| INITIALISER A INTER_RECTD LE RECTANGLE REPORTE SUR LA SOURCE (EVENTUELLEMENT MIS A L'ECHELLE)	
-  if CHANGEECHELLE then SCALE_RECT_INTER_D( SRCSCALEDDST );							--| S'IL Y A EFFECTIVEMENT CHANGEMENT D'ECHELLE	
-  else												--| IL N'Y A PAS DE FACTEUR D'ECHELLE ENTRE SOURCE ET DESTINATION	
-    DV := SRC_RECT.TOP_LEFT.V - DST_RECT.TOP_LEFT.V;							--| DECALAGES DE REPORT SUR LA SOURCE
-    DH := SRC_RECT.TOP_LEFT.H - DST_RECT.TOP_LEFT.H;	
-    OFFSET_RECT( SRCSCALEDDST, (V =>DV, H =>DH) );
-  end if;
-
---|	CALCULER L'INTERSECTION SOURCE
-
-  declare
-    RECTSRC_BITS		: RECT	:= SRC_BITS.BOUNDS;
+  function  RANGEE ( V :SHORT ) return SHORT is								--| LA LIGNE SOURCE DE LA LIGNE V DE LA DESTINATION
   begin
-    HG_SRC := SRC_BITS.BOUNDS.TOP_LEFT;
-    INTER_RECTS := N_RECT_INTERSECT( (SRC_RECT, RECTSRC_BITS, SRCSCALEDDST) );					--| CALCULER L'INTERSECTION RECTANGULAIRE	
-  end;
-  if EMPTY_RECT( INTER_RECTS ) then return; end if;							--| L'INTERSECTION EST VIDE, IL N'Y A RIEN A TRACER	
-      
-  if CHANGEECHELLE then goto SCALING; end if;
+    return SHORT( LONG_LONG( SRC_RECT.TOP_LEFT.V ) + ( LONG_LONG( V ) - LONG_LONG( DST_RECT.TOP_LEFT.V ) ) * SH / DH );
+  end RANGEE;
 
-  DVDH_SRC := INTER_RECTS.TOP_LEFT - HG_SRC;
-  DVDH_DST := INTER_RECTD.TOP_LEFT - HG_DST;
-      
-  LHSRC := INTER_RECTS.BOT_RIGHT.H - INTER_RECTS.TOP_LEFT.H;
-  LVSRC := INTER_RECTS.BOT_RIGHT.V - INTER_RECTS.TOP_LEFT.V;
-  LHDST := INTER_RECTD.BOT_RIGHT.H - INTER_RECTD.TOP_LEFT.H;
-  LVDST := INTER_RECTD.BOT_RIGHT.V - INTER_RECTD.TOP_LEFT.V;
-      
-  TRSFHEI := LVSRC; 
-  if LVDST < TRSFHEI then TRSFHEI := LVDST; end if;
-  TRSFWID := LHSRC; 
-  if LHDST < TRSFWID then TRSFWID := LHDST; end if;
-  if (TRSFHEI <= 0) or (TRSFWID <= 0) then  return; end if;
-      
-  if DST_BITS.BASE_ADDR = NULL_ADDRESS then								--| DESTINATION ECRAN
-    if SRC_BITS.BASE_ADDR = NULL_ADDRESS then								--| SOURCE ECRAN
-      HIDE_CURSOR;
-      VIDEO_DRVR.TRANSFER_LINES( DVDH_SRC, DVDH_DST, TRSFHEI, TRSFWID, MODE );
-      SHOW_CURSOR;
-    else												--| SOURCE MEMOIRE
-            
-      declare											--| IL Y A UNE REGION COMPLEXE DE DECOUPE OU DE VISIBILITE	
-        INTERRGN		: RGN_HDL		:= NEW_RGN;
-      begin
-        RECT_RGN( INTERRGN, INTER_RECTD );
-        if ( (RGV.all.all.T'LENGTH /= 0) or (RGD.all.all.T'LENGTH /= 0) ) then
-          if RGV.all.all.T'LENGTH /= 0 then SECT_RGN( INTERRGN, RGV, INTERRGN ); end if;
-          if RGD.all.all.T'LENGTH /= 0 then SECT_RGN( INTERRGN, RGD, INTERRGN ); end if;
-        end if;
-                  
-        if not EMPTY_RGN( INTERRGN ) then
-          if INTERRGN.all.all.T'LENGTH = 0 then								--| L'INTERSECTION EST RECTANGULAIRE	
-                     
-            HIDE_CURSOR;
-            VIDEO_DRVR.WRITE_LINES( SRC_BITS, DVDH_SRC, DVDH_DST, TRSFHEI, TRSFWID, MODE );
-            SHOW_CURSOR;
-                     
-          else											--| IL Y A UNE REGION COMPLEXE DE DECOUPE OU DE VISIBILITE	
-            null;
-                        -- TRANSFERT_RGN_MASQUE_NON_PROTEGE ( INTERRGN, TOOL_UTILS.PAT_WHITE, SRC_BITS, SRC_BITS, SRC_RECT, DST_RECT );
-          end if;
-        end if;
-        DISPOSE_RGN( INTERRGN );
-      end;
-               
+  function  SAISIR ( B :BIT_MAP; R :RECT ) return ACCES_PLAN is						--| UNE COPIE DU RECTANGLE R (DANS LE CADRE) DU PLAN B : L'ECRAN
+    P			  : constant ACCES_PLAN	  := new BITS_PLANE( R.TOP_LEFT.V .. R.BOT_RIGHT.V - 1,	--| EN UNE LECTURE DU PILOTE, UN PLAN EN MEMOIRE DIRECTEMENT
+                                                                                 R.TOP_LEFT.H .. R.BOT_RIGHT.H - 1 );
+  begin
+    if B.BASE_ADDR = NULL_ADDRESS then
+      VIDEO_DRVR.READ_LINES( ( P.all'ADDRESS, 0, R ), R.TOP_LEFT - B.BOUNDS.TOP_LEFT, R.TOP_LEFT,
+                             R.BOT_RIGHT.V - R.TOP_LEFT.V, R.BOT_RIGHT.H - R.TOP_LEFT.H );
+      return P;
     end if;
-  else												--| DESTINATION MEMOIRE	
-    if SRC_BITS.BASE_ADDR = NULL_ADDRESS then								--| SOURCE ECRAN	
-      HIDE_CURSOR;
-      VIDEO_DRVR.READ_LINES( DST_BITS, DVDH_SRC, DVDH_DST, TRSFHEI, TRSFWID );
-      SHOW_CURSOR;
-    else												--| SOURCE MEMOIRE	
-      for I in 1..TRSFHEI loop
-               --        COPIERDESUS( ASRC, ADST, TRSFWID );
-        DVDH_SRC.V := DVDH_SRC.V + 1; DVDH_DST.V:= DVDH_DST.V + 1;	
+    declare
+      type PLAN		  is new BITS_PLANE( B.BOUNDS.TOP_LEFT.V .. B.BOUNDS.BOT_RIGHT.V - 1,
+                                                   B.BOUNDS.TOP_LEFT.H .. B.BOUNDS.BOT_RIGHT.H - 1 );
+      BITS		  : PLAN;			  for BITS use at B.BASE_ADDR;
+    begin
+      for V in R.TOP_LEFT.V .. R.BOT_RIGHT.V - 1 loop
+        for H in R.TOP_LEFT.H .. R.BOT_RIGHT.H - 1 loop P( V, H ) := BITS( V, H ); end loop;
       end loop;
-    end if;
-  end if;
-  return;
-      
-<<SCALING>>
-  HEIRATIO := FIXED( SRCHEI ) / FIXED( DSTHEI );
-  WIDRATIO := FIXED( SRCHEI ) / FIXED( DSTHEI );
+    end;
+    return P;
+  end SAISIR;
 
+  procedure LIGNE ( V, A, B :SHORT ) is									--| LES PIXELS A .. B - 1 DE LA LIGNE V DE LA DESTINATION
+    N			  : constant SHORT		  := B - A;
+    VAL, OK		  : BITS_PLANE( 0 .. 0, 0 .. N - 1 );						--| LES VALEURS SOURCE, ET LES PIXELS A CHANGER
+    SV			  : constant SHORT		  := RANGEE( V );
+    MV			  : constant SHORT		  := SV - SRC_RECT.TOP_LEFT.V + MSK_RECT.TOP_LEFT.V;
+    HG			  : constant POINT		  := DST_BITS.BOUNDS.TOP_LEFT;
+    SC, MH		  : SHORT;
+    TOUS			  : BOOLEAN		  := TRUE;
+    UN			  : BOOLEAN		  := FALSE;
+  begin
+    if SV < SB.TOP_LEFT.V or SV >= SB.BOT_RIGHT.V then return; end if;
+    for K in 0 .. N - 1 loop
+      SC := COLONNE( A + K );
+      OK( 0, K ) := SC >= SB.TOP_LEFT.H and SC < SB.BOT_RIGHT.H;
+      if OK( 0, K ) and AVEC_MASQUE then
+        MH := SC - SRC_RECT.TOP_LEFT.H + MSK_RECT.TOP_LEFT.H;
+        OK( 0, K ) := PT_IN_RECT( ( V => MV, H => MH ), MB ) and then MASQUE( MV, MH );
+      end if;
+      if OK( 0, K ) then VAL( 0, K ) := SOURCE( SV, SC ); UN := TRUE; else VAL( 0, K ) := FALSE; TOUS := FALSE; end if;
+    end loop;
+    if not UN then return; end if;
+    if DST_BITS.BASE_ADDR = NULL_ADDRESS then								--| L'ECRAN : UNE ECRITURE DU PILOTE, MASQUEE S'IL LE FAUT
+      if TOUS then
+        VIDEO_DRVR.WRITE_LINES( ( VAL'ADDRESS, 0, ( ( V => 0, H => 0 ), ( V => 1, H => N ) ) ), ( V => 0, H => 0 ),
+                                ( V => V - HG.V, H => A - HG.H ), 1, N, MODE );
+      else
+        VIDEO_DRVR.WRITE_MASKED_LINES( ( VAL'ADDRESS, 0, ( ( V => 0, H => 0 ), ( V => 1, H => N ) ) ), ( V => 0, H => 0 ),
+                                       ( V => V - HG.V, H => A - HG.H ), 1, N, MODE,
+                                       ( OK'ADDRESS, 0, ( ( V => 0, H => 0 ), ( V => 1, H => N ) ) ) );
+      end if;
+      return;
+    end if;
+    declare											--| UN PLAN EN MEMOIRE : DIRECTEMENT
+      type PLAN		  is new BITS_PLANE( DST_BITS.BOUNDS.TOP_LEFT.V .. DST_BITS.BOUNDS.BOT_RIGHT.V - 1,
+                                                   DST_BITS.BOUNDS.TOP_LEFT.H .. DST_BITS.BOUNDS.BOT_RIGHT.H - 1 );
+      BITS		  : PLAN;			  for BITS use at DST_BITS.BASE_ADDR;
+    begin
+      for K in 0 .. N - 1 loop
+        if OK( 0, K ) then BITS( V, A + K ) := APPLIQUE( BITS( V, A + K ), VAL( 0, K ), MODE ); end if;
+      end loop;
+    end;
+  end LIGNE;
+
+begin
+  if EMPTY_RECT( SRC_RECT ) or EMPTY_RECT( DST_RECT ) then return; end if;
+  C := N_RECT_INTERSECT( ( DST_RECT, DST_BITS.BOUNDS ) );
+  if DU_PORT then C := CADRE_DE_TRACE( C ); end if;
+  if RGNS."/="( MASK_RGN, null ) then C := N_RECT_INTERSECT( ( C, MASK_RGN.all.all.E ) ); end if;
+  if EMPTY_RECT( C ) then return; end if;
+  if ( DU_PORT and then not ( RECTANGULAIRE( PORT.VIS_RGN ) and RECTANGULAIRE( PORT.CLIP_RGN ) ) )
+     or else not RECTANGULAIRE( MASK_RGN ) then								--| UNE DESTINATION UTILE QUI N'EST PAS UN RECTANGLE
+    X := NEW_RGN; RECT_RGN( X, C );
+    if DU_PORT then RESTREINDRE( X ); end if;
+    if not RECTANGULAIRE( MASK_RGN ) then SECT_RGN( X, MASK_RGN, X ); end if;
+    if EMPTY_RGN( X ) then DISPOSE_RGN( X ); return; end if;
+    C := X.all.all.E;
+    if RECTANGULAIRE( X ) then DISPOSE_RGN( X ); X := null; end if;						--| UN RECTANGLE APRES TOUT : C SUFFIT
+  end if;
+  SB := ( ( V => RANGEE( C.TOP_LEFT.V ), H => COLONNE( C.TOP_LEFT.H ) ),					--| LA SOURCE UTILE (LE REPORT EST CROISSANT)
+          ( V => RANGEE( C.BOT_RIGHT.V - 1 ) + 1, H => COLONNE( C.BOT_RIGHT.H - 1 ) + 1 ) );
+  SB := N_RECT_INTERSECT( ( SB, SRC_BITS.BOUNDS, SRC_RECT ) );
+  if AVEC_MASQUE then										--| LE MASQUE UTILE (MEME TAILLE QUE LA SOURCE)
+    MB := SB; OFFSET_RECT( MB, MSK_RECT.TOP_LEFT - SRC_RECT.TOP_LEFT );
+    MB := N_RECT_INTERSECT( ( MB, MSK_BITS.BOUNDS, MSK_RECT ) );
+  end if;
+  if EMPTY_RECT( SB ) or ( AVEC_MASQUE and then EMPTY_RECT( MB ) ) then
+    if RGNS."/="( X, null ) then DISPOSE_RGN( X ); end if;
+    return;
+  end if;
+  if A_L_ECRAN then HIDE_CURSOR; end if;
+  SOURCE := SAISIR( SRC_BITS, SB );
+  if AVEC_MASQUE then MASQUE := SAISIR( MSK_BITS, MB ); end if;
+  if RGNS."="( X, null ) then
+    for V in C.TOP_LEFT.V .. C.BOT_RIGHT.V - 1 loop LIGNE( V, C.TOP_LEFT.H, C.BOT_RIGHT.H ); end loop;
+  else
+    declare											--| PAR BANDES DE LA REGION, COMME REMPLIR_RGN
+      UN			  : constant SHORT		  := POSITIVE_SHORT'FIRST;
+      TA			  : constant NATURAL	  := X.all.all.T'LENGTH;
+      CQ, CT		  : SEGMENTS		  := RGNS.NEW_HANDLE( TA );
+      LA			  : SHORT			  := UN;
+      V, VN, IC, A, B	  : SHORT;
+    begin
+      CQ.all.all.T( UN ) := END_MARK;
+      V := X.all.all.T( LA );
+      while V /= END_MARK loop
+        LA := LA + 1;
+        XOR_ACCU( X, CQ, CT, LA, UN, UN );
+        VN := X.all.all.T( LA );
+        if VN /= END_MARK then
+          IC := UN;
+          while CQ.all.all.T( IC ) /= END_MARK loop
+            A := CQ.all.all.T( IC ); B := CQ.all.all.T( IC + 1 ); IC := IC + 2;
+            for VV in V .. VN - 1 loop LIGNE( VV, A, B ); end loop;
+          end loop;
+        end if;
+        V := VN;
+      end loop;
+      RGNS.DISPOS_HANDLE( CQ ); RGNS.DISPOS_HANDLE( CT );
+    end;
+    DISPOSE_RGN( X );
+  end if;
+  if A_L_ECRAN then SHOW_CURSOR; end if;
+  LIBERER( SOURCE );
+  if MASQUE /= null then LIBERER( MASQUE ); end if;
+end TRANSFERER;
+--______________________________________________________________________________________________________________________
+
+procedure STD_BITS ( SRC_BITS :BIT_MAP; DST_BITS :in out BIT_MAP; SRC_RECT, DST_RECT :RECT;			--| LOT 6E : RECRITE. LA MISE A L'ECHELLE ETAIT UN BOUCHON, UNE
+                     MODE :TRANSFER_MODE; MASKRGN :RGN_HDL ) is						--| DECOUPE QUELCONQUE NE TRACAIT RIEN, ET UN PLAN EN MEMOIRE VERS
+begin												--| UN PLAN EN MEMOIRE NON PLUS
+  TRANSFERER( SRC_BITS, FALSE, SRC_BITS, DST_BITS, SRC_RECT, SRC_RECT, DST_RECT, MODE, MASKRGN );
 end	STD_BITS;
+--______________________________________________________________________________________________________________________
+
+procedure DEFILER ( R :RECT; DH, DV :SHORT; MAJ :RGN_HDL ) is						--| LOT 6E : SCROLL_RECT (INSIDE MACINTOSH). VU : LA PARTIE DE R OU
+  PORT			  : GRAF_REC		  renames GET_PORT.all.all.O;				--| L'ON TRACE (CADRE DU PLAN, PORT_RECT, VISIBILITE, DECOUPE).
+  VU, MU, EF		  : RGN_HDL;								--| MU : LES PIXELS DE VU DONT LA SOURCE (A -DH, -DV) EST DANS VU ;
+  X			  : RGN_HDL		  := MAJ;						--| ILS LA RECOIVENT. EF : LE RESTE DE VU, EFFACE AU MOTIF DU FOND
+  D			  : RECT			  := R;						--| EN COPIE, ET RENDU DANS MAJ (SI ELLE N'EST PAS NULLE). LES
+begin												--| BITS SORTIS DE R SONT PERDUS
+  VU := NEW_RGN; RECT_RGN( VU, CADRE_DE_TRACE( R ) ); RESTREINDRE( VU );
+  MU := NEW_RGN; COPY_RGN( VU, MU ); OFFSET_RGN( MU, ( V => DV, H => DH ) ); SECT_RGN( MU, VU, MU );
+  EF := NEW_RGN; DIFF_RGN( VU, MU, EF );
+  OFFSET_RECT( D, ( V => DV, H => DH ) );
+  if not EMPTY_RGN( MU ) and ( DH /= 0 or DV /= 0 ) then
+    TRANSFERER( PORT.PORT_BITS, FALSE, PORT.PORT_BITS, PORT.PORT_BITS, R, R, D, SRC_COPY, MU );
+  end if;
+  if not EMPTY_RGN( EF ) then TRACER_RGN( EF, PORT.BK_PAT, SRC_COPY ); end if;
+  if RGNS."/="( X, null ) then COPY_RGN( EF, X ); end if;
+  DISPOSE_RGN( VU ); DISPOSE_RGN( MU ); DISPOSE_RGN( EF );
+end DEFILER;
 	--------------------------------------------------------------------------------------------------------------
 
 

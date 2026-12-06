@@ -1,4 +1,4 @@
---        ESSAI_TRACE                   BANC DU TRACE DE DRAW (LOTS 6C ET 6D), SANS BUREAU
+--        ESSAI_TRACE                   BANC DU TRACE DE DRAW (LOTS 6C A 6E), SANS BUREAU
 --
 --        LANCE PAR scripts/essai_trace.sh (SOUS XVFB). LE FICHIER ESSAI_TRACE.PARAM DU REPERTOIRE COURANT DONNE LE
 --        NOMBRE DE GRAINES, LE NOMBRE D'OPERATIONS PAR GRAINE ET LA PREMIERE GRAINE.
@@ -24,6 +24,16 @@
 -- MODELE DE L'ARC : LE CENTRE DU PIXEL, RAPPORTE AU CARRE, EST CLASSE DANS UN SECTEUR D'UN DEGRE [A, A + 1[ PAR SON
 -- QUADRANT PUIS EN COMPTANT LES RAYONS QU'IL A PASSES ; LES SINUS VIENNENT D'UNE TABLE CALCULEE PAR LE BANC (SERIE DE
 -- TAYLOR), ARRONDIE A 2**-24.
+--
+-- LOT 6E : UNE GRAINE SUR TROIS, LE PORT TRACE DANS UN PLAN EN MEMOIRE (BORNES MULTIPLES DE 8, LE MOTIF RESTE CALE)
+-- REMPLI AU HASARD ; TOUTES LES OPERATIONS Y PASSENT. COPY_BITS DU PLAN DU PORT A LUI-MEME (RECOUVREMENT), D'UN PLAN
+-- SOURCE AU PLAN DU PORT, DU PLAN DU PORT A UN PLAN DESTINATION (SANS LA DECOUPE DU PORT) : HUIT MODES, MISE A
+-- L'ECHELLE, REGION DE MASQUE, SOURCE QUI DEBORDE DE SON PLAN. COPY_MASK, AVEC UN PLAN DE MASQUE AUX BORNES NEGATIVES.
+-- SCROLL_RECT, ET SA REGION A METTRE A JOUR. LE MODELE DU TRANSFERT : LE PIXEL (H, V) DE LA DESTINATION PREND LE
+-- PIXEL SOURCE (S.L + (H - D.L) * LARGEUR S / LARGEUR D, DE MEME EN V), S'IL EST DANS SON PLAN (ET SI LE MASQUE Y VAUT
+-- 1), SELON LE MODE ; LES VALEURS SOURCE SONT CELLES D'AVANT LE TRANSFERT. LE MODELE DU DEFILEMENT : LES PIXELS VUS DE
+-- R (DECOUPE, VISIBILITE) DONT LA SOURCE (H - DH, V - DV) EST VUE LA RECOIVENT ; LES AUTRES PRENNENT LE MOTIF DU FOND
+-- ET FORMENT LA REGION A METTRE A JOUR.
 
 with TEXT_IO;
 with ASM_CODE, TYPES, MEMORY, KALINDA;
@@ -63,13 +73,27 @@ use  TYPES, KALINDA;
   LR			  : NATURAL		  := 0;
   DERNIERE		  : STRING( 1 .. 200 );
   LD			  : NATURAL		  := 0;
-  COMPTES			  : array ( 0 .. 17 ) of NATURAL := ( others => 0 );
+  COMPTES			  : array ( 0 .. 22 ) of NATURAL := ( others => 0 );
   PIXELS_LUS		  : LONG			  := 0;
   GRAINE_RANDOM		  : LONG_LONG		  := 1;						--| LOT 6D : LA GRAINE QUE RANDOM DOIT AVOIR
   type TABLE_SINUS_B	  is array ( LONG range 0 .. 90 ) of LONG_LONG;
   SINUS_B			  : TABLE_SINUS_B;								--| LOT 6D : SIN( K DEGRES ) * 2**24, CALCULE PAR LE BANC
   type POINTS		  is array ( 1 .. 12 ) of POINT;
   type TABLE_POINTS		  is array ( 1 .. 400 ) of POINT;
+  subtype PLAN_MEMOIRE	  is BITS_PLANE( 72 .. 247, 96 .. 303 );					--| LOT 6E : LE PLAN DU PORT DES GRAINES EN MEMOIRE (IL CONTIENT
+  subtype PLAN_SOURCE	  is BITS_PLANE( 300 .. 359, 400 .. 479 );					--| L'AIRE), UN PLAN SOURCE, UN PLAN DE MASQUE ET UN PLAN
+  subtype PLAN_MASQUE	  is BITS_PLANE( -20 .. 39, -30 .. 49 );					--| DESTINATION (CE DERNIER AUX COORDONNEES DE L'AIRE : LES
+  subtype PLAN_DEST		  is BITS_PLANE( 96 .. 199, 136 .. 263 );					--| REGIONS DU BANC Y SERVENT DE MASQUE)
+  MEMOIRE, MEMOIRE_AVANT	  : PLAN_MEMOIRE;
+  SOURCE_M		  : PLAN_SOURCE;
+  MASQUE_M		  : PLAN_MASQUE;
+  DEST_M, DEST_ATTENDU	  : PLAN_DEST;
+  BITS_ECRAN		  : BIT_MAP;								--| LE PLAN DU PORT, A L'ECRAN
+  EN_MEMOIRE		  : BOOLEAN		  := FALSE;					--| LA GRAINE TRACE DANS MEMOIRE
+  GRAINES_EN_MEMOIRE	  : NATURAL		  := 0;
+  ECRAN_AVANT		  : GRILLE;
+  MEMOIRE_BORNES		  : constant RECT		  := ( ( H => 96, V => 72 ), ( H => 304, V => 248 ) );
+  type GENRE_PLAN		  is ( DU_PORT, DE_SOURCE, DE_MASQUE, DE_DESTINATION );
 
 
   function  HASARD		  ( N :LONG ) return LONG is
@@ -609,8 +633,221 @@ use  TYPES, KALINDA;
     end if;
   end COMPARE_REGION;
 
+  -- LOT 6E : TRANSFERTS DE BITS ET DEFILEMENT --------------------------------------------------------------------
+
+  function  CARTE ( P :GENRE_PLAN ) return BIT_MAP is
+  begin
+    case P is
+      when DU_PORT		  => return PORT.all.all.O.PORT_BITS;
+      when DE_SOURCE	  => return ( SOURCE_M'ADDRESS, 10, ( ( H => 400, V => 300 ), ( H => 480, V => 360 ) ) );
+      when DE_MASQUE	  => return ( MASQUE_M'ADDRESS, 10, ( ( H => -30, V => -20 ), ( H => 50, V => 40 ) ) );
+      when DE_DESTINATION	  => return ( DEST_M'ADDRESS, 16, ( ( H => 136, V => 96 ), ( H => 264, V => 200 ) ) );
+    end case;
+  end CARTE;
+
+  procedure LIT ( P :GENRE_PLAN; V, H :SHORT; DEDANS, VAL :out BOOLEAN ) is					--| LE PIXEL (H, V) DU PLAN P AVANT LE TRANSFERT, S'IL EST
+  begin												--| DANS LE PLAN
+    DEDANS := FALSE; VAL := FALSE;
+    case P is
+      when DU_PORT =>
+        if EN_MEMOIRE then
+          if V in MEMOIRE'RANGE( 1 ) and H in MEMOIRE'RANGE( 2 ) then
+            DEDANS := TRUE;
+            if DANS_AIRE( H, V ) then VAL := ECRAN_AVANT( V, H ); else VAL := MEMOIRE_AVANT( V, H ); end if;
+          end if;
+        elsif DANS_AIRE( H, V ) then
+          DEDANS := TRUE; VAL := ECRAN_AVANT( V, H );
+        else
+          ECHOUE( "BANC : PIXEL SOURCE (" & IMG( LONG( H ) ) & "," & IMG( LONG( V ) ) & ") HORS DE L'AIRE" );
+        end if;
+      when DE_SOURCE =>
+        if V in SOURCE_M'RANGE( 1 ) and H in SOURCE_M'RANGE( 2 ) then DEDANS := TRUE; VAL := SOURCE_M( V, H ); end if;
+      when DE_MASQUE =>
+        if V in MASQUE_M'RANGE( 1 ) and H in MASQUE_M'RANGE( 2 ) then DEDANS := TRUE; VAL := MASQUE_M( V, H ); end if;
+      when DE_DESTINATION =>
+        null;
+    end case;
+  end LIT;
+
+  function  RECT_AUTOUR ( Q :RECT; MARGE :SHORT ) return RECT is						--| UN RECTANGLE NON VIDE, QUI PEUT DEBORDER DE Q DE LA MARGE
+    H1			  : constant SHORT		  := ENTRE( Q.TOP_LEFT.H - MARGE, Q.BOT_RIGHT.H - 1 );
+    V1			  : constant SHORT		  := ENTRE( Q.TOP_LEFT.V - MARGE, Q.BOT_RIGHT.V - 1 );
+  begin
+    return ( ( H => H1, V => V1 ), ( H => ENTRE( H1 + 1, Q.BOT_RIGHT.H + MARGE ), V => ENTRE( V1 + 1, Q.BOT_RIGHT.V + MARGE ) ) );
+  end RECT_AUTOUR;
+
+  procedure CONTROLE_MEMOIRE is									--| HORS DE L'AIRE, LE PLAN EN MEMOIRE DU PORT N'A PAS CHANGE
+  begin
+    if not EN_MEMOIRE then return; end if;
+    for V in MEMOIRE'RANGE( 1 ) loop
+      for H in MEMOIRE'RANGE( 2 ) loop
+        if not DANS_AIRE( H, V ) and then MEMOIRE( V, H ) /= MEMOIRE_AVANT( V, H ) then
+          ECHOUE( "PLAN EN MEMOIRE : PIXEL (" & IMG( LONG( H ) ) & "," & IMG( LONG( V ) ) & ") ECRIT HORS DE L'AIRE" );
+        end if;
+      end loop;
+    end loop;
+  end CONTROLE_MEMOIRE;
+
+  procedure OP_TRANSFERT ( GENRE :INTEGER ) is								--| 18 : COPY_BITS DU PLAN DU PORT A LUI-MEME ; 19 : D'UN PLAN
+    AVEC_MASQUE		  : constant BOOLEAN	  := GENRE = 21;					--| SOURCE AU PLAN DU PORT ; 20 : DU PLAN DU PORT A UN PLAN
+    SRC			  : GENRE_PLAN		  := DU_PORT;					--| DESTINATION ; 21 : COPY_MASK
+    VERS_PORT		  : BOOLEAN		  := TRUE;
+    AIRE			  : constant RECT		  := ( ( H => AH1, V => AV1 ), ( H => AH2 + 1, V => AV2 + 1 ) );
+    BORNES_DEST		  : constant RECT		  := CARTE( DE_DESTINATION ).BOUNDS;
+    S, M, D, CIBLE		  : RECT;
+    DST			  : BIT_MAP;
+    MODE			  : TRANSFER_MODE		  := SRC_COPY;
+    RG			  : RGN_HDL		  := null;
+    AVEC_RG		  : BOOLEAN		  := FALSE;
+    G			  : GRILLE		  := ( others => ( others => TRUE ) );
+    SW, SH, DW, DH		  : LONG;
+    SV, SC, DX, DY		  : SHORT;
+    DEDANS, VAL, MD, MV, ECRIT  : BOOLEAN;
+  begin
+    case GENRE is
+      when 18     => null;
+      when 19     => SRC := DE_SOURCE;
+      when 20     => VERS_PORT := FALSE;
+      when others => if HASARD( 2 ) = 0 then SRC := DE_SOURCE; end if;
+                     VERS_PORT := HASARD( 3 ) /= 0;
+    end case;
+    ECRAN_AVANT := ECRAN;
+    if EN_MEMOIRE then MEMOIRE_AVANT := MEMOIRE; end if;
+    for V in SOURCE_M'RANGE( 1 ) loop for H in SOURCE_M'RANGE( 2 ) loop SOURCE_M( V, H ) := HASARD( 2 ) = 0; end loop; end loop;
+    for V in MASQUE_M'RANGE( 1 ) loop for H in MASQUE_M'RANGE( 2 ) loop MASQUE_M( V, H ) := HASARD( 3 ) /= 0; end loop; end loop;
+    for V in DEST_M'RANGE( 1 ) loop for H in DEST_M'RANGE( 2 ) loop DEST_M( V, H ) := HASARD( 2 ) = 0; end loop; end loop;
+    DEST_ATTENDU := DEST_M;
+
+    if SRC = DE_SOURCE then S := RECT_AUTOUR( CARTE( DE_SOURCE ).BOUNDS, 40 );					--| LA SOURCE : UN PLAN EN MEMOIRE PEUT DEBORDER,
+    elsif EN_MEMOIRE then S := RECT_AUTOUR( MEMOIRE_BORNES, 20 );						--| L'ECRAN RESTE DANS L'AIRE
+    else S := RECT_AUTOUR( AIRE, 0 ); end if;
+    if SRC = DE_SOURCE and then HASARD( 2 ) = 0 then							--| A CHEVAL SUR LE BORD GAUCHE DU PLAN SOURCE : A L'ECRAN, DES
+      S.TOP_LEFT.H := 400 - ENTRE( 1, 20 );								--| ECRITURES MASQUEES DANS TOUS LES MODES
+      if S.BOT_RIGHT.H <= 400 then S.BOT_RIGHT.H := 400 + ENTRE( 1, 40 ); end if;
+    end if;
+    if HASARD( 15 ) = 0 then S.BOT_RIGHT.H := S.TOP_LEFT.H - SHORT( HASARD( 3 ) ); end if;
+    if AVEC_MASQUE then										--| LE MASQUE, DE LA TAILLE DE LA SOURCE
+      M.TOP_LEFT := ( H => ENTRE( -50, 40 ), V => ENTRE( -40, 30 ) );
+      M.BOT_RIGHT := ( H => M.TOP_LEFT.H + S.BOT_RIGHT.H - S.TOP_LEFT.H, V => M.TOP_LEFT.V + S.BOT_RIGHT.V - S.TOP_LEFT.V );
+    else
+      M := S; MODE := TRANSFER_MODE'VAL( HASARD( 8 ) );
+    end if;
+    if VERS_PORT then CIBLE := ZONE; else CIBLE := BORNES_DEST; end if;
+    if GENRE = 18 and then HASARD( 2 ) = 0 then								--| LA DESTINATION : UN PETIT DEPLACEMENT DE LA SOURCE, QU'ELLE
+      DX := ENTRE( -20, 20 ); DY := ENTRE( -20, 20 );							--| RECOUVRE
+      D := ( ( H => S.TOP_LEFT.H + DX, V => S.TOP_LEFT.V + DY ), ( H => S.BOT_RIGHT.H + DX, V => S.BOT_RIGHT.V + DY ) );
+    elsif HASARD( 2 ) = 0 then									--| OU DE LA TAILLE DE LA SOURCE (UNE TRANSLATION)
+      D.TOP_LEFT := ( H => ENTRE( CIBLE.TOP_LEFT.H - 30, CIBLE.BOT_RIGHT.H - 10 ), V => ENTRE( CIBLE.TOP_LEFT.V - 30, CIBLE.BOT_RIGHT.V - 10 ) );
+      D.BOT_RIGHT := ( H => D.TOP_LEFT.H + S.BOT_RIGHT.H - S.TOP_LEFT.H, V => D.TOP_LEFT.V + S.BOT_RIGHT.V - S.TOP_LEFT.V );
+    else												--| OU NON (MISE A L'ECHELLE)
+      D := RECT_AUTOUR( CIBLE, 25 );
+      if HASARD( 12 ) = 0 then D := ( D.BOT_RIGHT, D.TOP_LEFT ); end if;
+    end if;
+    if not AVEC_MASQUE and HASARD( 3 ) = 0 then								--| UNE REGION DE MASQUE, AUX COORDONNEES DE LA DESTINATION
+      RG := NEW_RGN; AVEC_RG := TRUE;
+      if VERS_PORT then REGION_TIREE( RG, G, ( ( H => AH1 + 4, V => AV1 + 4 ), ( H => AH2 - 4, V => AV2 - 4 ) ) );
+      else REGION_TIREE( RG, G, BORNES_DEST ); end if;
+    end if;
+
+    if not ( VIDE_RECT( S ) or VIDE_RECT( D ) ) then							--| LE MODELE
+      SW := LONG( S.BOT_RIGHT.H - S.TOP_LEFT.H ); SH := LONG( S.BOT_RIGHT.V - S.TOP_LEFT.V );
+      DW := LONG( D.BOT_RIGHT.H - D.TOP_LEFT.H ); DH := LONG( D.BOT_RIGHT.V - D.TOP_LEFT.V );
+      for V in D.TOP_LEFT.V .. D.BOT_RIGHT.V - 1 loop
+        for H in D.TOP_LEFT.H .. D.BOT_RIGHT.H - 1 loop
+          if VERS_PORT then ECRIT := DANS_AIRE( H, V ) and then ( DECOUPE( V, H ) and VISIBLE( V, H ) and G( V, H ) );
+          else ECRIT := ( V in DEST_M'RANGE( 1 ) and H in DEST_M'RANGE( 2 ) ) and then G( V, H ); end if;
+          if ECRIT then
+            SV := S.TOP_LEFT.V + SHORT( LONG( V - D.TOP_LEFT.V ) * SH / DH );
+            SC := S.TOP_LEFT.H + SHORT( LONG( H - D.TOP_LEFT.H ) * SW / DW );
+            LIT( SRC, SV, SC, DEDANS, VAL );
+            if DEDANS and AVEC_MASQUE then
+              LIT( DE_MASQUE, SV - S.TOP_LEFT.V + M.TOP_LEFT.V, SC - S.TOP_LEFT.H + M.TOP_LEFT.H, MD, MV );
+              DEDANS := MD and MV;
+            end if;
+            if DEDANS then
+              if VERS_PORT then ECRAN( V, H ) := APPLIQUE( ECRAN( V, H ), VAL, MODE );
+              else DEST_ATTENDU( V, H ) := APPLIQUE( DEST_ATTENDU( V, H ), VAL, MODE ); end if;
+            end if;
+          end if;
+        end loop;
+      end loop;
+    end if;
+
+    if VERS_PORT then DST := CARTE( DU_PORT ); else DST := CARTE( DE_DESTINATION ); end if;
+    if AVEC_MASQUE then
+      NOTE( "COPY_MASK " & GENRE_PLAN'IMAGE( SRC ) & " " & IMG_RECT( S ) & " " & IMG_RECT( M ) & " -> " & BOOLEAN'IMAGE( VERS_PORT )
+            & " " & IMG_RECT( D ) );
+      COPY_MASK( CARTE( SRC ), CARTE( DE_MASQUE ), DST, S, M, D );
+    else
+      NOTE( "COPY_BITS " & GENRE_PLAN'IMAGE( SRC ) & " " & IMG_RECT( S ) & " -> " & BOOLEAN'IMAGE( VERS_PORT ) & " " & IMG_RECT( D )
+            & " " & TRANSFER_MODE'IMAGE( MODE ) & " MASQUE " & BOOLEAN'IMAGE( AVEC_RG ) );
+      COPY_BITS( CARTE( SRC ), DST, S, D, MODE, RG );
+    end if;
+    if AVEC_RG then DISPOSE_RGN( RG ); end if;
+    if not VERS_PORT then
+      for V in DEST_M'RANGE( 1 ) loop
+        for H in DEST_M'RANGE( 2 ) loop
+          if DEST_M( V, H ) /= DEST_ATTENDU( V, H ) then
+            ECHOUE( "PLAN DESTINATION : PIXEL (" & IMG( LONG( H ) ) & "," & IMG( LONG( V ) ) & ") " & BOOLEAN'IMAGE( DEST_M( V, H ) )
+                    & " AU LIEU DE " & BOOLEAN'IMAGE( DEST_ATTENDU( V, H ) ) );
+          end if;
+        end loop;
+      end loop;
+    end if;
+    CONTROLE( D, FALSE );										--| LE PORT (INCHANGE SI LA DESTINATION EST A PART)
+    CONTROLE_MEMOIRE;
+  end OP_TRANSFERT;
+
+  procedure OP_DEFILEMENT is										--| 22 : SCROLL_RECT
+    R			  : RECT			  := RECT_TIRE( 30 );
+    DH			  : SHORT			  := ENTRE( -40, 40 );
+    DV			  : SHORT			  := ENTRE( -40, 40 );
+    MAJ			  : RGN_HDL		  := null;
+    AVEC_MAJ		  : constant BOOLEAN	  := HASARD( 3 ) /= 0;
+    VU			  : GRILLE;
+    EF			  : GRILLE		  := VIDE;
+    SV, SH		  : SHORT;
+  begin
+    case HASARD( 6 ) is
+      when 0      => DH := 0; DV := 0;
+      when 1      => DH := 0;
+      when 2      => DV := 0;
+      when others => null;
+    end case;
+    if HASARD( 4 ) = 0 then										--| TOUTE LA ZONE, OU PLUS
+      R := ( ( H => ENTRE( AH1 - 30, ZONE.TOP_LEFT.H ), V => ENTRE( AV1 - 30, ZONE.TOP_LEFT.V ) ),
+             ( H => ENTRE( ZONE.BOT_RIGHT.H, AH2 + 30 ), V => ENTRE( ZONE.BOT_RIGHT.V, AV2 + 30 ) ) );
+    end if;
+    if AVEC_MAJ then MAJ := NEW_RGN; end if;
+    ECRAN_AVANT := ECRAN;
+    if EN_MEMOIRE then MEMOIRE_AVANT := MEMOIRE; end if;
+    for V in GRILLE'RANGE( 1 ) loop
+      for H in GRILLE'RANGE( 2 ) loop
+        VU( V, H ) := DECOUPE( V, H ) and VISIBLE( V, H ) and H >= R.TOP_LEFT.H and H < R.BOT_RIGHT.H
+                      and V >= R.TOP_LEFT.V and V < R.BOT_RIGHT.V;
+      end loop;
+    end loop;
+    for V in GRILLE'RANGE( 1 ) loop
+      for H in GRILLE'RANGE( 2 ) loop
+        if VU( V, H ) then
+          SV := V - DV; SH := H - DH;
+          if DANS_AIRE( SH, SV ) and then VU( SV, SH ) then ECRAN( V, H ) := ECRAN_AVANT( SV, SH );
+          else ECRAN( V, H ) := FOND( V mod 8, H mod 8 ); EF( V, H ) := TRUE; end if;
+        end if;
+      end loop;
+    end loop;
+    NOTE( "SCROLL_RECT " & IMG_RECT( R ) & SHORT'IMAGE( DH ) & SHORT'IMAGE( DV ) & " MISE A JOUR " & BOOLEAN'IMAGE( AVEC_MAJ ) );
+    SCROLL_RECT( R, DH, DV, MAJ );
+    CONTROLE( R, FALSE );
+    CONTROLE_MEMOIRE;
+    if AVEC_MAJ then
+      COMPARE_REGION( MAJ, EF, "SCROLL_RECT, REGION A METTRE A JOUR" );
+      DISPOSE_RGN( MAJ );
+    end if;
+  end OP_DEFILEMENT;
+
   procedure UNE_OPERATION	  ( NUMERO :INTEGER ) is
-    GENRE			  : constant INTEGER	  := INTEGER( HASARD( 18 ) );
+    GENRE			  : constant INTEGER	  := INTEGER( HASARD( 23 ) );
     Q, QI			  : RECT;
     PLEINE, CADRE, G2	  : GRILLE;
     VERBE			  : INTEGER;
@@ -1120,6 +1357,10 @@ use  TYPES, KALINDA;
             end if;
           end loop;
         end;
+      when 18 .. 21 =>										--| LOT 6E : COPY_BITS, COPY_MASK
+        OP_TRANSFERT( GENRE );
+      when 22 =>											--| LOT 6E : SCROLL_RECT
+        OP_DEFILEMENT;
       when others =>										--| UN TRACE QUI DEBORDE LARGEMENT : LA
         Q := ( ( H => ENTRE( -500, 100 ), V => ENTRE( -500, 80 ) ), ( H => ENTRE( 300, 1500 ), V => ENTRE( 240, 1200 ) ) );	--| DECOUPE LE RAMENE A LA ZONE
         VERBE := 1 + VERBE_TIRE mod 4;
@@ -1153,6 +1394,7 @@ begin
     TEXT_IO.PUT_LINE( "TABLE DES SINUS DU BANC FAUSSE" );
   end if;
   OPEN_PORT( PORT );
+  BITS_ECRAN := PORT.all.all.O.PORT_BITS;								--| LOT 6E
   HIDE_CURSOR;											--| LE CURSEUR NE DOIT PAS SE MELER AUX PIXELS
 
   for GRAINE in PREMIERE .. PREMIERE + NB_GRAINES - 1 loop
@@ -1165,6 +1407,16 @@ begin
       VISIBLE := ( others => ( others => TRUE ) );
       PEN_NORMAL; BACK_PAT( PAT_WHITE );
       PLUME_TAILLE := ( 1, 1 ); PLUME_MODE := SRC_COPY; PLUME_MOTIF := PAT_BLACK; FOND := PAT_WHITE; REMPLI := PAT_BLACK;
+      EN_MEMOIRE := GRAINE mod 3 = 0;									--| LOT 6E : UNE GRAINE SUR TROIS DANS UN PLAN EN MEMOIRE, REMPLI
+      if EN_MEMOIRE then										--| AU HASARD
+        GRAINES_EN_MEMOIRE := GRAINES_EN_MEMOIRE + 1;
+        for V in MEMOIRE'RANGE( 1 ) loop
+          for H in MEMOIRE'RANGE( 2 ) loop MEMOIRE( V, H ) := HASARD( 2 ) = 0; end loop;
+        end loop;
+        SET_PORT_BITS( ( MEMOIRE'ADDRESS, 26, MEMOIRE_BORNES ) );
+      else
+        SET_PORT_BITS( BITS_ECRAN );
+      end if;
       ERASE_RECT( ZONE );										--| LA ZONE EN BLANC, LE TOUR TEL QU'IL EST
       for V in GRILLE'RANGE( 1 ) loop
         for H in GRILLE'RANGE( 2 ) loop ECRAN( V, H ) := GET_PIXEL( H, V ); end loop;
@@ -1233,6 +1485,7 @@ begin
   for G in COMPTES'RANGE loop TEXT_IO.PUT( NATURAL'IMAGE( COMPTES( G ) ) ); end loop;
   TEXT_IO.NEW_LINE;
   TEXT_IO.PUT_LINE( "PIXELS RELUS :" & LONG'IMAGE( PIXELS_LUS ) );
+  TEXT_IO.PUT_LINE( "GRAINES EN MEMOIRE :" & NATURAL'IMAGE( GRAINES_EN_MEMOIRE ) );
   TEXT_IO.PUT_LINE( "BILAN" & NATURAL'IMAGE( ECHECS ) & " ECHEC(S) SUR" & INTEGER'IMAGE( NB_GRAINES ) & " GRAINES DE"
                     & INTEGER'IMAGE( NB_OPS ) & " OPERATIONS" );
   ASM_CODE.SLIT;

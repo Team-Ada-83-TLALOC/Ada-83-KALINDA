@@ -262,7 +262,7 @@ begin
     loop
       for IK in SRC.H .. (SRC.H + NH - 1) loop								--| SUR LES ELEMENTS DE LA LIGNE SOURCE
         if PLAN_MSK( IL, IK ) then									--| SI MSK
-          if PLAN_SRC( IL, IK ) then PIX_NOIR; end if;							--| ENCRER SI SRC ENCRE SINON LAISSER
+          if PLAN_SRC( IL, IK ) then PIX_NOIR; else INC_X; end if;						--| ENCRER SI SRC ENCRE SINON LAISSER (LOT 6E : L'AVANCE MANQUAIT)
         else
 	INC_X;
         end if;
@@ -288,7 +288,7 @@ begin
     loop
       for IK in SRC.H .. (SRC.H + NH - 1) loop								--| SUR LES ELEMENTS DE LA LIGNE SOURCE
         if PLAN_MSK( IL, IK ) then									--| SI MSK
-          if PLAN_SRC( IL, IK ) then PIX_BLANC; end if;							--| EFFACER SI SRC ENCREE
+          if PLAN_SRC( IL, IK ) then PIX_BLANC; else INC_X; end if;						--| EFFACER SI SRC ENCREE (LOT 6E : L'AVANCE MANQUAIT)
         else
 	INC_X;
         end if;
@@ -314,7 +314,7 @@ begin
     loop
       for IK in SRC.H .. (SRC.H + NH - 1) loop								--| SUR LES ELEMENTS DE LA LIGNE SOURCE
         if PLAN_MSK( IL, IK ) then									--| SI MSK
-          if not PLAN_SRC( IL, IK ) then PIX_NOIR; end if;							--| ENCRER SI NON SRC
+          if not PLAN_SRC( IL, IK ) then PIX_NOIR; else INC_X; end if;					--| ENCRER SI NON SRC (LOT 6E : L'AVANCE MANQUAIT)
         else
 	INC_X;
         end if;
@@ -340,7 +340,7 @@ begin
     loop
       for IK in SRC.H .. (SRC.H + NH - 1) loop								--| SUR LES ELEMENTS DE LA LIGNE SOURCE
         if PLAN_MSK( IL, IK ) then									--| SI MSK
-          if not PLAN_SRC( IL, IK ) then PIX_BLANC; end if;							--| EFFACER SI NON SRC
+          if not PLAN_SRC( IL, IK ) then PIX_BLANC; else INC_X; end if;					--| EFFACER SI NON SRC (LOT 6E : L'AVANCE MANQUAIT)
         else
 	INC_X;
         end if;
@@ -511,7 +511,7 @@ begin
     loop
       for IK in DST.H .. (DST.H + NH - 1) loop								--| SUR LES ELEMENTS DE LA LIGNE SOURCE
         if PLAN_MSK( IL, IK ) then									--| SI MSK
-          if P( IL mod 8, IK mod 8 ) then PIX_NOIR; end if;							--| ENCRER SI SRC ENCRE SINON LAISSER
+          if P( IL mod 8, IK mod 8 ) then PIX_NOIR; else INC_X; end if;					--| ENCRER SI SRC ENCRE SINON LAISSER (LOT 6E : L'AVANCE MANQUAIT)
         else
 	INC_X;
         end if;
@@ -537,7 +537,7 @@ begin
     loop
       for IK in DST.H .. (DST.H + NH - 1) loop								--| SUR LES ELEMENTS DE LA LIGNE SOURCE
         if PLAN_MSK( IL, IK ) then									--| SI MSK
-          if P( IL mod 8, IK mod 8 ) then PIX_BLANC; end if;						--| EFFACER SI SRC ENCREE
+          if P( IL mod 8, IK mod 8 ) then PIX_BLANC; else INC_X; end if;					--| EFFACER SI SRC ENCREE (LOT 6E : L'AVANCE MANQUAIT)
         else
 	INC_X;
         end if;
@@ -563,7 +563,7 @@ begin
     loop
       for IK in DST.H .. (DST.H + NH - 1) loop								--| SUR LES ELEMENTS DE LA LIGNE SOURCE
         if PLAN_MSK( IL, IK ) then									--| SI MSK
-          if not P( IL mod 8, IK mod 8 ) then PIX_NOIR; end if;						--| ENCRER SI NON SRC
+          if not P( IL mod 8, IK mod 8 ) then PIX_NOIR; else INC_X; end if;					--| ENCRER SI NON SRC (LOT 6E : L'AVANCE MANQUAIT)
         else
 	INC_X;
         end if;
@@ -589,7 +589,7 @@ begin
     loop
       for IK in DST.H .. (DST.H + NH - 1) loop								--| SUR LES ELEMENTS DE LA LIGNE SOURCE
         if PLAN_MSK( IL, IK ) then									--| SI MSK
-          if not P( IL, IK ) then PIX_BLANC; end if;							--| EFFACER SI NON SRC
+          if not P( IL mod 8, IK mod 8 ) then PIX_BLANC; else INC_X; end if;					--| EFFACER SI NON SRC (LOT 6E : L'AVANCE MANQUAIT)
         else
 	INC_X;
         end if;
