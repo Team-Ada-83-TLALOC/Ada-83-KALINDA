@@ -449,7 +449,7 @@ begin
   when NOT_SRC_BIC	=>
     loop
       for IK in DST.H .. (DST.H + NH - 1) loop								--| SUR LES ELEMENTS DE LA LIGNE SOURCE
-        if not P( IL, IK ) then PIX_BLANC; else INC_X; end if;						--| EFFACER SI NON SRC
+          if not P( IL mod 8, IK mod 8 ) then PIX_BLANC; else INC_X; end if;					--| EFFACER SI NON SRC (LOT 6C : LE MODULO 8 MANQUAIT)
       end loop;
       exit when IL >= L_LIMIT;									--| DERNIERE LIGNE FAITE
       IL := IL + 1; INC_Y;										--| SINON LIGNE SUIVANTE SUR LA DESTINATION

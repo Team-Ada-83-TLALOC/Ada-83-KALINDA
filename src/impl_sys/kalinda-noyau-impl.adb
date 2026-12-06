@@ -24,6 +24,7 @@ separate( KALINDA.NOYAU )
 
 	--| GLOBALES DRAW
 				THE_PORT	=> null,							--| PORT GRAPHIQUE COURANT DU PROGRAMME
+				RAND_SEED => 1,							--| LOT 6D : GRAINE DE RANDOM
 
 	--| GLOBALES TEXT_EDIT
 				ACTIVE_TE_HDL	=> null,

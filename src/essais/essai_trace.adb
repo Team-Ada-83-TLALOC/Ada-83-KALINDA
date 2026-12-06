@@ -1,0 +1,1247 @@
+--        ESSAI_TRACE                   BANC DU TRACE DE DRAW (LOTS 6C ET 6D), SANS BUREAU
+--
+--        LANCE PAR scripts/essai_trace.sh (SOUS XVFB). LE FICHIER ESSAI_TRACE.PARAM DU REPERTOIRE COURANT DONNE LE
+--        NOMBRE DE GRAINES, LE NOMBRE D'OPERATIONS PAR GRAINE ET LA PREMIERE GRAINE.
+--
+--        LE BANC TRACE DANS UNE ZONE DE L'ECRAN, AU TRAVERS D'UN PORT OUVERT SUR TOUT L'ECRAN, ET GARDE UN MODELE DES
+--        PIXELS D'UNE AIRE QUI ENTOURE LA ZONE. LA DECOUPE EST TOUJOURS DANS LA ZONE : LE TOUR DE L'AIRE NE DOIT JAMAIS
+--        CHANGER. OPERATIONS TIREES AU HASARD : CADRE, PEINTURE, EFFACEMENT, INVERSION ET REMPLISSAGE DE RECTANGLES,
+--        D'OVALES, DE RECTANGLES ARRONDIS ET DE REGIONS ; LIGNES (MOVE_TO, LINE_TO, LINE) ; TAILLE, MOTIF ET MODE DE LA
+--        PLUME, MOTIF DU FOND ; DECOUPE ET VISIBILITE RECTANGULAIRES OU QUELCONQUES ; PLUME CACHEE ; CADRES PENDANT
+--        OPEN_RGN (LA REGION FERMEE EST COMPAREE AU OU EXCLUSIF DES FORMES). APRES CHAQUE TRACE, LES PIXELS SONT RELUS
+--        PAR GET_PIXEL : TOUT LE RECTANGLE DE LA FORME ET DES PIXELS PRIS AU HASARD AILLEURS ; TOUTE L'AIRE DE TEMPS EN
+--        TEMPS.
+--
+--        LE MODELE : UN PIXEL (H, V) EST LE CARRE H .. H + 1, V .. V + 1. LE MOTIF EST ALIGNE SUR L'ECRAN (MOTIF( V MOD 8,
+--        H MOD 8 )). L'OVALE : LES PIXELS DONT LE CENTRE EST DANS L'ELLIPSE INSCRITE. LE RECTANGLE ARRONDI : L'OVALE DES
+--        COINS PROMENE DANS LE RECTANGLE. LA LIGNE : LE SEGMENT DE BRESENHAM PARCOURU DEPUIS SON BOUT LE PLUS HAUT,
+--        CHAQUE PIXEL ELARGI DE LA PLUME. LE CADRE : LA FORME MOINS LA FORME RENTREE DE LA PLUME.
+--
+-- LOT 6D : POLYGONES (ENREGISTRES PENDANT OPEN_POLY, DEPLACES PAR OFFSET_POLY OU MAP_POLY, PUIS LES CINQ VERBES) ;
+-- REGIONS FAITES DE LIGNES OBLIQUES (LINE_TO, LINE OU FRAME_POLY PENDANT OPEN_RGN) ; ARCS (CINQ VERBES, ANGLES
+-- QUELCONQUES) ; PT_TO_ANGLE ; MAP_PT, MAP_RECT, MAP_RGN, SCALE_PT ; RANDOM ; STUFF_HEX. LE MODELE DU POLYGONE : UN
+-- PIXEL EST DEDANS SI UN NOMBRE IMPAIR D'ARETES PASSENT A GAUCHE DE SON CENTRE, OU DESSUS (LE POLYGONE EST FERME). LE
+-- MODELE DE L'ARC : LE CENTRE DU PIXEL, RAPPORTE AU CARRE, EST CLASSE DANS UN SECTEUR D'UN DEGRE [A, A + 1[ PAR SON
+-- QUADRANT PUIS EN COMPTANT LES RAYONS QU'IL A PASSES ; LES SINUS VIENNENT D'UNE TABLE CALCULEE PAR LE BANC (SERIE DE
+-- TAYLOR), ARRONDIE A 2**-24.
+
+with TEXT_IO;
+with ASM_CODE, TYPES, MEMORY, KALINDA;
+use  TYPES, KALINDA;
+
+          procedure		ESSAI_TRACE	is
+
+  use DRAW;
+
+  ZONE			  : constant RECT		  := ( ( H => 120, V => 100 ), ( H => 280, V => 220 ) );
+  AH1			  : constant SHORT		  := 96;						--| L'AIRE DU MODELE
+  AH2			  : constant SHORT		  := 303;
+  AV1			  : constant SHORT		  := 76;
+  AV2			  : constant SHORT		  := 243;
+  type GRILLE		  is array ( SHORT range AV1 .. AV2, SHORT range AH1 .. AH2 ) of BOOLEAN;
+  pragma PACK( GRILLE );
+  VIDE			  : constant GRILLE		  := ( others => ( others => FALSE ) );
+  type LIGNE		  is array ( SHORT range <> ) of BOOLEAN;
+
+  ECRAN			  : GRILLE;								--| LE MODELE DE L'ECRAN
+  DECOUPE, VISIBLE		  : GRILLE;								--| LEURS PIXELS DANS L'AIRE
+  PORT			  : GRAF_PORT		  := null;
+  CLIP, VIS		  : RGN_HDL		  := null;
+
+  type GENRE_MOTIF		  is range 0 .. 4;
+  PLUME_TAILLE		  : POINT			  := ( 1, 1 );
+  PLUME_MODE		  : TRANSFER_MODE		  := SRC_COPY;
+  PLUME_MOTIF, FOND, REMPLI	  : PATTERN		  := PAT_BLACK;
+  PLUME_LIEU		  : POINT			  := ( 0, 0 );
+
+  GERME			  : LONG			  := 1;
+  NB_GRAINES, NB_OPS	  : INTEGER		  := 1;
+  PREMIERE		  : INTEGER		  := 1;
+  ECHECS			  : NATURAL		  := 0;
+  ECHEC			  : exception;
+  RAISON			  : STRING( 1 .. 200 );
+  LR			  : NATURAL		  := 0;
+  DERNIERE		  : STRING( 1 .. 200 );
+  LD			  : NATURAL		  := 0;
+  COMPTES			  : array ( 0 .. 17 ) of NATURAL := ( others => 0 );
+  PIXELS_LUS		  : LONG			  := 0;
+  GRAINE_RANDOM		  : LONG_LONG		  := 1;						--| LOT 6D : LA GRAINE QUE RANDOM DOIT AVOIR
+  type TABLE_SINUS_B	  is array ( LONG range 0 .. 90 ) of LONG_LONG;
+  SINUS_B			  : TABLE_SINUS_B;								--| LOT 6D : SIN( K DEGRES ) * 2**24, CALCULE PAR LE BANC
+  type POINTS		  is array ( 1 .. 12 ) of POINT;
+  type TABLE_POINTS		  is array ( 1 .. 400 ) of POINT;
+
+
+  function  HASARD		  ( N :LONG ) return LONG is
+    HI			  : constant LONG		  := GERME / 127_773;
+    LO			  : constant LONG		  := GERME mod 127_773;
+  begin
+    GERME := 16_807 * LO - 2_836 * HI;
+    if GERME <= 0 then GERME := GERME + 2_147_483_647; end if;
+    return GERME mod N;
+  end HASARD;
+
+  function  ENTRE		  ( A, B :SHORT ) return SHORT is
+  begin
+    return A + SHORT( HASARD( LONG( B - A + 1 ) ) );
+  end ENTRE;
+
+  function  IMG		  ( N :LONG ) return STRING is
+    S			  : constant STRING		  := LONG'IMAGE( N );
+  begin
+    if N < 0 then return S; end if;
+    return S( S'FIRST + 1 .. S'LAST );
+  end IMG;
+
+  function  IMG_RECT	  ( Q :RECT ) return STRING is
+  begin
+    return "((" & IMG( LONG( Q.TOP_LEFT.H ) ) & "," & IMG( LONG( Q.TOP_LEFT.V ) ) & "),(" & IMG( LONG( Q.BOT_RIGHT.H ) ) & ","
+           & IMG( LONG( Q.BOT_RIGHT.V ) ) & "))";
+  end IMG_RECT;
+
+  procedure NOTE		  ( S :STRING ) is
+    L			  : NATURAL		  := S'LENGTH;
+  begin
+    if L > DERNIERE'LENGTH then L := DERNIERE'LENGTH; end if;
+    DERNIERE( 1 .. L ) := S( S'FIRST .. S'FIRST + L - 1 ); LD := L;
+  end NOTE;
+
+  procedure ECHOUE		  ( S :STRING ) is
+    L			  : NATURAL		  := S'LENGTH;
+  begin
+    if L > RAISON'LENGTH then L := RAISON'LENGTH; end if;
+    RAISON( 1 .. L ) := S( S'FIRST .. S'FIRST + L - 1 ); LR := L;
+    raise ECHEC;
+  end ECHOUE;
+
+  function  DANS_AIRE	  ( H, V :SHORT ) return BOOLEAN is
+  begin
+    return H >= AH1 and H <= AH2 and V >= AV1 and V <= AV2;
+  end DANS_AIRE;
+
+  function  RECT_TIRE	  ( MARGE :SHORT ) return RECT is						--| AUTOUR DE LA ZONE, PARFOIS VIDE
+    H1			  : constant SHORT		  := ENTRE( ZONE.TOP_LEFT.H - MARGE, ZONE.BOT_RIGHT.H + MARGE - 4 );
+    V1			  : constant SHORT		  := ENTRE( ZONE.TOP_LEFT.V - MARGE, ZONE.BOT_RIGHT.V + MARGE - 4 );
+  begin
+    if HASARD( 15 ) = 0 then return ( ( H1, V1 ), ( H1 - ENTRE( 0, 3 ), V1 + ENTRE( -3, 3 ) ) ); end if;
+    return ( ( H1, V1 ), ( H1 + ENTRE( 1, 70 ), V1 + ENTRE( 1, 60 ) ) );
+  end RECT_TIRE;
+
+  function  MOTIF_TIRE	  return PATTERN is
+    M			  : PATTERN;
+  begin
+    case HASARD( 6 ) is
+      when 0      => return PAT_BLACK;
+      when 1      => return PAT_WHITE;
+      when 2      => return PAT_GRAY;
+      when 3      => return PAT_LTGRAY;
+      when others =>
+        for I in PATTERN'RANGE( 1 ) loop
+          for J in PATTERN'RANGE( 2 ) loop M( I, J ) := HASARD( 2 ) = 0; end loop;
+        end loop;
+        return M;
+    end case;
+  end MOTIF_TIRE;
+
+  function  APPLIQUE	  ( D, P :BOOLEAN; MODE :TRANSFER_MODE ) return BOOLEAN is
+  begin
+    case MODE is
+      when SRC_COPY	    => return P;
+      when SRC_OR	    => return D or P;
+      when SRC_XOR	    => return D xor P;
+      when SRC_BIC	    => return D and not P;
+      when NOT_SRC_COPY => return not P;
+      when NOT_SRC_OR   => return D or not P;
+      when NOT_SRC_XOR  => return D xor not P;
+      when NOT_SRC_BIC  => return D and P;
+    end case;
+  end APPLIQUE;
+
+  -- LES FORMES DU MODELE ------------------------------------------------------------------------------------------
+
+  procedure MODELE_RECT	  ( G :in out GRILLE; Q :RECT ) is
+  begin
+    G := VIDE;
+    for V in GRILLE'RANGE( 1 ) loop
+      for H in GRILLE'RANGE( 2 ) loop
+        G( V, H ) := H >= Q.TOP_LEFT.H and H < Q.BOT_RIGHT.H and V >= Q.TOP_LEFT.V and V < Q.BOT_RIGHT.V;
+      end loop;
+    end loop;
+  end MODELE_RECT;
+
+  function  DANS_OVALE	  ( Q :RECT; H, V :SHORT ) return BOOLEAN is					--| LE CENTRE DU PIXEL DANS L'ELLIPSE
+    W			  : constant LONG_LONG	  := LONG_LONG( Q.BOT_RIGHT.H - Q.TOP_LEFT.H );
+    HT			  : constant LONG_LONG	  := LONG_LONG( Q.BOT_RIGHT.V - Q.TOP_LEFT.V );
+    X			  : constant LONG_LONG	  := 2 * LONG_LONG( H ) + 1 - LONG_LONG( Q.TOP_LEFT.H ) - LONG_LONG( Q.BOT_RIGHT.H );
+    Y			  : constant LONG_LONG	  := 2 * LONG_LONG( V ) + 1 - LONG_LONG( Q.TOP_LEFT.V ) - LONG_LONG( Q.BOT_RIGHT.V );
+  begin
+    if W <= 0 or HT <= 0 then return FALSE; end if;
+    return X * X * HT * HT + Y * Y * W * W <= W * W * HT * HT;
+  end DANS_OVALE;
+
+  procedure MODELE_OVALE	  ( G :in out GRILLE; Q :RECT ) is
+  begin
+    for V in GRILLE'RANGE( 1 ) loop
+      for H in GRILLE'RANGE( 2 ) loop G( V, H ) := DANS_OVALE( Q, H, V ); end loop;
+    end loop;
+  end MODELE_OVALE;
+
+  procedure MODELE_ARRONDI	  ( G :in out GRILLE; Q :RECT; LARGEUR, HAUTEUR :SHORT ) is				--| L'OVALE DES COINS PROMENE
+    W			  : constant SHORT		  := Q.BOT_RIGHT.H - Q.TOP_LEFT.H;
+    HT			  : constant SHORT		  := Q.BOT_RIGHT.V - Q.TOP_LEFT.V;
+    OW			  : SHORT			  := LARGEUR;
+    OH			  : SHORT			  := HAUTEUR;
+  begin
+    G := VIDE;
+    if W <= 0 or HT <= 0 then return; end if;
+    if OW > W then OW := W; end if;
+    if OH > HT then OH := HT; end if;
+    if OW <= 0 or OH <= 0 then MODELE_RECT( G, Q ); return; end if;
+    declare
+      PETIT		  : constant RECT		  := ( Q.TOP_LEFT, ( H => Q.TOP_LEFT.H + OW, V => Q.TOP_LEFT.V + OH ) );
+      AO, BO		  : array ( Q.TOP_LEFT.V .. Q.TOP_LEFT.V + OH - 1 ) of SHORT;			--| LES BOUTS DES LIGNES DE L'OVALE
+    begin
+      for VO in AO'RANGE loop
+        AO( VO ) := SHORT'LAST; BO( VO ) := SHORT'FIRST;
+        for HO in Q.TOP_LEFT.H .. Q.TOP_LEFT.H + OW - 1 loop
+          if DANS_OVALE( PETIT, HO, VO ) then
+            if HO < AO( VO ) then AO( VO ) := HO; end if;
+            if HO + 1 > BO( VO ) then BO( VO ) := HO + 1; end if;
+          end if;
+        end loop;
+      end loop;
+      for V in GRILLE'RANGE( 1 ) loop
+        for H in GRILLE'RANGE( 2 ) loop
+          for DY in 0 .. HT - OH loop
+            if V - DY in AO'RANGE then
+              if H >= AO( V - DY ) and H < BO( V - DY ) + ( W - OW ) then G( V, H ) := TRUE; end if;
+            end if;
+          end loop;
+        end loop;
+      end loop;
+    end;
+  end MODELE_ARRONDI;
+
+  procedure MOINS		  ( A :in out GRILLE; B :GRILLE ) is
+  begin
+    for V in GRILLE'RANGE( 1 ) loop
+      for H in GRILLE'RANGE( 2 ) loop A( V, H ) := A( V, H ) and not B( V, H ); end loop;
+    end loop;
+  end MOINS;
+
+  procedure RENTRE		  ( Q :in out RECT; DH, DV :SHORT ) is						--| INSET_RECT DU MODELE
+  begin
+    Q := ( ( H => Q.TOP_LEFT.H + DH, V => Q.TOP_LEFT.V + DV ), ( H => Q.BOT_RIGHT.H - DH, V => Q.BOT_RIGHT.V - DV ) );
+    if Q.BOT_RIGHT.H <= Q.TOP_LEFT.H or Q.BOT_RIGHT.V <= Q.TOP_LEFT.V then Q := ( ( 0, 0 ), ( 0, 0 ) ); end if;
+  end RENTRE;
+
+  function  MINI		  ( A, B :SHORT ) return SHORT is begin if A < B then return A; end if; return B; end MINI;
+  function  MAXI		  ( A, B :SHORT ) return SHORT is begin if A > B then return A; end if; return B; end MAXI;
+
+  function  VIDE_RECT	  ( Q :RECT ) return BOOLEAN is
+  begin
+    return Q.BOT_RIGHT.H <= Q.TOP_LEFT.H or Q.BOT_RIGHT.V <= Q.TOP_LEFT.V;
+  end VIDE_RECT;
+
+  procedure ERODE_LIGNE	  ( L :in out LIGNE; D :SHORT ) is						--| [A, B[ DEVIENT [A + D, B - D[
+    SORTIE		  : LIGNE( L'RANGE )	  := ( others => FALSE );
+    I			  : SHORT			  := L'FIRST;
+    A, B			  : SHORT;
+  begin
+    while I <= L'LAST loop
+      if L( I ) then
+        A := I;
+        while I <= L'LAST and then L( I ) loop I := I + 1; end loop;
+        B := I;
+        for K in A + D .. B - D - 1 loop
+          if K in L'RANGE then SORTIE( K ) := TRUE; end if;
+        end loop;
+      else
+        I := I + 1;
+      end if;
+    end loop;
+    L := SORTIE;
+  end ERODE_LIGNE;
+
+  procedure ERODE		  ( G :in out GRILLE; DH, DV :SHORT ) is					--| INSET_RGN DU MODELE : LIGNES, PUIS COLONNES
+    LH			  : LIGNE( GRILLE'RANGE( 2 ) );
+    LV			  : LIGNE( GRILLE'RANGE( 1 ) );
+  begin
+    for V in GRILLE'RANGE( 1 ) loop
+      for H in LH'RANGE loop LH( H ) := G( V, H ); end loop;
+      ERODE_LIGNE( LH, DH );
+      for H in LH'RANGE loop G( V, H ) := LH( H ); end loop;
+    end loop;
+    for H in GRILLE'RANGE( 2 ) loop
+      for V in LV'RANGE loop LV( V ) := G( V, H ); end loop;
+      ERODE_LIGNE( LV, DV );
+      for V in LV'RANGE loop G( V, H ) := LV( V ); end loop;
+    end loop;
+  end ERODE;
+
+  procedure MODELE_LIGNE	  ( G :in out GRILLE; P0, P1 :POINT; PW, PH :SHORT ) is				--| BRESENHAM ET LA PLUME
+    A, B			  : POINT;
+    X, Y			  : SHORT;
+    SX			  : SHORT			  := 1;
+    DX, DY, ERR, E2		  : LONG;
+  begin
+    G := VIDE;
+    if PW <= 0 or PH <= 0 then return; end if;
+    if P0.V < P1.V or ( P0.V = P1.V and P0.H <= P1.H ) then A := P0; B := P1; else A := P1; B := P0; end if;
+    X := A.H; Y := A.V;
+    DX := abs( LONG( B.H ) - LONG( A.H ) ); DY := -( LONG( B.V ) - LONG( A.V ) );
+    if B.H < A.H then SX := -1; end if;
+    ERR := DX + DY;
+    loop
+      for VV in Y .. Y + PH - 1 loop
+        for HH in X .. X + PW - 1 loop
+          if DANS_AIRE( HH, VV ) then G( VV, HH ) := TRUE; end if;
+        end loop;
+      end loop;
+      exit when X = B.H and Y = B.V;
+      E2 := 2 * ERR;
+      if E2 >= DY then ERR := ERR + DY; X := X + SX; end if;
+      if E2 <= DX then ERR := ERR + DX; Y := Y + 1; end if;
+    end loop;
+  end MODELE_LIGNE;
+
+  -- LES REGIONS ---------------------------------------------------------------------------------------------------
+
+  procedure REGION_TIREE	  ( RG :in out RGN_HDL; G :in out GRILLE; DANS :RECT ) is				--| UNION, OU EXCLUSIF OU DIFFERENCE DE
+    N			  : constant INTEGER	  := INTEGER( 1 + HASARD( 4 ) );			--| RECTANGLES DANS LE RECTANGLE DONNE
+    T			  : RGN_HDL		  := NEW_RGN;
+    GT			  : GRILLE;
+    Q			  : RECT;
+    function UN_RECT return RECT is
+      H1			  : constant SHORT		  := ENTRE( DANS.TOP_LEFT.H, DANS.BOT_RIGHT.H - 1 );
+      V1			  : constant SHORT		  := ENTRE( DANS.TOP_LEFT.V, DANS.BOT_RIGHT.V - 1 );
+    begin
+      return ( ( H1, V1 ), ( ENTRE( H1 + 1, DANS.BOT_RIGHT.H ), ENTRE( V1 + 1, DANS.BOT_RIGHT.V ) ) );
+    end UN_RECT;
+  begin
+    Q := UN_RECT; RECT_RGN( RG, Q ); MODELE_RECT( G, Q );
+    for K in 2 .. N loop
+      Q := UN_RECT; RECT_RGN( T, Q ); MODELE_RECT( GT, Q );
+      case HASARD( 3 ) is
+        when 0	=> UNION_RGN( RG, T, RG );
+                       for V in GRILLE'RANGE( 1 ) loop for H in GRILLE'RANGE( 2 ) loop G( V, H ) := G( V, H ) or GT( V, H ); end loop; end loop;
+        when 1	=> XOR_RGN( RG, T, RG );
+                       for V in GRILLE'RANGE( 1 ) loop for H in GRILLE'RANGE( 2 ) loop G( V, H ) := G( V, H ) xor GT( V, H ); end loop; end loop;
+        when others => DIFF_RGN( RG, T, RG );
+                       for V in GRILLE'RANGE( 1 ) loop for H in GRILLE'RANGE( 2 ) loop G( V, H ) := G( V, H ) and not GT( V, H ); end loop; end loop;
+      end case;
+    end loop;
+    DISPOSE_RGN( T );
+  end REGION_TIREE;
+
+  procedure DECODE		  ( RG :RGN_HDL; G :in out GRILLE ) is						--| PAR LA PARITE DES POINTS D'INVERSION
+    COUR			  : LIGNE( GRILLE'RANGE( 2 ) )  := ( others => FALSE );
+    I			  : SHORT;
+    V, VN, H, H2		  : SHORT;
+  begin
+    G := VIDE;
+    if EMPTY_RGN( RG ) then return; end if;
+    if RG.all.all.T'LENGTH = 0 then MODELE_RECT( G, RG.all.all.E ); return; end if;
+    I := RG.all.all.T'FIRST;
+    V := RG.all.all.T( I );
+    while V /= END_MARK loop
+      I := I + 1;
+      loop
+        H := RG.all.all.T( I ); I := I + 1;
+        exit when H = END_MARK;
+        H2 := RG.all.all.T( I ); I := I + 1;
+        for K in H .. H2 - 1 loop
+          if K in COUR'RANGE then COUR( K ) := not COUR( K ); end if;
+        end loop;
+      end loop;
+      VN := RG.all.all.T( I );
+      if VN /= END_MARK then
+        for VV in V .. VN - 1 loop
+          if VV in GRILLE'RANGE( 1 ) then
+            for K in COUR'RANGE loop G( VV, K ) := COUR( K ); end loop;
+          end if;
+        end loop;
+      end if;
+      V := VN;
+    end loop;
+  end DECODE;
+
+  -- LE TRACE DU MODELE ET LE CONTROLE -----------------------------------------------------------------------------
+
+  procedure TRACE_MODELE	  ( FORME :GRILLE; MO :PATTERN; MODE :TRANSFER_MODE ) is
+  begin
+    for V in GRILLE'RANGE( 1 ) loop
+      for H in GRILLE'RANGE( 2 ) loop
+        if FORME( V, H ) and DECOUPE( V, H ) and VISIBLE( V, H ) then
+          ECRAN( V, H ) := APPLIQUE( ECRAN( V, H ), MO( V mod 8, H mod 8 ), MODE );
+        end if;
+      end loop;
+    end loop;
+  end TRACE_MODELE;
+
+  procedure CONTROLE_PIXEL	  ( H, V :SHORT ) is
+  begin
+    PIXELS_LUS := PIXELS_LUS + 1;
+    if GET_PIXEL( H, V ) /= ECRAN( V, H ) then
+      ECHOUE( "PIXEL (" & IMG( LONG( H ) ) & "," & IMG( LONG( V ) ) & ") " & BOOLEAN'IMAGE( not ECRAN( V, H ) ) & " AU LIEU DE "
+              & BOOLEAN'IMAGE( ECRAN( V, H ) ) );
+    end if;
+  end CONTROLE_PIXEL;
+
+  procedure CONTROLE	  ( Q :RECT; TOUT :BOOLEAN ) is						--| LE RECTANGLE Q, PUIS DU HASARD (OU TOUTE L'AIRE)
+  begin
+    if TOUT then
+      for V in GRILLE'RANGE( 1 ) loop
+        for H in GRILLE'RANGE( 2 ) loop CONTROLE_PIXEL( H, V ); end loop;
+      end loop;
+      return;
+    end if;
+    for V in Q.TOP_LEFT.V - 1 .. Q.BOT_RIGHT.V loop
+      for H in Q.TOP_LEFT.H - 1 .. Q.BOT_RIGHT.H loop
+        if DANS_AIRE( H, V ) then CONTROLE_PIXEL( H, V ); end if;
+      end loop;
+    end loop;
+    for N in 1 .. 150 loop CONTROLE_PIXEL( ENTRE( AH1, AH2 ), ENTRE( AV1, AV2 ) ); end loop;
+  end CONTROLE;
+
+  function  VERBE_TIRE	  return INTEGER is
+  begin
+    return INTEGER( HASARD( 5 ) );									--| CADRE, PEINTURE, EFFACEMENT, INVERSION, REMPLISSAGE
+  end VERBE_TIRE;
+
+  function  NOM_VERBE	  ( N :INTEGER ) return STRING is
+  begin
+    case N is
+      when 0 => return "FRAME";  when 1 => return "PAINT";	when 2 => return "ERASE";
+      when 3 => return "INVERT"; when others => return "FILL";
+    end case;
+  end NOM_VERBE;
+
+  procedure TRACE_VERBE	  ( VERBE :INTEGER; FORME_PLEINE, FORME_CADRE :GRILLE ) is				--| LE MODELE DU VERBE
+  begin
+    case VERBE is
+      when 0      => TRACE_MODELE( FORME_CADRE, PLUME_MOTIF, PLUME_MODE );
+      when 1      => TRACE_MODELE( FORME_PLEINE, PLUME_MOTIF, PLUME_MODE );
+      when 2      => TRACE_MODELE( FORME_PLEINE, FOND, SRC_COPY );
+      when 3      => TRACE_MODELE( FORME_PLEINE, PAT_BLACK, SRC_XOR );
+      when others => TRACE_MODELE( FORME_PLEINE, REMPLI, SRC_COPY );
+    end case;
+  end TRACE_VERBE;
+
+  function  PLUME_NULLE	  return BOOLEAN is
+  begin
+    return PLUME_TAILLE.H <= 0 or PLUME_TAILLE.V <= 0;
+  end PLUME_NULLE;
+
+  -- LOT 6D : POLYGONES, ARCS, REPORTS ------------------------------------------------------------------------------
+
+  procedure CALCULE_SINUS is										--| SIN( K DEGRES ) * 2**24 ARRONDI, PAR LA SERIE DE TAYLOR
+    X, TERME, SOMME		  : LONG_FLOAT;
+  begin
+    for K in SINUS_B'RANGE loop
+      X := LONG_FLOAT( K ) * 3.14159_26535_89793_23846 / 180.0;
+      TERME := X; SOMME := X;
+      for N in 1 .. 15 loop
+        TERME := -TERME * X * X / LONG_FLOAT( ( 2 * N ) * ( 2 * N + 1 ) );
+        SOMME := SOMME + TERME;
+      end loop;
+      SINUS_B( K ) := LONG_LONG( SOMME * 16_777_216.0 );
+    end loop;
+  end CALCULE_SINUS;
+
+  procedure RAYON_B ( A :LONG; X, Y :out LONG_LONG ) is							--| LA DIRECTION DE L'ANGLE A, Y VERS LE HAUT
+    M			  : constant LONG		  := A mod 360;
+  begin
+    if M < 90 then X := SINUS_B( M ); Y := SINUS_B( 90 - M );
+    elsif M < 180 then X := SINUS_B( 180 - M ); Y := -SINUS_B( M - 90 );
+    elsif M < 270 then X := -SINUS_B( M - 180 ); Y := -SINUS_B( 270 - M );
+    else X := -SINUS_B( 360 - M ); Y := SINUS_B( M - 270 ); end if;
+  end RAYON_B;
+
+  function CLASSE ( PX, PY :LONG_LONG ) return LONG is							--| LE SECTEUR [A, A + 1[ DU POINT : SON QUADRANT, PUIS LES RAYONS
+    Q, C			  : LONG;									--| QU'IL A PASSES (OU QUI LE PORTENT) ; -1 AU CENTRE
+    X, Y, CW, D		  : LONG_LONG;
+  begin
+    if PX = 0 and PY = 0 then return -1; end if;
+    if PX >= 0 and PY > 0 then Q := 0;
+    elsif PX > 0 then Q := 1;
+    elsif PY < 0 then Q := 2;
+    else Q := 3; end if;
+    C := 90 * Q;
+    for K in LONG range 1 .. 89 loop
+      RAYON_B( 90 * Q + K, X, Y );
+      CW := Y * PX - X * PY; D := X * PX + Y * PY;
+      if CW > 0 or ( CW = 0 and D > 0 ) then C := C + 1; end if;
+    end loop;
+    return C;
+  end CLASSE;
+
+  function DANS_ARC ( Q :RECT; DEBUT, ETENDUE :SHORT; H, V :SHORT ) return BOOLEAN is				--| LE CENTRE DU PIXEL DANS LE SECTEUR
+    W			  : constant LONG_LONG	  := LONG_LONG( Q.BOT_RIGHT.H ) - LONG_LONG( Q.TOP_LEFT.H );
+    HT			  : constant LONG_LONG	  := LONG_LONG( Q.BOT_RIGHT.V ) - LONG_LONG( Q.TOP_LEFT.V );
+    A			  : LONG			  := LONG( DEBUT );
+    S			  : LONG			  := LONG( ETENDUE );
+    C			  : LONG;
+  begin
+    if S = 0 then return FALSE; end if;
+    if S < 0 then A := A + S; S := -S; end if;
+    if S >= 360 then return TRUE; end if;
+    C := CLASSE( ( 2 * LONG_LONG( H ) + 1 - LONG_LONG( Q.TOP_LEFT.H ) - LONG_LONG( Q.BOT_RIGHT.H ) ) * HT,
+                 ( LONG_LONG( Q.TOP_LEFT.V ) + LONG_LONG( Q.BOT_RIGHT.V ) - 1 - 2 * LONG_LONG( V ) ) * W );
+    if C = -1 then return S > 180; end if;								--| LE PIXEL CENTRAL : SEULEMENT PLUS D'UN DEMI-TOUR
+    return ( C - A ) mod 360 < S;
+  end DANS_ARC;
+
+  procedure MODELE_ARC ( PLEINE, CADRE :in out GRILLE; Q :RECT; DEBUT, ETENDUE :SHORT ) is			--| L'OVALE ET SON ANNEAU, DANS LE SECTEUR
+    QI			  : RECT			  := Q;
+    INT			  : GRILLE;
+  begin
+    MODELE_OVALE( PLEINE, Q );
+    if VIDE_RECT( Q ) or ETENDUE = 0 then PLEINE := VIDE; CADRE := VIDE; return; end if;
+    for V in GRILLE'RANGE( 1 ) loop
+      for H in GRILLE'RANGE( 2 ) loop
+        if PLEINE( V, H ) and then not DANS_ARC( Q, DEBUT, ETENDUE, H, V ) then PLEINE( V, H ) := FALSE; end if;
+      end loop;
+    end loop;
+    CADRE := PLEINE;
+    if PLUME_NULLE then CADRE := VIDE; return; end if;
+    RENTRE( QI, PLUME_TAILLE.H, PLUME_TAILLE.V );
+    if not VIDE_RECT( QI ) then MODELE_OVALE( INT, QI ); MOINS( CADRE, INT ); end if;
+  end MODELE_ARC;
+
+  procedure MODELE_POLYGONE ( G :in out GRILLE; PT :POINTS; N :NATURAL ) is					--| PARITE DES ARETES A GAUCHE DU CENTRE DU PIXEL OU
+    A, B			  : POINT;								--| DESSUS (DU DERNIER POINT AU PREMIER COMPRIS)
+    NB			  : NATURAL;
+    DEN			  : LONG_LONG;
+  begin
+    for V in GRILLE'RANGE( 1 ) loop
+      for H in GRILLE'RANGE( 2 ) loop
+        NB := 0;
+        for K in 1 .. N loop
+          A := PT( K );
+          if K < N then B := PT( K + 1 ); else B := PT( 1 ); end if;
+          if A.V > B.V then
+            declare
+              T		  : constant POINT		  := A;
+            begin
+              A := B; B := T;
+            end;
+          end if;
+          if A.V <= V and V < B.V then									--| L'ARETE COUPE LA LIGNE DES CENTRES V + 1/2 EN
+            DEN := LONG_LONG( B.V ) - LONG_LONG( A.V );							--| A.H + (B.H - A.H)(V + 1/2 - A.V) / DEN <= H + 1/2 ?
+            if 2 * DEN * LONG_LONG( A.H ) + ( LONG_LONG( B.H ) - LONG_LONG( A.H ) ) * ( 2 * ( LONG_LONG( V ) - LONG_LONG( A.V ) ) + 1 )
+               <= ( 2 * LONG_LONG( H ) + 1 ) * DEN then
+              NB := NB + 1;
+            end if;
+          end if;
+        end loop;
+        G( V, H ) := NB mod 2 = 1;
+      end loop;
+    end loop;
+  end MODELE_POLYGONE;
+
+  function PLANCHER_B ( A, B :LONG_LONG ) return LONG_LONG is
+    X			  : LONG_LONG		  := A;
+    Y			  : LONG_LONG		  := B;
+  begin
+    if Y < 0 then X := -X; Y := -Y; end if;
+    if X >= 0 then return X / Y; end if;
+    return -( ( -X + Y - 1 ) / Y );
+  end PLANCHER_B;
+
+  function REPORTE ( X, S1, S2, D1, D2 :SHORT ) return SHORT is						--| X DE [S1, S2] SUR [D1, D2] ; SOURCE SANS LARGEUR : TRANSLATION
+  begin
+    if S1 = S2 then return SHORT( LONG_LONG( D1 ) + LONG_LONG( X ) - LONG_LONG( S1 ) ); end if;
+    return SHORT( LONG_LONG( D1 ) + PLANCHER_B( ( LONG_LONG( X ) - LONG_LONG( S1 ) ) * ( LONG_LONG( D2 ) - LONG_LONG( D1 ) ),
+                                                LONG_LONG( S2 ) - LONG_LONG( S1 ) ) );
+  end REPORTE;
+
+  function REPORTE_PT ( P :POINT; S, D :RECT ) return POINT is
+  begin
+    return ( H => REPORTE( P.H, S.TOP_LEFT.H, S.BOT_RIGHT.H, D.TOP_LEFT.H, D.BOT_RIGHT.H ),
+             V => REPORTE( P.V, S.TOP_LEFT.V, S.BOT_RIGHT.V, D.TOP_LEFT.V, D.BOT_RIGHT.V ) );
+  end REPORTE_PT;
+
+  function IMG_PT ( P :POINT ) return STRING is
+  begin
+    return "(" & IMG( LONG( P.H ) ) & "," & IMG( LONG( P.V ) ) & ")";
+  end IMG_PT;
+
+  function DANS_L_AIRE ( Q :RECT ) return RECT is								--| Q RAMENE A L'AIRE (POUR LE CONTROLE D'UNE GRANDE FORME)
+    R			  : RECT			  := Q;
+  begin
+    if R.TOP_LEFT.H < AH1 then R.TOP_LEFT.H := AH1; end if;
+    if R.TOP_LEFT.V < AV1 then R.TOP_LEFT.V := AV1; end if;
+    if R.BOT_RIGHT.H > AH2 + 1 then R.BOT_RIGHT.H := AH2 + 1; end if;
+    if R.BOT_RIGHT.V > AV2 + 1 then R.BOT_RIGHT.V := AV2 + 1; end if;
+    return R;
+  end DANS_L_AIRE;
+
+  function RECT_MODERE ( SOURCE :BOOLEAN ) return RECT is							--| UN RECTANGLE DE REPORT : UNE SOURCE DE 40 A 150 DE COTE
+    H1			  : constant SHORT		  := ENTRE( AH1, AH1 + 80 );				--| (PARFOIS SANS LARGEUR OU SANS HAUTEUR), UNE DESTINATION DE
+    V1			  : constant SHORT		  := ENTRE( AV1, AV1 + 60 );				--| 0 A 150 (PARFOIS RETOURNEE) : LES REPORTS RESTENT DES SHORT
+    R			  : RECT;
+  begin
+    if SOURCE then
+      R := ( ( H => H1, V => V1 ), ( H => H1 + ENTRE( 40, 150 ), V => V1 + ENTRE( 40, 150 ) ) );
+      if HASARD( 8 ) = 0 then R.BOT_RIGHT.H := H1; end if;
+      if HASARD( 8 ) = 0 then R.BOT_RIGHT.V := V1; end if;
+    else
+      R := ( ( H => H1, V => V1 ), ( H => H1 + ENTRE( 0, 150 ), V => V1 + ENTRE( 0, 150 ) ) );
+      if HASARD( 5 ) = 0 then R := ( R.BOT_RIGHT, R.TOP_LEFT ); end if;
+    end if;
+    return R;
+  end RECT_MODERE;
+
+  procedure COMPARE_REGION ( X :RGN_HDL; ATTENDU :GRILLE; QUOI :STRING ) is					--| LA REGION DECODEE CONTRE LE MODELE
+    G			  : GRILLE;
+  begin
+    DECODE( X, G );
+    if G /= ATTENDU then
+      for V in GRILLE'RANGE( 1 ) loop
+        for H in GRILLE'RANGE( 2 ) loop
+          if G( V, H ) /= ATTENDU( V, H ) then
+            ECHOUE( QUOI & " : PIXEL (" & IMG( LONG( H ) ) & "," & IMG( LONG( V ) ) & ") " & BOOLEAN'IMAGE( G( V, H ) )
+                    & ", REGION " & IMG_RECT( X.all.all.E ) & IMG( LONG( X.all.all.T'LENGTH ) ) );
+          end if;
+        end loop;
+      end loop;
+    end if;
+  end COMPARE_REGION;
+
+  procedure UNE_OPERATION	  ( NUMERO :INTEGER ) is
+    GENRE			  : constant INTEGER	  := INTEGER( HASARD( 18 ) );
+    Q, QI			  : RECT;
+    PLEINE, CADRE, G2	  : GRILLE;
+    VERBE			  : INTEGER;
+    OW, OH		  : SHORT;
+  begin
+    COMPTES( GENRE ) := COMPTES( GENRE ) + 1;
+    case GENRE is
+      when 0 =>											--| RECTANGLES
+        Q := RECT_TIRE( 20 ); VERBE := VERBE_TIRE;
+        NOTE( NOM_VERBE( VERBE ) & "_RECT " & IMG_RECT( Q ) );
+        MODELE_RECT( PLEINE, Q ); CADRE := PLEINE;
+        if PLUME_NULLE then CADRE := VIDE;
+        else QI := Q; RENTRE( QI, PLUME_TAILLE.H, PLUME_TAILLE.V );
+             if not VIDE_RECT( QI ) then MODELE_RECT( G2, QI ); MOINS( CADRE, G2 ); end if;
+        end if;
+        if VIDE_RECT( Q ) then PLEINE := VIDE; CADRE := VIDE; end if;
+        case VERBE is
+          when 0 => FRAME_RECT( Q ); when 1 => PAINT_RECT( Q ); when 2 => ERASE_RECT( Q );
+          when 3 => INVERT_RECT( Q ); when others => FILL_RECT( Q, REMPLI );
+        end case;
+        TRACE_VERBE( VERBE, PLEINE, CADRE ); CONTROLE( Q, FALSE );
+      when 1 | 2 =>											--| OVALES, RECTANGLES ARRONDIS
+        Q := RECT_TIRE( 20 ); VERBE := VERBE_TIRE;
+        OW := ENTRE( -2, 50 ); OH := ENTRE( -2, 50 );
+        if GENRE = 1 then
+          NOTE( NOM_VERBE( VERBE ) & "_OVAL " & IMG_RECT( Q ) );
+          MODELE_OVALE( PLEINE, Q );
+        else
+          NOTE( NOM_VERBE( VERBE ) & "_ROUND_RECT " & IMG_RECT( Q ) & SHORT'IMAGE( OW ) & SHORT'IMAGE( OH ) );
+          MODELE_ARRONDI( PLEINE, Q, OW, OH );
+        end if;
+        CADRE := PLEINE;
+        if PLUME_NULLE then CADRE := VIDE;
+        else
+          QI := Q; RENTRE( QI, PLUME_TAILLE.H, PLUME_TAILLE.V );
+          if not VIDE_RECT( QI ) then
+            if GENRE = 1 then MODELE_OVALE( G2, QI );
+            else MODELE_ARRONDI( G2, QI, OW - 2 * PLUME_TAILLE.H, OH - 2 * PLUME_TAILLE.V ); end if;
+            MOINS( CADRE, G2 );
+          end if;
+        end if;
+        if VIDE_RECT( Q ) then PLEINE := VIDE; CADRE := VIDE; end if;
+        if GENRE = 1 then
+          case VERBE is
+            when 0 => FRAME_OVAL( Q ); when 1 => PAINT_OVAL( Q ); when 2 => ERASE_OVAL( Q );
+            when 3 => INVERT_OVAL( Q ); when others => FILL_OVAL( Q, REMPLI );
+          end case;
+        else
+          case VERBE is
+            when 0 => FRAME_ROUND_RECT( Q, OW, OH ); when 1 => PAINT_ROUND_RECT( Q, OW, OH );
+            when 2 => ERASE_ROUND_RECT( Q, OW, OH ); when 3 => INVERT_ROUND_RECT( Q, OW, OH );
+            when others => FILL_ROUND_RECT( Q, OW, OH, REMPLI );
+          end case;
+        end if;
+        TRACE_VERBE( VERBE, PLEINE, CADRE ); CONTROLE( Q, FALSE );
+      when 3 =>											--| REGIONS
+        declare
+          RG		  : RGN_HDL		  := NEW_RGN;
+        begin
+          REGION_TIREE( RG, PLEINE, ( ( H => AH1 + 4, V => AV1 + 4 ), ( H => AH2 - 4, V => AV2 - 4 ) ) );
+          VERBE := VERBE_TIRE;
+          NOTE( NOM_VERBE( VERBE ) & "_RGN " & IMG_RECT( RG.all.all.E ) & IMG( LONG( RG.all.all.T'LENGTH ) ) );
+          CADRE := PLEINE;
+          if PLUME_NULLE then CADRE := VIDE;
+          else G2 := PLEINE; ERODE( G2, PLUME_TAILLE.H, PLUME_TAILLE.V ); MOINS( CADRE, G2 ); end if;
+          case VERBE is
+            when 0 => FRAME_RGN( RG ); when 1 => PAINT_RGN( RG ); when 2 => ERASE_RGN( RG );
+            when 3 => INVERT_RGN( RG ); when others => FILL_RGN( RG, REMPLI );
+          end case;
+          TRACE_VERBE( VERBE, PLEINE, CADRE );
+          CONTROLE( RG.all.all.E, FALSE );
+          DISPOSE_RGN( RG );
+        end;
+      when 4 =>											--| LIGNES
+        declare
+          N		  : constant INTEGER	  := INTEGER( 1 + HASARD( 3 ) );
+          P1		  : POINT;
+          BOITE		  : RECT;
+        begin
+          if HASARD( 2 ) = 0 then
+            PLUME_LIEU := ( ENTRE( AH1 - 10, AH2 + 10 ), ENTRE( AV1 - 10, AV2 + 10 ) ); MOVE_TO( PLUME_LIEU );
+          end if;
+          for K in 1 .. N loop
+            if HASARD( 3 ) = 0 then P1 := ( PLUME_LIEU.H + ENTRE( -15, 15 ), PLUME_LIEU.V + ENTRE( -15, 15 ) );
+            else P1 := ( ENTRE( AH1 - 10, AH2 + 10 ), ENTRE( AV1 - 10, AV2 + 10 ) ); end if;
+            NOTE( "LINE_TO (" & IMG( LONG( PLUME_LIEU.H ) ) & "," & IMG( LONG( PLUME_LIEU.V ) ) & ") -> (" & IMG( LONG( P1.H ) )
+                  & "," & IMG( LONG( P1.V ) ) & ") PLUME" & SHORT'IMAGE( PLUME_TAILLE.H ) & SHORT'IMAGE( PLUME_TAILLE.V ) );
+            MODELE_LIGNE( PLEINE, PLUME_LIEU, P1, PLUME_TAILLE.H, PLUME_TAILLE.V );
+            if HASARD( 2 ) = 0 then LINE_TO( P1 ); else LINE( P1.H - PLUME_LIEU.H, P1.V - PLUME_LIEU.V ); end if;
+            TRACE_MODELE( PLEINE, PLUME_MOTIF, PLUME_MODE );
+            BOITE := ( ( H => MINI( PLUME_LIEU.H, P1.H ), V => MINI( PLUME_LIEU.V, P1.V ) ),
+                       ( H => MAXI( PLUME_LIEU.H, P1.H ) + PLUME_TAILLE.H, V => MAXI( PLUME_LIEU.V, P1.V ) + PLUME_TAILLE.V ) );
+            PLUME_LIEU := P1;
+            CONTROLE( BOITE, FALSE );
+          end loop;
+        end;
+      when 5 =>											--| LA DECOUPE, DANS LA ZONE
+        if HASARD( 3 ) = 0 then
+          Q := ( ( ENTRE( ZONE.TOP_LEFT.H, ZONE.BOT_RIGHT.H - 1 ), ENTRE( ZONE.TOP_LEFT.V, ZONE.BOT_RIGHT.V - 1 ) ), ZONE.BOT_RIGHT );
+          Q.BOT_RIGHT := ( ENTRE( Q.TOP_LEFT.H + 1, ZONE.BOT_RIGHT.H ), ENTRE( Q.TOP_LEFT.V + 1, ZONE.BOT_RIGHT.V ) );
+          if HASARD( 3 ) = 0 then Q := ZONE; end if;
+          NOTE( "CLIP_RECT " & IMG_RECT( Q ) );
+          CLIP_RECT( Q ); MODELE_RECT( DECOUPE, Q );
+        else
+          REGION_TIREE( CLIP, DECOUPE, ZONE );
+          NOTE( "SET_CLIP " & IMG_RECT( CLIP.all.all.E ) & IMG( LONG( CLIP.all.all.T'LENGTH ) ) );
+          SET_CLIP( CLIP );
+        end if;
+      when 6 =>											--| LA VISIBILITE (ELLE PEUT DEBORDER DE LA ZONE)
+        if HASARD( 2 ) = 0 then
+          NOTE( "VISIBILITE : TOUT L'ECRAN" );
+          RECT_RGN( PORT.all.all.O.VIS_RGN, ( ( 0, 0 ), ( H => SCREEN_WIDTH, V => SCREEN_HEIGHT ) ) );
+          VISIBLE := ( others => ( others => TRUE ) );
+        else
+          REGION_TIREE( VIS, VISIBLE, ( ( H => AH1, V => AV1 ), ( H => AH2 + 1, V => AV2 + 1 ) ) );
+          NOTE( "VISIBILITE " & IMG_RECT( VIS.all.all.E ) & IMG( LONG( VIS.all.all.T'LENGTH ) ) );
+          COPY_RGN( VIS, PORT.all.all.O.VIS_RGN );
+        end if;
+      when 7 =>											--| LA PLUME ET LES MOTIFS
+        PLUME_TAILLE := ( ENTRE( 0, 5 ), ENTRE( 0, 5 ) );
+        if HASARD( 3 ) /= 0 then PLUME_TAILLE := ( ENTRE( 1, 3 ), ENTRE( 1, 3 ) ); end if;
+        PLUME_MODE := TRANSFER_MODE'VAL( HASARD( 8 ) );
+        PLUME_MOTIF := MOTIF_TIRE; FOND := MOTIF_TIRE; REMPLI := MOTIF_TIRE;
+        NOTE( "PLUME" & SHORT'IMAGE( PLUME_TAILLE.H ) & SHORT'IMAGE( PLUME_TAILLE.V ) & " " & TRANSFER_MODE'IMAGE( PLUME_MODE ) );
+        PEN_SIZE( PLUME_TAILLE.H, PLUME_TAILLE.V ); PEN_MODE( PLUME_MODE ); PEN_PAT( PLUME_MOTIF ); BACK_PAT( FOND );
+      when 8 =>											--| PLUME CACHEE : RIEN N'EST TRACE
+        Q := RECT_TIRE( 0 );
+        NOTE( "HIDE_PEN, PAINT_OVAL, LINE_TO, SHOW_PEN " & IMG_RECT( Q ) );
+        HIDE_PEN; PAINT_OVAL( Q ); PAINT_RECT( Q ); LINE_TO( Q.BOT_RIGHT ); SHOW_PEN;
+        PLUME_LIEU := Q.BOT_RIGHT;
+        CONTROLE( Q, FALSE );
+      when 9 =>											--| CADRES PENDANT OPEN_RGN
+        declare
+          N		  : constant INTEGER	  := INTEGER( 1 + HASARD( 3 ) );
+          X, RG		  : RGN_HDL		  := NEW_RGN;
+          ATTENDU, G	  : GRILLE		  := VIDE;
+        begin
+          NOTE( "OPEN_RGN, " & INTEGER'IMAGE( N ) & " CADRES, CLOSE_RGN" );
+          OPEN_RGN;
+          for K in 1 .. N loop
+            Q := RECT_TIRE( 0 ); OW := ENTRE( 0, 40 ); OH := ENTRE( 0, 40 );
+            case HASARD( 4 ) is
+              when 0 => FRAME_RECT( Q ); if not VIDE_RECT( Q ) then MODELE_RECT( G, Q ); else G := VIDE; end if;
+              when 1 => FRAME_OVAL( Q ); MODELE_OVALE( G, Q ); if VIDE_RECT( Q ) then G := VIDE; end if;
+              when 2 => FRAME_ROUND_RECT( Q, OW, OH ); MODELE_ARRONDI( G, Q, OW, OH );
+              when others => REGION_TIREE( RG, G, ( ( H => AH1 + 4, V => AV1 + 4 ), ( H => AH2 - 4, V => AV2 - 4 ) ) ); FRAME_RGN( RG );
+            end case;
+            for V in GRILLE'RANGE( 1 ) loop
+              for H in GRILLE'RANGE( 2 ) loop ATTENDU( V, H ) := ATTENDU( V, H ) xor G( V, H ); end loop;
+            end loop;
+          end loop;
+          CLOSE_RGN( X );
+          DECODE( X, G );
+          if G /= ATTENDU then
+            for V in GRILLE'RANGE( 1 ) loop
+              for H in GRILLE'RANGE( 2 ) loop
+                if G( V, H ) /= ATTENDU( V, H ) then
+                  ECHOUE( "REGION : PIXEL (" & IMG( LONG( H ) ) & "," & IMG( LONG( V ) ) & ") " & BOOLEAN'IMAGE( G( V, H ) ) );
+                end if;
+              end loop;
+            end loop;
+          end if;
+          DISPOSE_RGN( X ); DISPOSE_RGN( RG );
+          CONTROLE( ZONE, FALSE );									--| RIEN N'A ETE TRACE
+        end;
+      when 10 =>
+        if HASARD( 4 ) = 0 then
+          NOTE( "CONTROLE DE TOUTE L'AIRE" );
+          CONTROLE( ZONE, TRUE );
+        else
+          Q := RECT_TIRE( 20 );
+          NOTE( "CONTROLE DU RECTANGLE " & IMG_RECT( Q ) );
+          CONTROLE( Q, FALSE );
+        end if;
+      when 12 =>											--| LOT 6D : POLYGONES
+        declare
+          N		  : constant NATURAL	  := 3 + NATURAL( HASARD( 5 ) );
+          LOIN		  : constant BOOLEAN	  := HASARD( 5 ) = 0;
+          PT, ATT		  : POINTS;
+          NP		  : NATURAL		  := 0;
+          P		  : POLY_HDL;
+          BOITE, SRC, DST	  : RECT;
+          D1		  : POINT;
+          DH, DV		  : SHORT;
+          procedure ATTEND ( Q1 :POINT ) is
+          begin
+            NP := NP + 1; ATT( NP ) := Q1;
+          end ATTEND;
+        begin
+          for K in 1 .. N loop
+            if LOIN and HASARD( 3 ) = 0 then PT( K ) := ( H => ENTRE( -2000, 2500 ), V => ENTRE( -2000, 2500 ) );
+            else PT( K ) := ( H => ENTRE( AH1 - 10, AH2 + 10 ), V => ENTRE( AV1 - 10, AV2 + 10 ) ); end if;
+          end loop;
+          NOTE( "OPEN_POLY," & NATURAL'IMAGE( N ) & " POINTS " & IMG_PT( PT( 1 ) ) & IMG_PT( PT( 2 ) ) & IMG_PT( PT( 3 ) ) );
+          P := OPEN_POLY;
+          MOVE_TO( PT( 1 ) ); ATTEND( PT( 1 ) );
+          for K in 2 .. N loop
+            if K > 2 and HASARD( 6 ) = 0 then								--| UNE LIGNE QUI NE PART PAS DU DERNIER POINT
+              D1 := ( H => PT( K - 1 ).H + 3, V => PT( K - 1 ).V ); MOVE_TO( D1 ); ATTEND( D1 );
+            end if;
+            if HASARD( 2 ) = 0 then LINE_TO( PT( K ) );
+            else LINE( PT( K ).H - ATT( NP ).H, PT( K ).V - ATT( NP ).V ); end if;
+            ATTEND( PT( K ) );
+          end loop;
+          if HASARD( 2 ) = 0 then LINE_TO( PT( 1 ) ); ATTEND( PT( 1 ) ); end if;
+          CLOSE_POLY;
+          PLUME_LIEU := ATT( NP );
+          if POLYGONS."="( P, null ) or else P.all.all.T'LENGTH /= NP then
+            ECHOUE( "POLYGONE :" & NATURAL'IMAGE( NP ) & " POINTS ATTENDUS" );
+          end if;
+          for K in 1 .. NP loop
+            if P.all.all.T( P.all.all.T'FIRST + SHORT( K - 1 ) ) /= ATT( K ) then
+              ECHOUE( "POLYGONE : POINT" & NATURAL'IMAGE( K ) & " " & IMG_PT( P.all.all.T( P.all.all.T'FIRST + SHORT( K - 1 ) ) )
+                      & " AU LIEU DE " & IMG_PT( ATT( K ) ) );
+            end if;
+          end loop;
+          BOITE := ( ATT( 1 ), ATT( 1 ) );
+          for K in 2 .. NP loop
+            BOITE := ( ( H => MINI( BOITE.TOP_LEFT.H, ATT( K ).H ), V => MINI( BOITE.TOP_LEFT.V, ATT( K ).V ) ),
+                       ( H => MAXI( BOITE.BOT_RIGHT.H, ATT( K ).H ), V => MAXI( BOITE.BOT_RIGHT.V, ATT( K ).V ) ) );
+          end loop;
+          if P.all.all.E /= BOITE then ECHOUE( "POLYGONE : CADRE " & IMG_RECT( P.all.all.E ) & " AU LIEU DE " & IMG_RECT( BOITE ) ); end if;
+          case HASARD( 4 ) is
+            when 0 =>
+              DH := ENTRE( -30, 30 ); DV := ENTRE( -30, 30 );
+              NOTE( "OFFSET_POLY" & SHORT'IMAGE( DH ) & SHORT'IMAGE( DV ) );
+              OFFSET_POLY( P, DH, DV );
+              for K in 1 .. NP loop ATT( K ) := ( H => ATT( K ).H + DH, V => ATT( K ).V + DV ); end loop;
+              OFFSET_RECT( BOITE, ( H => DH, V => DV ) );
+            when 1 =>
+              if not LOIN then
+                SRC := RECT_MODERE( TRUE ); DST := RECT_MODERE( FALSE );
+                NOTE( "MAP_POLY " & IMG_RECT( SRC ) & " -> " & IMG_RECT( DST ) );
+                MAP_POLY( P, SRC, DST );
+                for K in 1 .. NP loop ATT( K ) := REPORTE_PT( ATT( K ), SRC, DST ); end loop;
+                BOITE := ( REPORTE_PT( BOITE.TOP_LEFT, SRC, DST ), REPORTE_PT( BOITE.BOT_RIGHT, SRC, DST ) );
+              end if;
+            when others => null;
+          end case;
+          for K in 1 .. NP loop
+            if P.all.all.T( P.all.all.T'FIRST + SHORT( K - 1 ) ) /= ATT( K ) then
+              ECHOUE( "POLYGONE DEPLACE : POINT" & NATURAL'IMAGE( K ) & " " & IMG_PT( P.all.all.T( P.all.all.T'FIRST + SHORT( K - 1 ) ) )
+                      & " AU LIEU DE " & IMG_PT( ATT( K ) ) );
+            end if;
+          end loop;
+          if P.all.all.E /= BOITE then ECHOUE( "POLYGONE DEPLACE : CADRE " & IMG_RECT( P.all.all.E ) & " AU LIEU DE " & IMG_RECT( BOITE ) ); end if;
+          VERBE := VERBE_TIRE;
+          NOTE( NOM_VERBE( VERBE ) & "_POLY," & NATURAL'IMAGE( NP ) & " POINTS " & IMG_PT( ATT( 1 ) ) & IMG_PT( ATT( 2 ) ) & IMG_PT( ATT( 3 ) )
+                & IMG_PT( ATT( NP ) ) );
+          if VERBE = 0 then										--| LE CADRE : LES LIGNES, L'UNE APRES L'AUTRE
+            FRAME_POLY( P );
+            for K in 1 .. NP - 1 loop
+              MODELE_LIGNE( PLEINE, ATT( K ), ATT( K + 1 ), PLUME_TAILLE.H, PLUME_TAILLE.V );
+              TRACE_MODELE( PLEINE, PLUME_MOTIF, PLUME_MODE );
+            end loop;
+          else
+            MODELE_POLYGONE( PLEINE, ATT, NP );
+            case VERBE is
+              when 1 => PAINT_POLY( P ); when 2 => ERASE_POLY( P ); when 3 => INVERT_POLY( P );
+              when others => FILL_POLY( P, REMPLI );
+            end case;
+            TRACE_VERBE( VERBE, PLEINE, PLEINE );
+          end if;
+          CONTROLE( DANS_L_AIRE( ( BOITE.TOP_LEFT, ( H => BOITE.BOT_RIGHT.H + PLUME_TAILLE.H, V => BOITE.BOT_RIGHT.V + PLUME_TAILLE.V ) ) ), FALSE );
+          KILL_POLY( P );
+          if POLYGONS."/="( P, null ) then ECHOUE( "KILL_POLY : LA POIGNEE N'EST PAS NULLE" ); end if;
+        end;
+      when 13 =>											--| LOT 6D : UNE REGION DE LIGNES OBLIQUES
+        declare
+          N		  : constant NATURAL	  := 3 + NATURAL( HASARD( 5 ) );
+          MANIERE		  : constant LONG		  := HASARD( 3 );
+          PT		  : POINTS;
+          X		  : RGN_HDL		  := NEW_RGN;
+          ATTENDU, G	  : GRILLE;
+          P		  : POLY_HDL		  := null;
+        begin
+          for K in 1 .. N loop
+            PT( K ) := ( H => ENTRE( AH1 - 10, AH2 + 10 ), V => ENTRE( AV1 - 10, AV2 + 10 ) );
+            if HASARD( 5 ) = 0 then PT( K ).H := ENTRE( -300, -1 ); end if;					--| DES ARETES A GAUCHE DE L'ABSCISSE 0
+          end loop;
+          NOTE( "CLOSE_RGN SANS OPEN_RGN" );
+          CLOSE_RGN( X );										--| SANS REGION OUVERTE : RIEN NE CHANGE
+          if not EMPTY_RGN( X ) then ECHOUE( "CLOSE_RGN SANS OPEN_RGN : LA REGION A CHANGE" ); end if;
+          NOTE( "OPEN_RGN, POLYGONE" & NATURAL'IMAGE( N ) & " POINTS " & IMG_PT( PT( 1 ) ) & IMG_PT( PT( 2 ) ) & IMG_PT( PT( 3 ) )
+                & " MANIERE" & LONG'IMAGE( MANIERE ) );
+          MODELE_POLYGONE( ATTENDU, PT, N );
+          if MANIERE = 2 then										--| PAR FRAME_POLY (LE POLYGONE REVIENT A SON DEPART)
+            P := OPEN_POLY; MOVE_TO( PT( 1 ) );
+            for K in 2 .. N loop LINE_TO( PT( K ) ); end loop;
+            LINE_TO( PT( 1 ) ); CLOSE_POLY;
+          end if;
+          OPEN_RGN;
+          if MANIERE = 2 then
+            FRAME_POLY( P );
+          else
+            MOVE_TO( PT( 1 ) );
+            for K in 2 .. N loop
+              if MANIERE = 0 then LINE_TO( PT( K ) ); else LINE( PT( K ).H - PT( K - 1 ).H, PT( K ).V - PT( K - 1 ).V ); end if;
+            end loop;
+            LINE_TO( PT( 1 ) );
+          end if;
+          PLUME_LIEU := PT( 1 );
+          if HASARD( 2 ) = 0 then									--| CADRE D'ARC, PEINTURES : RIEN N'ENTRE DANS LA REGION
+            Q := RECT_TIRE( 0 );
+            FRAME_ARC( Q, ENTRE( -360, 360 ), ENTRE( -400, 400 ) ); PAINT_OVAL( Q ); PAINT_ARC( Q, 0, 90 );
+          end if;
+          if HASARD( 3 ) = 0 then									--| UN CADRE DE RECTANGLE : EN OU EXCLUSIF
+            Q := RECT_TIRE( 0 ); FRAME_RECT( Q );
+            if not VIDE_RECT( Q ) then
+              MODELE_RECT( G, Q );
+              for V in GRILLE'RANGE( 1 ) loop
+                for H in GRILLE'RANGE( 2 ) loop ATTENDU( V, H ) := ATTENDU( V, H ) xor G( V, H ); end loop;
+              end loop;
+            end if;
+          end if;
+          CLOSE_RGN( X );
+          COMPARE_REGION( X, ATTENDU, "REGION DE LIGNES" );
+          DISPOSE_RGN( X );
+          if POLYGONS."/="( P, null ) then KILL_POLY( P ); end if;
+          CONTROLE( ZONE, FALSE );									--| RIEN N'A ETE TRACE
+        end;
+      when 14 =>											--| LOT 6D : ARCS
+        declare
+          DEB, ETE		  : SHORT;
+        begin
+          DEB := ENTRE( -400, 400 );
+          case HASARD( 6 ) is
+            when 0	    => ETE := 0;
+            when 1	    => ETE := 180 * ENTRE( -2, 2 );
+            when 2	    => ETE := 45 * ENTRE( -9, 9 ); DEB := 45 * ENTRE( -9, 9 );
+            when others => ETE := ENTRE( -400, 400 );
+          end case;
+          case HASARD( 6 ) is
+            when 0	    =>
+              Q := ( ( H => ENTRE( -500, 100 ), V => ENTRE( -500, 80 ) ), ( H => ENTRE( 300, 1500 ), V => ENTRE( 240, 1200 ) ) );
+            when 1 | 2  =>										--| UN CARRE ET DES MULTIPLES DE 45 DEGRES : LES RAYONS PASSENT
+              Q.TOP_LEFT := ( H => ENTRE( ZONE.TOP_LEFT.H - 10, ZONE.TOP_LEFT.H + 60 ), V => ENTRE( ZONE.TOP_LEFT.V - 10, ZONE.TOP_LEFT.V + 40 ) );
+              OW := ENTRE( 3, 90 );									--| PAR DES CENTRES DE PIXELS (DEPARTAGES PAR LES REGLES DU SECTEUR)
+              Q.BOT_RIGHT := ( H => Q.TOP_LEFT.H + OW, V => Q.TOP_LEFT.V + OW );
+              DEB := 45 * ENTRE( -9, 9 );
+              if HASARD( 3 ) /= 0 then ETE := 45 * ENTRE( -9, 9 ); end if;
+            when others =>
+              Q := RECT_TIRE( 20 );
+          end case;
+          VERBE := VERBE_TIRE;
+          if HASARD( 2 ) = 0 then VERBE := 3; end if;							--| L'INVERSION CHANGE TOUJOURS LES PIXELS
+          NOTE( NOM_VERBE( VERBE ) & "_ARC " & IMG_RECT( Q ) & SHORT'IMAGE( DEB ) & SHORT'IMAGE( ETE ) );
+          MODELE_ARC( PLEINE, CADRE, Q, DEB, ETE );
+          case VERBE is
+            when 0 => FRAME_ARC( Q, DEB, ETE ); when 1 => PAINT_ARC( Q, DEB, ETE ); when 2 => ERASE_ARC( Q, DEB, ETE );
+            when 3 => INVERT_ARC( Q, DEB, ETE ); when others => FILL_ARC( Q, DEB, ETE, REMPLI );
+          end case;
+          TRACE_VERBE( VERBE, PLEINE, CADRE );
+          CONTROLE( DANS_L_AIRE( Q ), FALSE );
+        end;
+      when 15 =>											--| LOT 6D : PT_TO_ANGLE
+        declare
+          A		  : SHORT;
+          Q1		  : RECT;
+          P1		  : POINT;
+          W, HT		  : LONG_LONG;
+          ATTENDU		  : LONG;
+          L, T, RR, BB	  : SHORT;
+          procedure VERIFIE ( Q2 :RECT; P2 :POINT; ANGLE :LONG ) is
+          begin
+            NOTE( "PT_TO_ANGLE " & IMG_RECT( Q2 ) & " " & IMG_PT( P2 ) );
+            PT_TO_ANGLE( Q2, P2, A );
+            if LONG( A ) /= ANGLE then ECHOUE( "PT_TO_ANGLE :" & SHORT'IMAGE( A ) & " AU LIEU DE" & LONG'IMAGE( ANGLE ) ); end if;
+          end VERIFIE;
+        begin
+          for K in 1 .. 20 loop
+            Q1 := RECT_TIRE( 20 );
+            if HASARD( 5 ) = 0 then Q1 := ( ( H => ENTRE( -15000, 0 ), V => ENTRE( -15000, 0 ) ), ( H => ENTRE( 0, 15000 ), V => ENTRE( 0, 15000 ) ) ); end if;
+            P1 := ( H => ENTRE( Q1.TOP_LEFT.H - 30, Q1.BOT_RIGHT.H + 30 ), V => ENTRE( Q1.TOP_LEFT.V - 30, Q1.BOT_RIGHT.V + 30 ) );
+            W := LONG_LONG( Q1.BOT_RIGHT.H ) - LONG_LONG( Q1.TOP_LEFT.H ); if W <= 0 then W := 1; end if;
+            HT := LONG_LONG( Q1.BOT_RIGHT.V ) - LONG_LONG( Q1.TOP_LEFT.V ); if HT <= 0 then HT := 1; end if;
+            ATTENDU := CLASSE( ( 2 * LONG_LONG( P1.H ) - LONG_LONG( Q1.TOP_LEFT.H ) - LONG_LONG( Q1.BOT_RIGHT.H ) ) * HT,
+                               ( LONG_LONG( Q1.TOP_LEFT.V ) + LONG_LONG( Q1.BOT_RIGHT.V ) - 2 * LONG_LONG( P1.V ) ) * W );
+            if ATTENDU = -1 then ATTENDU := 0; end if;
+            VERIFIE( Q1, P1, ATTENDU );
+          end loop;
+          L := ENTRE( 0, 300 ); RR := L + 2 * ENTRE( 1, 200 );						--| LES POINTS REMARQUABLES D'UN RECTANGLE AUX MILIEUX ENTIERS
+          T := ENTRE( 0, 300 ); BB := T + 2 * ENTRE( 1, 200 );
+          Q1 := ( ( H => L, V => T ), ( H => RR, V => BB ) );
+          VERIFIE( Q1, ( H => ( L + RR ) / 2, V => T ), 0 );   VERIFIE( Q1, ( H => RR, V => T ), 45 );
+          VERIFIE( Q1, ( H => RR, V => ( T + BB ) / 2 ), 90 );  VERIFIE( Q1, ( H => RR, V => BB ), 135 );
+          VERIFIE( Q1, ( H => ( L + RR ) / 2, V => BB ), 180 ); VERIFIE( Q1, ( H => L, V => BB ), 225 );
+          VERIFIE( Q1, ( H => L, V => ( T + BB ) / 2 ), 270 );  VERIFIE( Q1, ( H => L, V => T ), 315 );
+          VERIFIE( Q1, ( H => ( L + RR ) / 2, V => ( T + BB ) / 2 ), 0 );
+        end;
+      when 16 =>											--| LOT 6D : MAP_PT, SCALE_PT, MAP_RECT, MAP_RGN
+        declare
+          S, D, E, ER	  : RECT;
+          P1, P2		  : POINT;
+          RG		  : RGN_HDL		  := NEW_RGN;
+          PTS		  : TABLE_POINTS;
+          NPTS		  : NATURAL		  := 0;
+          ATTENDU		  : GRILLE;
+          NB		  : NATURAL;
+          I		  : SHORT;
+          VV, HH		  : SHORT;
+          function ECHELLE ( X, S1, S2, D1, D2 :SHORT ) return SHORT is
+            R		  : LONG_LONG		  := LONG_LONG( X );
+          begin
+            if S1 /= S2 then R := PLANCHER_B( LONG_LONG( X ) * ( LONG_LONG( D2 ) - LONG_LONG( D1 ) ), LONG_LONG( S2 ) - LONG_LONG( S1 ) ); end if;
+            if R < 1 then R := 1; end if;
+            return SHORT( R );
+          end ECHELLE;
+        begin
+          S := RECT_MODERE( TRUE ); D := RECT_MODERE( FALSE );
+          P1 := ( H => ENTRE( AH1 - 30, AH2 + 30 ), V => ENTRE( AV1 - 30, AV2 + 30 ) );
+          NOTE( "MAP_PT " & IMG_PT( P1 ) & " " & IMG_RECT( S ) & " -> " & IMG_RECT( D ) );
+          P2 := P1; MAP_PT( P2, S, D );
+          if P2 /= REPORTE_PT( P1, S, D ) then ECHOUE( "MAP_PT : " & IMG_PT( P2 ) & " AU LIEU DE " & IMG_PT( REPORTE_PT( P1, S, D ) ) ); end if;
+          P1 := ( H => ENTRE( -5, 40 ), V => ENTRE( -5, 40 ) );
+          NOTE( "SCALE_PT " & IMG_PT( P1 ) & " " & IMG_RECT( S ) & " -> " & IMG_RECT( D ) );
+          P2 := P1; SCALE_PT( P2, S, D );
+          if P2 /= ( H => ECHELLE( P1.H, S.TOP_LEFT.H, S.BOT_RIGHT.H, D.TOP_LEFT.H, D.BOT_RIGHT.H ),
+                     V => ECHELLE( P1.V, S.TOP_LEFT.V, S.BOT_RIGHT.V, D.TOP_LEFT.V, D.BOT_RIGHT.V ) ) then
+            ECHOUE( "SCALE_PT : " & IMG_PT( P2 ) );
+          end if;
+          E := RECT_TIRE( 30 ); ER := E;
+          NOTE( "MAP_RECT " & IMG_RECT( E ) & " " & IMG_RECT( S ) & " -> " & IMG_RECT( D ) );
+          MAP_RECT( ER, S, D );
+          if ER /= ( REPORTE_PT( E.TOP_LEFT, S, D ), REPORTE_PT( E.BOT_RIGHT, S, D ) ) then ECHOUE( "MAP_RECT : " & IMG_RECT( ER ) ); end if;
+          REGION_TIREE( RG, ATTENDU, ( ( H => AH1 + 4, V => AV1 + 4 ), ( H => AH2 - 4, V => AV2 - 4 ) ) );
+          if not EMPTY_RGN( RG ) then									--| SES POINTS D'INVERSION, LUS PAR LE BANC
+            if RG.all.all.T'LENGTH = 0 then
+              E := RG.all.all.E;
+              PTS( 1 ) := E.TOP_LEFT; PTS( 2 ) := ( H => E.BOT_RIGHT.H, V => E.TOP_LEFT.V );
+              PTS( 3 ) := ( H => E.TOP_LEFT.H, V => E.BOT_RIGHT.V ); PTS( 4 ) := E.BOT_RIGHT; NPTS := 4;
+            else
+              I := RG.all.all.T'FIRST; VV := RG.all.all.T( I );
+              while VV /= END_MARK loop
+                I := I + 1;
+                loop
+                  HH := RG.all.all.T( I ); I := I + 1;
+                  exit when HH = END_MARK;
+                  NPTS := NPTS + 1; PTS( NPTS ) := ( H => HH, V => VV );
+                end loop;
+                VV := RG.all.all.T( I );
+              end loop;
+            end if;
+          end if;
+          NOTE( "MAP_RGN " & IMG_RECT( RG.all.all.E ) & NATURAL'IMAGE( NPTS ) & " POINTS " & IMG_RECT( S ) & " -> " & IMG_RECT( D ) );
+          for K in 1 .. NPTS loop PTS( K ) := REPORTE_PT( PTS( K ), S, D ); end loop;
+          for V in GRILLE'RANGE( 1 ) loop								--| LA PARITE DES POINTS REPORTES EN HAUT A GAUCHE DU PIXEL
+            for H in GRILLE'RANGE( 2 ) loop
+              NB := 0;
+              for K in 1 .. NPTS loop
+                if PTS( K ).V <= V and PTS( K ).H <= H then NB := NB + 1; end if;
+              end loop;
+              ATTENDU( V, H ) := NB mod 2 = 1;
+            end loop;
+          end loop;
+          MAP_RGN( RG, S, D );
+          COMPARE_REGION( RG, ATTENDU, "MAP_RGN" );
+          DISPOSE_RGN( RG );
+        end;
+      when 17 =>											--| LOT 6D : RANDOM, STUFF_HEX
+        declare
+          R		  : SHORT;
+          S		  : LONG_LONG;
+          BUF		  : UBYTE_ARRAY( 0 .. 15 );
+          TEXTE		  : STRING( 1 .. 25 );
+          L		  : constant NATURAL	  := NATURAL( HASARD( 21 ) );
+          CHIFFRES		  : constant STRING		  := "0123456789ABCDEFabcdef";
+          MAUVAIS		  : BOOLEAN;
+          function VALEUR ( C :CHARACTER ) return NATURAL is
+          begin
+            for K in CHIFFRES'RANGE loop
+              if CHIFFRES( K ) = C then
+                if K <= 16 then return K - 1; end if;
+                return K - 7;
+              end if;
+            end loop;
+            return 0;
+          end VALEUR;
+        begin
+          for K in 1 .. 1 + HASARD( 20 ) loop
+            GRAINE_RANDOM := ( GRAINE_RANDOM * 16_807 ) mod 2_147_483_647;
+            S := GRAINE_RANDOM mod 65_536;
+            if S >= 32_768 then S := S - 65_536; end if;
+            if S = -32_768 then S := 0; end if;
+            NOTE( "RANDOM, GRAINE ATTENDUE" & LONG_LONG'IMAGE( GRAINE_RANDOM ) );
+            R := RANDOM;
+            if LONG_LONG( R ) /= S then ECHOUE( "RANDOM :" & SHORT'IMAGE( R ) & " AU LIEU DE" & LONG_LONG'IMAGE( S ) ); end if;
+          end loop;
+          for K in 1 .. L loop TEXTE( K ) := CHIFFRES( 1 + INTEGER( HASARD( 22 ) ) ); end loop;
+          MAUVAIS := L >= 2 and HASARD( 6 ) = 0;
+          if MAUVAIS then TEXTE( 1 + INTEGER( HASARD( LONG( 2 * ( L / 2 ) ) ) ) ) := 'G'; end if;
+          BUF := ( others => 170 );
+          NOTE( "STUFF_HEX " & '"' & TEXTE( 1 .. L ) & '"' );
+          begin
+            STUFF_HEX( BUF( 2 )'ADDRESS, TEXTE( 1 .. L ) );
+            if MAUVAIS then ECHOUE( "STUFF_HEX : PAS DE CONSTRAINT_ERROR" ); end if;
+          exception
+            when CONSTRAINT_ERROR => if not MAUVAIS then raise; end if;
+          end;
+          for K in BUF'RANGE loop
+            if not MAUVAIS and K >= 2 and K < 2 + L / 2 then
+              if NATURAL( BUF( K ) ) /= 16 * VALEUR( TEXTE( 2 * ( K - 2 ) + 1 ) ) + VALEUR( TEXTE( 2 * ( K - 2 ) + 2 ) ) then
+                ECHOUE( "STUFF_HEX : OCTET" & INTEGER'IMAGE( K ) );
+              end if;
+            elsif BUF( K ) /= 170 then
+              ECHOUE( "STUFF_HEX : OCTET" & INTEGER'IMAGE( K ) & " ECRIT A TORT" );
+            end if;
+          end loop;
+        end;
+      when others =>										--| UN TRACE QUI DEBORDE LARGEMENT : LA
+        Q := ( ( H => ENTRE( -500, 100 ), V => ENTRE( -500, 80 ) ), ( H => ENTRE( 300, 1500 ), V => ENTRE( 240, 1200 ) ) );	--| DECOUPE LE RAMENE A LA ZONE
+        VERBE := 1 + VERBE_TIRE mod 4;
+        NOTE( NOM_VERBE( VERBE ) & "_OVAL ET _RECT DEBORDANTS " & IMG_RECT( Q ) );
+        MODELE_OVALE( PLEINE, Q );
+        case VERBE is
+          when 1 => PAINT_OVAL( Q ); when 2 => ERASE_OVAL( Q ); when 3 => INVERT_OVAL( Q ); when others => FILL_OVAL( Q, REMPLI );
+        end case;
+        TRACE_VERBE( VERBE, PLEINE, PLEINE );
+        CONTROLE( ZONE, FALSE );
+    end case;
+  end UNE_OPERATION;
+
+begin
+  declare
+    package ENTIERS		  is new TEXT_IO.INTEGER_IO( INTEGER );
+    F			  : TEXT_IO.FILE_TYPE;
+  begin
+    TEXT_IO.OPEN( F, TEXT_IO.IN_FILE, "ESSAI_TRACE.PARAM" );
+    ENTIERS.GET( F, NB_GRAINES ); ENTIERS.GET( F, NB_OPS );
+    begin
+      ENTIERS.GET( F, PREMIERE );
+    exception
+      when TEXT_IO.END_ERROR => null;
+    end;
+    TEXT_IO.CLOSE( F );
+  end;
+  TEXT_IO.PUT_LINE( "ESSAI_TRACE :" & INTEGER'IMAGE( NB_GRAINES ) & " GRAINES DE" & INTEGER'IMAGE( NB_OPS ) & " OPERATIONS" );
+  CALCULE_SINUS;
+  if SINUS_B( 30 ) /= 8_388_608 or SINUS_B( 45 ) /= 11_863_283 or SINUS_B( 90 ) /= 16_777_216 then
+    TEXT_IO.PUT_LINE( "TABLE DES SINUS DU BANC FAUSSE" );
+  end if;
+  OPEN_PORT( PORT );
+  HIDE_CURSOR;											--| LE CURSEUR NE DOIT PAS SE MELER AUX PIXELS
+
+  for GRAINE in PREMIERE .. PREMIERE + NB_GRAINES - 1 loop
+    GERME := LONG( GRAINE );
+    declare
+      I			  : INTEGER		  := 0;
+    begin
+      CLIP_RECT( ZONE ); MODELE_RECT( DECOUPE, ZONE );
+      RECT_RGN( PORT.all.all.O.VIS_RGN, ( ( 0, 0 ), ( H => SCREEN_WIDTH, V => SCREEN_HEIGHT ) ) );
+      VISIBLE := ( others => ( others => TRUE ) );
+      PEN_NORMAL; BACK_PAT( PAT_WHITE );
+      PLUME_TAILLE := ( 1, 1 ); PLUME_MODE := SRC_COPY; PLUME_MOTIF := PAT_BLACK; FOND := PAT_WHITE; REMPLI := PAT_BLACK;
+      ERASE_RECT( ZONE );										--| LA ZONE EN BLANC, LE TOUR TEL QU'IL EST
+      for V in GRILLE'RANGE( 1 ) loop
+        for H in GRILLE'RANGE( 2 ) loop ECRAN( V, H ) := GET_PIXEL( H, V ); end loop;
+      end loop;
+      for V in ZONE.TOP_LEFT.V .. ZONE.BOT_RIGHT.V - 1 loop
+        for H in ZONE.TOP_LEFT.H .. ZONE.BOT_RIGHT.H - 1 loop
+          if ECRAN( V, H ) then I := -1; end if;
+        end loop;
+      end loop;
+      declare											--| GET_PIXEL SUR UN PLAN EN MEMOIRE
+        BITS		  : BITS_PLANE( 10 .. 13, 20 .. 27 );
+        PLAN		  : constant BIT_MAP	  := ( BITS'ADDRESS, 1, ( ( H => 20, V => 10 ), ( H => 28, V => 14 ) ) );
+        ECRAN_BITS		  : constant BIT_MAP	  := PORT.all.all.O.PORT_BITS;
+      begin
+        NOTE( "GET_PIXEL SUR UN PLAN EN MEMOIRE" );
+        for V in BITS'RANGE( 1 ) loop
+          for H in BITS'RANGE( 2 ) loop BITS( V, H ) := HASARD( 2 ) = 0; end loop;
+        end loop;
+        SET_PORT_BITS( PLAN );
+        for V in SHORT range 9 .. 14 loop
+          for H in SHORT range 19 .. 28 loop
+            if GET_PIXEL( H, V ) /= ( V in BITS'RANGE( 1 ) and then H in BITS'RANGE( 2 ) and then BITS( V, H ) ) then
+              SET_PORT_BITS( ECRAN_BITS );
+              ECHOUE( "GET_PIXEL (" & IMG( LONG( H ) ) & "," & IMG( LONG( V ) ) & ") DU PLAN EN MEMOIRE" );
+            end if;
+          end loop;
+        end loop;
+        SET_PORT_BITS( ECRAN_BITS );
+      end;
+      NOTE( "ERASE_RECT DE LA ZONE" );
+      if I = -1 then ECHOUE( "LA ZONE N'EST PAS BLANCHE APRES ERASE_RECT" ); end if;
+      MOVE_TO( ( 0, 0 ) ); PLUME_LIEU := ( 0, 0 );
+      for N in 1 .. NB_OPS loop
+        I := N;
+        UNE_OPERATION( N );
+      end loop;
+      I := NB_OPS + 1; NOTE( "FIN DE LA GRAINE" );
+      CONTROLE( ZONE, TRUE );
+      declare
+        NOIRS		  : NATURAL		  := 0;
+      begin
+        for V in ZONE.TOP_LEFT.V .. ZONE.BOT_RIGHT.V - 1 loop
+          for H in ZONE.TOP_LEFT.H .. ZONE.BOT_RIGHT.H - 1 loop
+            if ECRAN( V, H ) then NOIRS := NOIRS + 1; end if;
+          end loop;
+        end loop;
+        TEXT_IO.PUT_LINE( "GRAINE" & INTEGER'IMAGE( GRAINE ) & " :" & NATURAL'IMAGE( NOIRS ) & " PIXELS NOIRS DANS LA ZONE A LA FIN" );
+      end;
+    exception
+      when ECHEC =>
+        ECHECS := ECHECS + 1;
+        TEXT_IO.PUT_LINE( "GRAINE" & INTEGER'IMAGE( GRAINE ) & " OPERATION" & INTEGER'IMAGE( I ) & " : " & DERNIERE( 1 .. LD ) );
+        TEXT_IO.PUT_LINE( "  " & RAISON( 1 .. LR ) );
+      when CONSTRAINT_ERROR =>
+        ECHECS := ECHECS + 1;
+        TEXT_IO.PUT_LINE( "GRAINE" & INTEGER'IMAGE( GRAINE ) & " OPERATION" & INTEGER'IMAGE( I ) & " : " & DERNIERE( 1 .. LD ) );
+        TEXT_IO.PUT_LINE( "  CONSTRAINT_ERROR" );
+      when STORAGE_ERROR =>
+        ECHECS := ECHECS + 1;
+        TEXT_IO.PUT_LINE( "GRAINE" & INTEGER'IMAGE( GRAINE ) & " OPERATION" & INTEGER'IMAGE( I ) & " : " & DERNIERE( 1 .. LD ) );
+        TEXT_IO.PUT_LINE( "  STORAGE_ERROR" );
+    end;
+  end loop;
+
+  TEXT_IO.PUT( "OPERATIONS :" );
+  for G in COMPTES'RANGE loop TEXT_IO.PUT( NATURAL'IMAGE( COMPTES( G ) ) ); end loop;
+  TEXT_IO.NEW_LINE;
+  TEXT_IO.PUT_LINE( "PIXELS RELUS :" & LONG'IMAGE( PIXELS_LUS ) );
+  TEXT_IO.PUT_LINE( "BILAN" & NATURAL'IMAGE( ECHECS ) & " ECHEC(S) SUR" & INTEGER'IMAGE( NB_GRAINES ) & " GRAINES DE"
+                    & INTEGER'IMAGE( NB_OPS ) & " OPERATIONS" );
+  ASM_CODE.SLIT;
+  ASM_CODE.HALTED := TRUE;
+
+exception
+  when others =>
+    TEXT_IO.PUT_LINE( "ECHEC  EXCEPTION INATTENDUE (VOIR LE MESSAGE QUI SUIT)" );
+    ASM_CODE.SLIT;
+    ASM_CODE.HALTED := TRUE;
+    raise;
+end	ESSAI_TRACE;

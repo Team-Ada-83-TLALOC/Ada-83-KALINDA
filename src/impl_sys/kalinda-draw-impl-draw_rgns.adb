@@ -333,22 +333,10 @@ COMPTE_LES_POINTS:								--| ON VA D'ABORD COMPTER LES PAIRES HH POUR L'ALLOCAT
 END DEVELOPPE_EN_POINTS;
 --|-------------------------------------------------------------------------------------------------
 --|	PROCEDURE AJOUTE_SEGMENT
-PROCEDURE AJOUTE_SEGMENT ( D, F :POINT ) IS
-  USE COLLECTEURS;
-  THE_PORT	: GRAF_PORT	:= GET_PORT;
-  PORT	: GRAF_REC	RENAMES THE_PORT.ALL.ALL.O;
-  COLL	: COLLECTEUR	:= PORT.RGN_SAVE;						--| EN COLLECTION, LE RGN_SAVE EST EN FAIT UN COLLECTEUR
-  IL			  : SHORT			  := COLL.ALL.ALL.T'LAST;				--| INDICE DE LA DERNIERE PLACE DISPONIBLE EN FIN DE TABLE
-  ID			  : SHORT			  := COLL.ALL.ALL.E;				--| INDICE DU DERNIER POINT STOCKE
-BEGIN
-  IF ID + 2 > IL THEN COLLECTEURS.SET_HANDLE_SIZE ( COLL, COLL.ALL.ALL.T'LENGTH + 64 ); END IF;			--| LOT 6B : IL FAUT DEUX PLACES (C'ETAIT ID >= IL) ; 64 POINTS DE PLUS
-  DECLARE
-    C			  : COLLECTEURS.OBJET	  RENAMES COLL.ALL.ALL;				--| LOT 6B : RENOMME APRES L'AGRANDISSEMENT, QUI A PU LE DEPLACER
-  BEGIN
-    C.T(ID+1) := COMPOSE ( D ); C.T(ID+2):= COMPOSE( F );							--| MEMORISER LES POINTS DE DEBUT ET DE FIN DU SEGMENT
-    C.E := ID+2;											--| METTRE A JOUR LE DERNIER INDICE OCCUPE
-  END;
-END;
+PROCEDURE AJOUTE_SEGMENT ( D, F :POINT ) IS								--| LOT 6D : AU COLLECTEUR DE LA REGION EN CONSTRUCTION, PAR
+BEGIN												--| AJOUTE_POINTS
+  AJOUTE_POINTS( GET_PORT.ALL.ALL.O.RGN_SAVE, D, F );
+END AJOUTE_SEGMENT;
 --|-------------------------------------------------------------------------------------------------
 --|	PROCEDURE TRANSFEREREGION
 PROCEDURE TRANSFEREREGION ( S :SEGMENTS; IFIN :SHORT; R :IN OUT RGN_HDL ) IS
@@ -736,5 +724,444 @@ BEGIN
   END LOOP UNE_TENTATIVE;
   END;
 END;
+--|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--|#############################################################################################################################################################
+--|  PROCEDURE REGION_DE_RANGEES
+PROCEDURE REGION_DE_RANGEES ( R :IN OUT RGN_HDL; G, D :TABLE_RANGEES ) IS					--| LOT 6C : LA REGION DONT LA LIGNE V A LES PIXELS G( V ) <= H <
+  NB			  : CONSTANT LONG		  := LONG( G'LENGTH );				--| D( V ) (AUCUN SI D( V ) <= G( V )). CHAQUE LIGNE DE LA REGION
+  TAILLE			  : CONSTANT LONG		  := 6 * ( NB + 1 ) + 1;				--| EST LE OU EXCLUSIF DE L'INTERVALLE ET DE CELUI DE LA LIGNE
+  IQ			  : SHORT			  := POSITIVE_SHORT'FIRST;				--| D'AVANT : AU PLUS 4 H, LE V ET LA MARQUE
+  PG, PD			  : SHORT			  := 0;						--| L'INTERVALLE DE LA LIGNE PRECEDENTE (VIDE SI PD <= PG)
+  CG, CD			  : SHORT;
+  HAUT, BAS		  : SHORT			  := 0;
+  GAUCHE			  : SHORT			  := SHORT'LAST;
+  DROITE			  : SHORT			  := SHORT'FIRST;
+  PREMIERE		  : BOOLEAN		  := TRUE;
+  VAL			  : ARRAY ( 1 .. 4 ) OF SHORT;
+  NV			  : NATURAL;
+BEGIN
+  IF RGNS."="( R, NULL ) THEN R := NEW_RGN; END IF;
+  IF TAILLE > LONG( POSITIVE_SHORT'LAST ) - 1 THEN RAISE STORAGE_ERROR; END IF;					--| REGION TROP GRANDE (rgnTooBigErr)
+  RGNS.SET_HANDLE_SIZE( R, NATURAL( TAILLE ) );
+  DECLARE
+    OS			  : RGNS.OBJET		  RENAMES R.ALL.ALL;
+  BEGIN
+    FOR K IN 0 .. NB LOOP										--| LA LIGNE APRES LA DERNIERE REFERME LA REGION
+      IF K < NB THEN
+        CG := G( G'FIRST + SHORT( K ) ); CD := D( D'FIRST + SHORT( K ) );
+      ELSE
+        CG := 0; CD := 0;
+      END IF;
+      NV := 0;
+      IF PG < PD THEN VAL( 1 ) := PG; VAL( 2 ) := PD; NV := 2; END IF;
+      IF CG < CD THEN
+        VAL( NV + 1 ) := CG; VAL( NV + 2 ) := CD; NV := NV + 2;
+        IF CG < GAUCHE THEN GAUCHE := CG; END IF;
+        IF CD > DROITE THEN DROITE := CD; END IF;
+      END IF;
+      FOR A IN 2 .. NV LOOP										--| TRI PAR INSERTION
+        FOR B IN REVERSE 2 .. A LOOP
+          EXIT WHEN VAL( B - 1 ) <= VAL( B );
+          CG := VAL( B ); VAL( B ) := VAL( B - 1 ); VAL( B - 1 ) := CG;
+        END LOOP;
+      END LOOP;
+      DECLARE											--| DEUX VALEURS EGALES S'ANNULENT (PILE)
+        S			  : NATURAL		  := 0;
+      BEGIN
+        FOR A IN 1 .. NV LOOP
+          IF S > 0 AND THEN VAL( S ) = VAL( A ) THEN S := S - 1; ELSE S := S + 1; VAL( S ) := VAL( A ); END IF;
+        END LOOP;
+        NV := S;
+      END;
+      IF NV > 0 THEN										--| UNE LIGNE DE CHANGEMENT EN V
+        BAS := G'FIRST + SHORT( K );
+        IF PREMIERE THEN HAUT := BAS; PREMIERE := FALSE; END IF;
+        OS.T( IQ ) := BAS; IQ := IQ + 1;
+        FOR A IN 1 .. NV LOOP OS.T( IQ ) := VAL( A ); IQ := IQ + 1; END LOOP;
+        OS.T( IQ ) := END_MARK; IQ := IQ + 1;
+      END IF;
+      IF K < NB THEN PG := G( G'FIRST + SHORT( K ) ); PD := D( D'FIRST + SHORT( K ) ); END IF;
+    END LOOP;
+    OS.T( IQ ) := END_MARK;
+    IF PREMIERE THEN OS.E := ( ( 0, 0 ), ( 0, 0 ) );							--| AUCUN PIXEL
+    ELSE OS.E := ( ( V => HAUT, H => GAUCHE ), ( V => BAS, H => DROITE ) ); END IF;
+  END;
+  RGNS.SET_HANDLE_SIZE( R, NATURAL( IQ ) );
+  NORMALISER( R );
+END REGION_DE_RANGEES;
+--|#############################################################################################################################################################
+--|  FUNCTION RACINE
+FUNCTION RACINE ( N :LONG_LONG ) RETURN LONG_LONG IS							--| LOT 6C : LA PARTIE ENTIERE DE LA RACINE CARREE (NEWTON)
+  X			  : LONG_LONG		  := N;
+  Y			  : LONG_LONG;
+BEGIN
+  IF N <= 0 THEN RETURN 0; END IF;
+  Y := ( X + 1 ) / 2;
+  WHILE Y < X LOOP
+    X := Y; Y := ( X + N / X ) / 2;
+  END LOOP;
+  RETURN X;
+END RACINE;
+--|#############################################################################################################################################################
+--|  PROCEDURE LIGNE_OVALE
+PROCEDURE LIGNE_OVALE ( CADRE :RECT; V :SHORT; G, D :OUT SHORT ) IS						--| LOT 6C : UN PIXEL EST DANS L'OVALE SI SON CENTRE EST DANS
+  L			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.TOP_LEFT.H );			--| L'ELLIPSE INSCRITE : AVEC X = 2H + 1 - (L + R),
+  T			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.TOP_LEFT.V );			--| Y = 2V + 1 - (T + B), W = R - L, H = B - T :
+  RR			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.BOT_RIGHT.H );			--| X*X*H*H + Y*Y*W*W <= W*W*H*H.
+  B			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.BOT_RIGHT.V );			--| SUR LA LIGNE V, LE PLUS GRAND X (DE LA PARITE DE L + R + 1)
+  W			  : CONSTANT LONG_LONG	  := RR - L;					--| DONNE LES DEUX BOUTS
+  H			  : CONSTANT LONG_LONG	  := B - T;
+  Y			  : CONSTANT LONG_LONG	  := 2 * LONG_LONG( V ) + 1 - ( T + B );
+  K			  : LONG_LONG;
+  X			  : LONG_LONG;
+BEGIN
+  G := CADRE.TOP_LEFT.H; D := CADRE.TOP_LEFT.H;								--| VIDE A PRIORI
+  IF W <= 0 OR H <= 0 OR Y * Y >= H * H THEN RETURN; END IF;
+  K := W * W * ( H * H - Y * Y );
+  X := RACINE( K / ( H * H ) );
+  WHILE ( X + 1 ) * ( X + 1 ) * H * H <= K LOOP X := X + 1; END LOOP;
+  WHILE X > 0 AND THEN X * X * H * H > K LOOP X := X - 1; END LOOP;
+  IF X MOD 2 /= ( L + RR + 1 ) MOD 2 THEN X := X - 1; END IF;						--| X = 2H + 1 - (L + R) A LA PARITE DE L + R + 1
+  IF X < 0 THEN RETURN; END IF;
+  G := SHORT( ( L + RR - 1 - X ) / 2 );
+  D := SHORT( ( L + RR - 1 + X ) / 2 + 1 );
+END LIGNE_OVALE;
+--|#############################################################################################################################################################
+--|  PROCEDURE OVALE
+PROCEDURE OVALE ( CADRE :RECT; R :IN OUT RGN_HDL; VMIN :SHORT := SHORT'FIRST; VMAX :SHORT := SHORT'LAST ) IS		--| LOT 6C : L'OVALE INSCRIT DANS LE CADRE, RESTREINT AUX LIGNES
+  V1			  : SHORT			  := CADRE.TOP_LEFT.V;				--| VMIN .. VMAX - 1 (LE TRACE N'A BESOIN QUE DES LIGNES VISIBLES)
+  V2			  : SHORT			  := CADRE.BOT_RIGHT.V;
+BEGIN
+  IF V1 < VMIN THEN V1 := VMIN; END IF;
+  IF V2 > VMAX THEN V2 := VMAX; END IF;
+  IF EMPTY_RECT( CADRE ) OR V1 >= V2 THEN RECT_RGN( R, ( ( 0, 0 ), ( 0, 0 ) ) ); RETURN; END IF;
+  DECLARE
+    GA, DA		  : TABLE_RANGEES( V1 .. V2 - 1 );
+  BEGIN
+    FOR V IN GA'RANGE LOOP LIGNE_OVALE( CADRE, V, GA( V ), DA( V ) ); END LOOP;
+    REGION_DE_RANGEES( R, GA, DA );
+  END;
+END OVALE;
+--|#############################################################################################################################################################
+--|  PROCEDURE RECT_ARRONDI
+PROCEDURE RECT_ARRONDI ( CADRE :RECT; LARGEUR, HAUTEUR :SHORT; R :IN OUT RGN_HDL;				--| LOT 6C : LE RECTANGLE ARRONDI EST L'OVALE DE LARGEUR X
+                         VMIN :SHORT := SHORT'FIRST; VMAX :SHORT := SHORT'LAST ) IS				--| HAUTEUR PROMENE DANS LE CADRE (SOMME DE MINKOWSKI) : SES COINS
+  L			  : CONSTANT SHORT		  := CADRE.TOP_LEFT.H;				--| SONT DES QUARTS D'OVALE, SES COTES DROITS. LARGEUR ET HAUTEUR
+  T			  : CONSTANT SHORT		  := CADRE.TOP_LEFT.V;				--| SONT RAMENEES A CELLES DU CADRE ; NULLES, C'EST LE RECTANGLE
+  W			  : CONSTANT SHORT		  := CADRE.BOT_RIGHT.H - CADRE.TOP_LEFT.H;
+  H			  : CONSTANT SHORT		  := CADRE.BOT_RIGHT.V - CADRE.TOP_LEFT.V;
+  OW			  : SHORT			  := LARGEUR;
+  OH			  : SHORT			  := HAUTEUR;
+  V1			  : SHORT			  := CADRE.TOP_LEFT.V;
+  V2			  : SHORT			  := CADRE.BOT_RIGHT.V;
+BEGIN
+  IF V1 < VMIN THEN V1 := VMIN; END IF;
+  IF V2 > VMAX THEN V2 := VMAX; END IF;
+  IF EMPTY_RECT( CADRE ) OR V1 >= V2 THEN RECT_RGN( R, ( ( 0, 0 ), ( 0, 0 ) ) ); RETURN; END IF;
+  IF OW > W THEN OW := W; END IF;
+  IF OH > H THEN OH := H; END IF;
+  IF OW <= 0 OR OH <= 0 THEN										--| COINS CARRES
+    RECT_RGN( R, ( ( V => V1, H => L ), ( V => V2, H => CADRE.BOT_RIGHT.H ) ) );
+    RETURN;
+  END IF;
+  DECLARE
+    PETIT			  : CONSTANT RECT		  := ( ( V => T, H => L ), ( V => T + OH, H => L + OW ) );	--| L'OVALE DES COINS, EN HAUT A GAUCHE
+    AO, BO		  : TABLE_RANGEES( T .. T + OH - 1 );
+    GA, DA		  : TABLE_RANGEES( V1 .. V2 - 1 );
+    LO, HI		  : SHORT;
+  BEGIN
+    FOR V IN AO'RANGE LOOP LIGNE_OVALE( PETIT, V, AO( V ), BO( V ) ); END LOOP;
+    FOR V IN GA'RANGE LOOP										--| LA LIGNE V REUNIT LES LIGNES V - DY DE L'OVALE,
+      LO := V - ( H - OH ); IF LO < T THEN LO := T; END IF;							--| 0 <= DY <= H - OH, ALLONGEES DE W - OW A DROITE
+      HI := V; IF HI > T + OH - 1 THEN HI := T + OH - 1; END IF;
+      GA( V ) := SHORT'LAST; DA( V ) := SHORT'FIRST;
+      FOR VO IN LO .. HI LOOP
+        IF AO( VO ) < BO( VO ) THEN
+          IF AO( VO ) < GA( V ) THEN GA( V ) := AO( VO ); END IF;
+          IF BO( VO ) + ( W - OW ) > DA( V ) THEN DA( V ) := BO( VO ) + ( W - OW ); END IF;
+        END IF;
+      END LOOP;
+      IF DA( V ) <= GA( V ) THEN GA( V ) := L; DA( V ) := L; END IF;
+    END LOOP;
+    REGION_DE_RANGEES( R, GA, DA );
+  END;
+END RECT_ARRONDI;
+--|#############################################################################################################################################################
+--|  PROCEDURE AJOUTE_REGION
+PROCEDURE AJOUTE_REGION ( R :RGN_HDL ) IS								--| LOT 6C : SES POINTS D'INVERSION VONT AU COLLECTEUR DE LA
+  E			  : RECT;									--| REGION EN CONSTRUCTION (OU EXCLUSIF, COMME LES CADRES)
+BEGIN
+  IF EMPTY_RGN( R ) THEN RETURN; END IF;
+  E := R.ALL.ALL.E;
+  IF R.ALL.ALL.T'LENGTH = 0 THEN									--| UN RECTANGLE : SES QUATRE COINS
+    AJOUTE_SEGMENT( E.TOP_LEFT, ( V => E.TOP_LEFT.V, H => E.BOT_RIGHT.H ) );
+    AJOUTE_SEGMENT( ( V => E.BOT_RIGHT.V, H => E.TOP_LEFT.H ), E.BOT_RIGHT );
+    RETURN;
+  END IF;
+  DECLARE
+    POINTS		  : COLLECTEUR;
+    NP			  : SHORT;
+  BEGIN
+    DEVELOPPE_EN_POINTS( R, POINTS );
+    NP := POINTS.ALL.ALL.T'FIRST;
+    WHILE NP < POINTS.ALL.ALL.E LOOP									--| PAR PAIRES (CHAQUE LIGNE A UN NOMBRE PAIR DE H)
+      AJOUTE_SEGMENT( DECOMPOSE( POINTS.ALL.ALL.T( NP ) ), DECOMPOSE( POINTS.ALL.ALL.T( NP + 1 ) ) );
+      NP := NP + 2;
+    END LOOP;
+    COLLECTEURS.DISPOS_HANDLE( POINTS );
+  END;
+END AJOUTE_REGION;
+--|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--|  PROCEDURE AJOUTE_POINTS
+PROCEDURE AJOUTE_POINTS ( C :COLLECTEUR; D, F :POINT ) IS							--| LOT 6D : DEUX POINTS D'INVERSION AU COLLECTEUR C. PLEIN, IL
+  ID			  : CONSTANT LONG		  := LONG( C.ALL.ALL.E );				--| GRANDIT DE MOITIE (C'ETAIT DE 64 POINTS) ; AU-DELA DE 32 767
+  NL			  : LONG;									--| POINTS, STORAGE_ERROR
+BEGIN
+  IF ID + 2 > LONG( C.ALL.ALL.T'LENGTH ) THEN
+    NL := LONG( C.ALL.ALL.T'LENGTH ) + LONG( C.ALL.ALL.T'LENGTH ) / 2 + 64;
+    IF NL > LONG( POSITIVE_SHORT'LAST ) THEN NL := LONG( POSITIVE_SHORT'LAST ); END IF;
+    IF ID + 2 > NL THEN RAISE STORAGE_ERROR; END IF;
+    COLLECTEURS.SET_HANDLE_SIZE( C, NATURAL( NL ) );
+  END IF;
+  DECLARE
+    O			  : COLLECTEURS.OBJET	  RENAMES C.ALL.ALL;				--| RENOMME APRES L'AGRANDISSEMENT
+  BEGIN
+    O.T( SHORT( ID + 1 ) ) := COMPOSE( D ); O.T( SHORT( ID + 2 ) ) := COMPOSE( F );
+    O.E := SHORT( ID + 2 );
+  END;
+END AJOUTE_POINTS;
+--|#############################################################################################################################################################
+--|  FUNCTION NOUVEAU_COLLECTEUR
+FUNCTION NOUVEAU_COLLECTEUR RETURN COLLECTEUR IS								--| LOT 6D : UN COLLECTEUR VIDE (32 PLACES)
+  C			  : COLLECTEUR		  := COLLECTEURS.NEW_HANDLE( 32 );
+BEGIN
+  C.ALL.ALL.E := 0;
+  RETURN C;
+END NOUVEAU_COLLECTEUR;
+--|#############################################################################################################################################################
+--|  PROCEDURE REGION_DU_COLLECTEUR
+PROCEDURE REGION_DU_COLLECTEUR ( C :IN OUT COLLECTEUR; R :IN OUT RGN_HDL ) IS					--| LOT 6D : LES POINTS TRIES, LES PAIRES DE POINTS EGAUX
+												--| ANNULEES (OU EXCLUSIF), LA REGION FABRIQUEE ; LE COLLECTEUR
+  PROCEDURE ELIMINER_LES_REDONDANTS IS									--| EST LIBERE. C'ETAIT DANS CLOSE_RGN : LES POINTS TRIES PASSENT
+    O			  : COLLECTEURS.OBJET	  RENAMES C.ALL.ALL;				--| DANS UNE PILE, UN POINT EGAL AU SOMMET L'EFFACE
+    SOMMET		  : SHORT			  := O.T'FIRST - 1;
+  BEGIN
+    FOR NP IN O.T'FIRST .. O.E LOOP
+      IF SOMMET >= O.T'FIRST AND THEN O.T( SOMMET ) = O.T( NP ) THEN
+        SOMMET := SOMMET - 1;
+      ELSE
+        SOMMET := SOMMET + 1; O.T( SOMMET ) := O.T( NP );
+      END IF;
+    END LOOP;
+    O.E := SOMMET;
+  END ELIMINER_LES_REDONDANTS;
+BEGIN
+  TRIER( C );
+  ELIMINER_LES_REDONDANTS;
+  IF C.ALL.ALL.E > 16_383 THEN									--| FABRIQUER PREND 2 * E + 1 VALEURS (rgnTooBigErr)
+    COLLECTEURS.DISPOS_HANDLE( C ); RAISE STORAGE_ERROR;
+  END IF;
+  FABRIQUER( R, C );
+  COLLECTEURS.DISPOS_HANDLE( C );
+END REGION_DU_COLLECTEUR;
+--|#############################################################################################################################################################
+--|  PROCEDURE AJOUTE_ARETE
+PROCEDURE AJOUTE_ARETE ( C :COLLECTEUR; A, B :POINT; VMIN :SHORT := SHORT'FIRST; VMAX :SHORT := SHORT'LAST ) IS
+												--| LOT 6D : L'ARETE A-B, AUX COINS DES PIXELS, EN ESCALIER. SUR
+												--| LA LIGNE V, ELLE LAISSE A SA DROITE LES PIXELS DONT LE CENTRE
+												--| EST A DROITE DE L'ARETE OU DESSUS : H >= X( V ), AVEC
+												--| X( V ) = PLAFOND( H( V + 1/2 ) - 1/2 ). SES POINTS
+												--| D'INVERSION : (V, X( V - 1 )) ET (V, X( V )), PUIS LES BOUTS.
+												--| LES LIGNES HORS DE VMIN .. VMAX Y SONT RAMENEES : LA REGION
+												--| EST JUSTE DANS LA BANDE (LE TRACE N'A BESOIN QUE D'ELLE)
+  HT, BS			  : POINT;								--| LE BOUT HAUT, LE BOUT BAS
+  N			  : LONG_LONG;								--| LA HAUTEUR DE L'ARETE
+  R0, R1, XP, X		  : SHORT;
+  FUNCTION BORNE ( V :SHORT ) RETURN SHORT IS
+  BEGIN
+    IF V < VMIN THEN RETURN VMIN; ELSIF V > VMAX THEN RETURN VMAX; END IF;
+    RETURN V;
+  END BORNE;
+  FUNCTION COLONNE ( V :SHORT ) RETURN SHORT IS								--| X( V ) EN ENTIERS : PLAFOND( NUM / DEN )
+    NUM			  : CONSTANT LONG_LONG	  := 2 * N * LONG_LONG( HT.H )
+                                                                 + ( LONG_LONG( BS.H ) - LONG_LONG( HT.H ) ) * ( 2 * ( LONG_LONG( V ) - LONG_LONG( HT.V ) ) + 1 ) - N;
+    DEN			  : CONSTANT LONG_LONG	  := 2 * N;
+  BEGIN
+    IF NUM >= 0 THEN RETURN SHORT( ( NUM + DEN - 1 ) / DEN ); END IF;
+    RETURN SHORT( -( ( -NUM ) / DEN ) );
+  END COLONNE;
+BEGIN
+  IF A.V = B.V THEN											--| HORIZONTALE : SES DEUX BOUTS
+    AJOUTE_POINTS( C, ( V => BORNE( A.V ), H => A.H ), ( V => BORNE( B.V ), H => B.H ) );
+    RETURN;
+  END IF;
+  IF A.V < B.V THEN HT := A; BS := B; ELSE HT := B; BS := A; END IF;
+  N := LONG_LONG( BS.V ) - LONG_LONG( HT.V );
+  R0 := HT.V; IF R0 < VMIN THEN R0 := VMIN; END IF;
+  R1 := BS.V; IF R1 > VMAX THEN R1 := VMAX; END IF;
+  IF R0 >= R1 THEN											--| AUCUNE LIGNE DANS LA BANDE : LES BOUTS, RAMENES
+    AJOUTE_POINTS( C, ( V => BORNE( HT.V ), H => HT.H ), ( V => BORNE( BS.V ), H => BS.H ) );
+    RETURN;
+  END IF;
+  XP := HT.H;											--| EN HAUT : DU BOUT A X( R0 ) (LES LIGNES AU-DESSUS DE LA BANDE
+  FOR V IN R0 .. R1 - 1 LOOP										--| S'Y ANNULENT DEUX A DEUX)
+    X := COLONNE( V );
+    IF X /= XP THEN AJOUTE_POINTS( C, ( V => V, H => XP ), ( V => V, H => X ) ); END IF;
+    XP := X;
+  END LOOP;
+  IF XP /= BS.H THEN AJOUTE_POINTS( C, ( V => R1, H => XP ), ( V => R1, H => BS.H ) ); END IF;
+END AJOUTE_ARETE;
+--|#############################################################################################################################################################
+--|  FUNCTION CADRE_DU_POLYGONE
+FUNCTION CADRE_DU_POLYGONE ( P :POLY_HDL ) RETURN RECT IS							--| LOT 6D : LE PLUS PETIT RECTANGLE QUI CONTIENT LES POINTS
+  E			  : RECT;									--| ((0,0),(0,0) S'IL N'Y EN A PAS)
+  Q			  : POINT;
+BEGIN
+  IF POLYGONS."="( P, NULL ) OR ELSE P.ALL.ALL.T'LENGTH = 0 THEN RETURN ( ( 0, 0 ), ( 0, 0 ) ); END IF;
+  Q := P.ALL.ALL.T( P.ALL.ALL.T'FIRST );
+  E := ( Q, Q );
+  FOR K IN P.ALL.ALL.T'RANGE LOOP
+    Q := P.ALL.ALL.T( K );
+    IF Q.V < E.TOP_LEFT.V THEN E.TOP_LEFT.V := Q.V; END IF;
+    IF Q.H < E.TOP_LEFT.H THEN E.TOP_LEFT.H := Q.H; END IF;
+    IF Q.V > E.BOT_RIGHT.V THEN E.BOT_RIGHT.V := Q.V; END IF;
+    IF Q.H > E.BOT_RIGHT.H THEN E.BOT_RIGHT.H := Q.H; END IF;
+  END LOOP;
+  RETURN E;
+END CADRE_DU_POLYGONE;
+--|#############################################################################################################################################################
+--|  PROCEDURE AJOUTE_AU_POLYGONE
+PROCEDURE AJOUTE_AU_POLYGONE ( P :POLY_HDL; DEPART, ARRIVEE :POINT ) IS					--| LOT 6D : LA LIGNE DEPART-ARRIVEE AU POLYGONE EN CONSTRUCTION :
+  N			  : CONSTANT NATURAL	  := P.ALL.ALL.T'LENGTH;				--| LE DEPART S'IL N'EST PAS DEJA SON DERNIER POINT, PUIS
+  D			  : CONSTANT POINT		  := DEPART;					--| L'ARRIVEE (COPIES : LE POLYGONE PEUT BOUGER)
+  A			  : CONSTANT POINT		  := ARRIVEE;
+  AVEC_DEPART		  : BOOLEAN		  := TRUE;
+  DERNIER			  : POINT;
+BEGIN
+  IF N > 0 THEN
+    DERNIER := P.ALL.ALL.T( P.ALL.ALL.T'LAST );
+    AVEC_DEPART := DERNIER.V /= D.V OR DERNIER.H /= D.H;
+  END IF;
+  IF AVEC_DEPART THEN
+    POLYGONS.SET_HANDLE_SIZE( P, N + 2 );
+    P.ALL.ALL.T( P.ALL.ALL.T'LAST - 1 ) := D;
+  ELSE
+    POLYGONS.SET_HANDLE_SIZE( P, N + 1 );
+  END IF;
+  P.ALL.ALL.T( P.ALL.ALL.T'LAST ) := A;
+END AJOUTE_AU_POLYGONE;
+--|#############################################################################################################################################################
+--|  PROCEDURE REGION_DU_POLYGONE
+PROCEDURE REGION_DU_POLYGONE ( P :POLY_HDL; R :IN OUT RGN_HDL; VMIN :SHORT := SHORT'FIRST; VMAX :SHORT := SHORT'LAST ) IS
+												--| LOT 6D : L'INTERIEUR DU POLYGONE FERME (DU DERNIER POINT AU
+  C			  : COLLECTEUR		  := NOUVEAU_COLLECTEUR;				--| PREMIER), PAR LA PARITE : SES ARETES EN ESCALIER, LIGNES
+  PREMIER, DERNIER		  : SHORT;								--| VMIN .. VMAX - 1
+  PA, PB			  : POINT;
+BEGIN
+  IF POLYGONS."/="( P, NULL ) AND THEN P.ALL.ALL.T'LENGTH > 0 THEN
+    PREMIER := P.ALL.ALL.T'FIRST; DERNIER := P.ALL.ALL.T'LAST;
+    FOR K IN PREMIER .. DERNIER LOOP
+      PA := P.ALL.ALL.T( K );										--| COPIES : LE COLLECTEUR QUI GRANDIT PEUT DEPLACER LE POLYGONE
+      IF K < DERNIER THEN PB := P.ALL.ALL.T( K + 1 ); ELSE PB := P.ALL.ALL.T( PREMIER ); END IF;
+      AJOUTE_ARETE( C, PA, PB, VMIN, VMAX );
+    END LOOP;
+  END IF;
+  REGION_DU_COLLECTEUR( C, R );
+END REGION_DU_POLYGONE;
+--|#############################################################################################################################################################
+--|  PROCEDURE RAYON
+PROCEDURE RAYON ( ANGLE :LONG; X, Y :OUT LONG_LONG ) IS							--| LOT 6D : LA DIRECTION DE L'ANGLE (DEGRES ; 0 EN HAUT, 90 A
+  A			  : CONSTANT LONG		  := ANGLE MOD 360;					--| DROITE), Y VERS LE HAUT : ( SIN, COS ) * 2**24, PAR LA TABLE
+  Q			  : CONSTANT LONG		  := A / 90;					--| ET SES SYMETRIES (EXACTES)
+  K			  : CONSTANT SHORT		  := SHORT( A MOD 90 );
+  S			  : CONSTANT LONG_LONG	  := LONG_LONG( SINUS( K ) );
+  C			  : CONSTANT LONG_LONG	  := LONG_LONG( SINUS( 90 - K ) );
+BEGIN
+  CASE Q IS
+    WHEN 0      => X := S;  Y := C;
+    WHEN 1      => X := C;  Y := -S;
+    WHEN 2      => X := -S; Y := -C;
+    WHEN OTHERS => X := -C; Y := S;
+  END CASE;
+END RAYON;
+--|#############################################################################################################################################################
+--|  FUNCTION DANS_SECTEUR
+FUNCTION DANS_SECTEUR ( PX, PY, X1, Y1, X2, Y2 :LONG_LONG ) RETURN BOOLEAN IS					--| LOT 6D : LE POINT (PX, PY) EST-IL DANS LE SECTEUR QUI VA DU
+  CW1			  : CONSTANT LONG_LONG	  := Y1 * PX - X1 * PY;				--| RAYON 1 AU RAYON 2 DANS LE SENS DES AIGUILLES (AU PLUS UN
+  D1			  : CONSTANT LONG_LONG	  := X1 * PX + Y1 * PY;				--| DEMI-TOUR) ? LE RAYON 1 EN FAIT PARTIE, PAS LE RAYON 2 (ON
+  CW2			  : CONSTANT LONG_LONG	  := Y2 * PX - X2 * PY;				--| COMPARE LES PRODUITS VECTORIELS, PUIS LES PRODUITS SCALAIRES
+  D2			  : CONSTANT LONG_LONG	  := X2 * PX + Y2 * PY;				--| SUR LA DROITE D'UN RAYON). LE CENTRE N'EN FAIT PAS PARTIE
+BEGIN
+  RETURN ( CW1 > 0 OR ( CW1 = 0 AND D1 > 0 ) ) AND ( CW2 < 0 OR ( CW2 = 0 AND D2 < 0 ) );
+END DANS_SECTEUR;
+--|#############################################################################################################################################################
+--|  PROCEDURE SECTEUR
+PROCEDURE SECTEUR ( CADRE :RECT; DEBUT, ETENDUE :LONG; R :IN OUT RGN_HDL; VMIN, VMAX, HMIN, HMAX :SHORT ) IS
+												--| LOT 6D : LES PIXELS DE L'OVALE (LIGNES VMIN .. VMAX - 1,
+												--| COLONNES HMIN .. HMAX - 1) DONT LE CENTRE EST DANS LE SECTEUR
+												--| [DEBUT, DEBUT + ETENDUE[ (1 <= ETENDUE <= 180). LES ANGLES
+												--| SONT RAPPORTES AU RECTANGLE : 45 VA AU COIN HAUT DROIT. LE
+												--| SECTEUR EST CONVEXE : UN INTERVALLE PAR LIGNE
+  L			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.TOP_LEFT.H );
+  T			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.TOP_LEFT.V );
+  RR			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.BOT_RIGHT.H );
+  B			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.BOT_RIGHT.V );
+  W			  : CONSTANT LONG_LONG	  := RR - L;
+  HT			  : CONSTANT LONG_LONG	  := B - T;
+  V1			  : SHORT			  := CADRE.TOP_LEFT.V;
+  V2			  : SHORT			  := CADRE.BOT_RIGHT.V;
+  X1, Y1, X2, Y2		  : LONG_LONG;
+BEGIN
+  IF V1 < VMIN THEN V1 := VMIN; END IF;
+  IF V2 > VMAX THEN V2 := VMAX; END IF;
+  IF EMPTY_RECT( CADRE ) OR V1 >= V2 THEN RECT_RGN( R, ( ( 0, 0 ), ( 0, 0 ) ) ); RETURN; END IF;
+  RAYON( DEBUT, X1, Y1 ); RAYON( DEBUT + ETENDUE, X2, Y2 );
+  DECLARE
+    GA, DA		  : TABLE_RANGEES( V1 .. V2 - 1 );
+    G, D, PREM, DERN	  : SHORT;
+    TROUVE		  : BOOLEAN;
+    PY			  : LONG_LONG;
+  BEGIN
+    FOR V IN GA'RANGE LOOP										--| LE CENTRE DU PIXEL (H, V), RAPPORTE AU CARRE : X = 2H + 1 -
+      LIGNE_OVALE( CADRE, V, G, D );									--| (L + R) FOIS LA HAUTEUR, Y = -(2V + 1 - (T + B)) FOIS LA
+      IF G < HMIN THEN G := HMIN; END IF;								--| LARGEUR
+      IF D > HMAX THEN D := HMAX; END IF;
+      PY := ( ( T + B ) - 1 - 2 * LONG_LONG( V ) ) * W;
+      TROUVE := FALSE; PREM := 0; DERN := 0;
+      FOR H IN G .. D - 1 LOOP
+        IF DANS_SECTEUR( ( 2 * LONG_LONG( H ) + 1 - ( L + RR ) ) * HT, PY, X1, Y1, X2, Y2 ) THEN
+          IF NOT TROUVE THEN PREM := H; TROUVE := TRUE; END IF;
+          DERN := H;
+        END IF;
+      END LOOP;
+      IF TROUVE THEN GA( V ) := PREM; DA( V ) := DERN + 1; ELSE GA( V ) := 0; DA( V ) := 0; END IF;
+    END LOOP;
+    REGION_DE_RANGEES( R, GA, DA );
+  END;
+END SECTEUR;
+--|#############################################################################################################################################################
+--|  FUNCTION ANGLE_DU_POINT
+FUNCTION ANGLE_DU_POINT ( CADRE :RECT; PT :POINT ) RETURN SHORT IS						--| LOT 6D : PT_TO_ANGLE. L'ANGLE A (0 .. 359) DU SECTEUR [A, A + 1[
+  L			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.TOP_LEFT.H );			--| QUI CONTIENT LE POINT, RAPPORTE AU RECTANGLE (C'EST LA
+  T			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.TOP_LEFT.V );			--| TRONCATURE) ; 0 AU CENTRE. UNE LARGEUR OU UNE HAUTEUR NULLE
+  RR			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.BOT_RIGHT.H );			--| OU NEGATIVE COMPTE POUR 1
+  B			  : CONSTANT LONG_LONG	  := LONG_LONG( CADRE.BOT_RIGHT.V );
+  W			  : LONG_LONG		  := RR - L;
+  HT			  : LONG_LONG		  := B - T;
+  PX, PY, X1, Y1, X2, Y2	  : LONG_LONG;
+BEGIN
+  IF W <= 0 THEN W := 1; END IF;
+  IF HT <= 0 THEN HT := 1; END IF;
+  PX := ( 2 * LONG_LONG( PT.H ) - ( L + RR ) ) * HT;
+  PY := ( ( T + B ) - 2 * LONG_LONG( PT.V ) ) * W;
+  IF PX = 0 AND PY = 0 THEN RETURN 0; END IF;
+  RAYON( 0, X1, Y1 );
+  FOR A IN 0 .. 359 LOOP
+    RAYON( LONG( A ) + 1, X2, Y2 );
+    IF DANS_SECTEUR( PX, PY, X1, Y1, X2, Y2 ) THEN RETURN SHORT( A ); END IF;
+    X1 := X2; Y1 := Y2;
+  END LOOP;
+  RETURN 0;											--| JAMAIS : LES 360 SECTEURS COUVRENT LE PLAN MOINS LE CENTRE
+END ANGLE_DU_POINT;
 --|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 END DRAW_RGNS;

@@ -375,6 +375,39 @@ separate ( KALINDA.DRAW )
     procedure DEVELOPPE_EN_POINTS ( LA_REGION :RGN_HDL; C :out COLLECTEUR );					--| OPERATION INVERSE UTILE AU RETRECISSEMENT DE REGION
     procedure NORMALISER	  ( LA_REGION :in out RGN_HDL );						--| LOT 6B : RECTANGLE ET REGION VIDE SANS DONNEES, VIDE EN ((0,0),(0,0))
     procedure TRANSFEREREGION	  ( S :SEGMENTS; IFIN :SHORT; R :in out RGN_HDL );				--| LOT 6B : COPIE S( 1 .. IFIN ) DANS R, CADRE ET FORME NORMALE
+    type TABLE_RANGEES	  is array ( SHORT range <> ) of SHORT;						--| LOT 6C : UNE VALEUR PAR LIGNE V
+    procedure REGION_DE_RANGEES ( R :in out RGN_HDL; G, D :TABLE_RANGEES );					--| LOT 6C : LA LIGNE V A LES PIXELS G( V ) <= H < D( V )
+    procedure OVALE		  ( CADRE :RECT; R :in out RGN_HDL;						--| LOT 6C : L'OVALE INSCRIT DANS LE CADRE, LIGNES VMIN .. VMAX-1
+                                  VMIN :SHORT := SHORT'FIRST; VMAX :SHORT := SHORT'LAST );
+    procedure RECT_ARRONDI	  ( CADRE :RECT; LARGEUR, HAUTEUR :SHORT; R :in out RGN_HDL;			--| LOT 6C : COINS EN QUARTS D'OVALE LARGEUR X HAUTEUR
+                                  VMIN :SHORT := SHORT'FIRST; VMAX :SHORT := SHORT'LAST );
+    procedure AJOUTE_REGION	  ( R :RGN_HDL );								--| LOT 6C : AJOUTE R A LA REGION EN CONSTRUCTION (OPEN_RGN)
+    procedure AJOUTE_POINTS	  ( C :COLLECTEUR; D, F :POINT );						--| LOT 6D : DEUX POINTS D'INVERSION AU COLLECTEUR C
+    function  NOUVEAU_COLLECTEUR return COLLECTEUR;							--| LOT 6D : UN COLLECTEUR VIDE
+    procedure REGION_DU_COLLECTEUR ( C :in out COLLECTEUR; R :in out RGN_HDL );					--| LOT 6D : TRI, PAIRES EGALES ANNULEES, REGION ; C EST LIBERE
+    procedure AJOUTE_ARETE	  ( C :COLLECTEUR; A, B :POINT;						--| LOT 6D : L'ARETE A-B EN ESCALIER (CENTRES DES PIXELS), SES
+                                  VMIN :SHORT := SHORT'FIRST; VMAX :SHORT := SHORT'LAST );			--| LIGNES RAMENEES A VMIN .. VMAX
+    function  CADRE_DU_POLYGONE ( P :POLY_HDL ) return RECT;						--| LOT 6D : LE PLUS PETIT RECTANGLE DES POINTS (polyBBox)
+    procedure AJOUTE_AU_POLYGONE ( P :POLY_HDL; DEPART, ARRIVEE :POINT );					--| LOT 6D : UNE LIGNE AU POLYGONE EN CONSTRUCTION (OPEN_POLY)
+    procedure REGION_DU_POLYGONE ( P :POLY_HDL; R :in out RGN_HDL;						--| LOT 6D : L'INTERIEUR DU POLYGONE FERME (PARITE)
+                                   VMIN :SHORT := SHORT'FIRST; VMAX :SHORT := SHORT'LAST );
+    type TABLE_SINUS	  is array ( SHORT range 0 .. 90 ) of LONG;					--| LOT 6D : SIN( K DEGRES ) * 2**24, ARRONDI
+    SINUS			  : constant TABLE_SINUS	  := (
+                                         0,   292803,   585516,   878052,  1170319,  1462231,  1753697,  2044628,
+                                   2334937,  2624535,  2913333,  3201244,  3488179,  3774052,  4058776,  4342263,
+                                   4624427,  4905183,  5184445,  5462127,  5738146,  6012416,  6284856,  6555381,
+                                   6823909,  7090358,  7354647,  7616697,  7876426,  8133756,  8388608,  8640905,
+                                   8890570,  9137527,  9381700,  9623016,  9861400, 10096781, 10329086, 10558244,
+                                  10784187, 11006844, 11226149, 11442034, 11654434, 11863283, 12068519, 12270079,
+                                  12467901, 12661926, 12852093, 13038346, 13220627, 13398880, 13573053, 13743091,
+                                  13908942, 14070557, 14227886, 14380881, 14529495, 14673684, 14813402, 14948609,
+                                  15079262, 15205322, 15326749, 15443509, 15555564, 15662880, 15765426, 15863169,
+                                  15956081, 16044131, 16127295, 16205546, 16278861, 16347217, 16410594, 16468971,
+                                  16522332, 16570661, 16613941, 16652161, 16685309, 16713374, 16736348, 16754223,
+                                  16766996, 16774661, 16777216 );
+    procedure SECTEUR	  ( CADRE :RECT; DEBUT, ETENDUE :LONG; R :in out RGN_HDL;				--| LOT 6D : L'OVALE DANS LE SECTEUR [DEBUT, DEBUT + ETENDUE[,
+                                  VMIN, VMAX, HMIN, HMAX :SHORT );						--| 1 <= ETENDUE <= 180
+    function  ANGLE_DU_POINT	  ( CADRE :RECT; PT :POINT ) return SHORT;					--| LOT 6D : PT_TO_ANGLE
   procedure XOR_SEGMENTS_LIGNE	( SA, SB :SEGMENTS; SR :in out SEGMENTS; IA, IB, IR :SHORT );		--| MET DANS SR EN IR LA COMBINAISON EN OU EXCLUSIF DES LIGNES A ET B DE SEGMENTS DEBUTANT EN IA ET IB DANS LES TABLES SA ET SB
   procedure XOR_SEGMENTS_LIGNE_LR	( SA, SB :SEGMENTS; SR :in out SEGMENTS; IA, IB :SHORT; IR :in out SHORT );
   procedure XOR_ACCU		( SA :SEGMENTS; SQ, ST :in out SEGMENTS; IA :in out SHORT; IQ, TMP :SHORT );
@@ -400,9 +433,9 @@ separate ( KALINDA.DRAW )
     function  STD_TX_MEAS		( BYTE_COUNT :LONG; TEXT_BUF :ADDRESS; NUMER, DENOM :POINT ) return SHORT;
     procedure STD_LINE		( NEW_PT :POINT );
     procedure STD_RECT		( VERB :GRAF_VERB; R :RECT );
-    procedure STD_RRECT		( VERB :GRAF_VERB; R :RECT );
+    procedure STD_RRECT	  ( VERB :GRAF_VERB; R :RECT; OVAL_WIDTH, OVAL_HEIGHT :SHORT );			--| LOT 6C : LA TAILLE DES COINS
     procedure STD_OVAL		( VERB :GRAF_VERB; R :RECT );
-    procedure STD_ARC		( VERB :GRAF_VERB; R: RECT );
+    procedure STD_ARC	  ( VERB :GRAF_VERB; R :RECT; START_ANGLE, ARC_ANGLE :SHORT );			--| LOT 6D : LES ANGLES (ILS ETAIENT PERDUS)
     procedure STD_POLY		( VERB :GRAF_VERB; POLY :POLY_HDL );
     procedure STD_RGN		( VERB :GRAF_VERB; RGN :RGN_HDL );
     procedure STD_BITS		( SRC_BITS :BIT_MAP; DST_BITS :in out BIT_MAP; SRC_RECT, DST_RECT :RECT;
@@ -1065,23 +1098,9 @@ begin
 end;
 --|#################################################################################################
 --|	PROCEDURE PTTOANGLE
-procedure  PT_TO_ANGLE ( R : RECT; PT : POINT; ANGLE :out SHORT ) is
---  MH, MV, DH, DV, RESULTAT	: LONG;
---  RA, RB, PENTERELATIVE	: FIXED;
-begin ANGLE := 0;
---  WITH AR.ALL DO BEGIN MH:= (RIGHT+LEFT) DIV 2; MV:= (BOTTOM+TOP) DIV 2; END;
---  DH:= APT.ALL.H-MH; DV:= APT.ALL.V-MV;
---  IF (DH <> 0) THEN GOTO DECENTRE;
---  IF (DV > 0) THEN ANGLE:= 180 ELSE ANGLE:= 0; GOTO FIN;
---<<DECENTRE>>
---  RA:= FIXRATIO(DH, DV);
---  WITH AR.ALL DO BEGIN RB:= FIX_RATIO ( BOTTOM-TOP, RIGHT-LEFT ); END;
---  PENTERELATIVE:= FIX_MUL ( RA, RB );
---  RESULTAT:= ANGLE_FROM_SLOPE ( PENTERELATIVE );
---  IF (DH > 0) THEN GOTO FIN;
---  RESULTAT:= RESULTAT + 180;
---  IF (RESULTAT = 360) THEN RESULTAT:= 0;
---<<FIN>> ANGLE:= RESULTAT;
+procedure PT_TO_ANGLE ( R : RECT; PT : POINT; ANGLE :out SHORT ) is						--| LOT 6D : C'ETAIT UN BOUCHON (LE PASCAL EN COMMENTAIRE). L'ANGLE
+begin												--| DU POINT, RAPPORTE AU RECTANGLE, TRONQUE
+  ANGLE := ANGLE_DU_POINT( R, PT );
 end;
 --|#################################################################################################
 --|	FUNCTION EMPTY_RECT
@@ -1184,25 +1203,25 @@ end;
 --|	PROCEDURE FRAME_ROUND_RECT
 procedure FRAME_ROUND_RECT ( R :RECT; OVAL_WIDTH, OVAL_HEIGHT :SHORT ) is
 begin 
-  STD_PROCS.STD_RRECT( VFRAME, R ); 
+  STD_PROCS.STD_RRECT( VFRAME, R, OVAL_WIDTH, OVAL_HEIGHT );						--| LOT 6C : LA TAILLE DES COINS SUIT
 end;
 --|#################################################################################################
 --|	PROCEDURE PAINT_ROUND_RECT
 procedure PAINT_ROUND_RECT ( R :RECT; OVAL_WIDTH, OVAL_HEIGHT :SHORT ) is
 begin 
-  STD_PROCS.STD_RRECT( VPAINT, R ); 
+  STD_PROCS.STD_RRECT( VPAINT, R, OVAL_WIDTH, OVAL_HEIGHT );						--| LOT 6C : LA TAILLE DES COINS SUIT
 end;
 --|#################################################################################################
 --|	PROCEDURE ERASE_ROUND_RECT
 procedure ERASE_ROUND_RECT ( R :RECT; OVAL_WIDTH, OVAL_HEIGHT :SHORT ) is
 begin 
-  STD_PROCS.STD_RRECT( VERASE, R ); 
+  STD_PROCS.STD_RRECT( VERASE, R, OVAL_WIDTH, OVAL_HEIGHT );						--| LOT 6C : LA TAILLE DES COINS SUIT
 end;
 --|#################################################################################################
 --|	PROCEDURE INVERT_ROUND_RECT
 procedure INVERT_ROUND_RECT ( R :RECT; OVAL_WIDTH, OVAL_HEIGHT :SHORT ) is
 begin 
-  STD_PROCS.STD_RRECT( VINVERT, R ); 
+  STD_PROCS.STD_RRECT( VINVERT, R, OVAL_WIDTH, OVAL_HEIGHT );						--| LOT 6C : LA TAILLE DES COINS SUIT
 end;
 --|#################################################################################################
 --|	PROCEDURE FILL_ROUND_RECT
@@ -1210,7 +1229,7 @@ procedure FILL_ROUND_RECT ( R :RECT; OVAL_WIDTH, OVAL_HEIGHT :SHORT; PAT :PATTER
   PORT	:GRAF_REC	renames GET_PORT.all.all.O;
 begin
   PORT.FILL_PAT := PAT;
-  STD_PROCS.STD_RRECT( VFILL, R ); 
+  STD_PROCS.STD_RRECT( VFILL, R, OVAL_WIDTH, OVAL_HEIGHT );							--| LOT 6C : LA TAILLE DES COINS SUIT
 end;
 --|#################################################################################################
 
@@ -1223,25 +1242,25 @@ end;
 --|	PROCEDURE FRAME_ARC
 procedure FRAME_ARC ( R :RECT; START_ANGLE, ARC_ANGLE :SHORT ) is
 begin 
-  STD_PROCS.STD_ARC ( VFRAME, R ); 
+  STD_PROCS.STD_ARC( VFRAME, R, START_ANGLE, ARC_ANGLE );							--| LOT 6D : LES ANGLES SUIVENT
 end;
 --|#################################################################################################
 --|	PROCEDURE PAINT_ARC
 procedure PAINT_ARC ( R :RECT; START_ANGLE, ARC_ANGLE :SHORT ) is
 begin 
-  STD_PROCS.STD_ARC ( VPAINT, R ); 
+  STD_PROCS.STD_ARC( VPAINT, R, START_ANGLE, ARC_ANGLE );							--| LOT 6D : LES ANGLES SUIVENT
 end;
 --|#################################################################################################
 --|	PROCEDURE ERASE_ARC
 procedure ERASE_ARC ( R :RECT; START_ANGLE, ARC_ANGLE :SHORT ) is
 begin 
-  STD_PROCS.STD_ARC ( VERASE, R ); 
+  STD_PROCS.STD_ARC( VERASE, R, START_ANGLE, ARC_ANGLE );							--| LOT 6D : LES ANGLES SUIVENT
 end;
 --|#################################################################################################
 --|	PROCEDURE INVERT_ARC
 procedure INVERT_ARC ( R :RECT; START_ANGLE, ARC_ANGLE :SHORT ) is
 begin 
-  STD_PROCS.STD_ARC ( VINVERT, R ); 
+  STD_PROCS.STD_ARC( VINVERT, R, START_ANGLE, ARC_ANGLE );							--| LOT 6D : LES ANGLES SUIVENT
 end;
 --|#################################################################################################
 --|	PROCEDURE FILL_ARC
@@ -1249,7 +1268,7 @@ procedure FILL_ARC ( R :RECT; START_ANGLE, ARC_ANGLE :SHORT; PAT :PATTERN ) is
   PORT	:GRAF_REC	renames GET_PORT.all.all.O;
 begin
   PORT.FILL_PAT := PAT;
-  STD_PROCS.STD_ARC ( VFILL, R ); 
+  STD_PROCS.STD_ARC( VFILL, R, START_ANGLE, ARC_ANGLE );							--| LOT 6D : LES ANGLES SUIVENT
 end;
 --|#################################################################################################
 
@@ -1278,39 +1297,15 @@ end;
 --|#################################################################################################
 --|	PROCEDURE CLOSE_RGN
 procedure CLOSE_RGN ( DST_RGN :in out RGN_HDL ) is
-  use COLLECTEURS;
-  NB_POINTS		: SHORT;
   COLL			  : COLLECTEUR;								--| LOT 6B : LE COLLECTEUR, PRIS AU PORT
   PORT		: GRAF_REC	renames GET_PORT.all.all.O;
-
-  procedure ELIMINER_LES_REDONDANTS ( C :in out COLLECTEUR ) is					--| ELIMINATION DE POINTS IDENTIQUES (SEGMENTS BOUT A BOUT)
-    O			  : COLLECTEURS.OBJET	  renames C.all.all;				--| LOT 6B : LES POINTS TRIES PASSENT DANS UNE PILE (LE DEBUT DE
-    SOMMET		  : SHORT			  := O.T'FIRST - 1;					--| LA TABLE) ; UN POINT EGAL AU SOMMET L'EFFACE : UNE PAIRE DE
-  begin												--| POINTS EGAUX S'ANNULE (OU EXCLUSIF)
-    for NP in O.T'FIRST .. O.E loop
-      if SOMMET >= O.T'FIRST and then O.T( SOMMET ) = O.T( NP ) then
-        SOMMET := SOMMET - 1;
-      else
-        SOMMET := SOMMET + 1; O.T( SOMMET ) := O.T( NP );
-      end if;
-    end loop;
-    O.E := SOMMET;											--| LE DERNIER POINT OCCUPE
-  end ELIMINER_LES_REDONDANTS;
-
 begin
-  if PORT.RGN_SAVE = null then							--| PAS DE REGION EN CONSTITUTION, TERMINER
+  if COLLECTEURS."="( PORT.RGN_SAVE, null ) then								--| PAS DE REGION EN CONSTITUTION, TERMINER
     return;
   end if;
   COLL := PORT.RGN_SAVE; PORT.RGN_SAVE := null;								--| LOT 6B : LA REGION EST FERMEE (MEME SANS POINT)
   SHOW_PEN;								--| REMETTRE LA PLUME CACHEE AU COMMENCEMENT DE REGION
-  NB_POINTS := COLL.all.all.E;									--| NOMBRE DE POINTS COLLECTES
-  if NB_POINTS = 0 then RECT_RGN ( DST_RGN, ( (0,0),(0,0) )	 );						--| PAS DE SEGMENT DANS LA COLLECTE, REGION VIDE
-  else
-    TRIER ( COLL );
-    ELIMINER_LES_REDONDANTS ( COLL );
-    FABRIQUER ( DST_RGN, COLL );
-  end if;
-  COLLECTEURS.DISPOS_HANDLE ( COLL );									--| LOT 6B : LIBERE AUSSI SANS POINT (C'ETAIT UNE FUITE)
+  REGION_DU_COLLECTEUR( COLL, DST_RGN );								--| LOT 6D : TRI, PAIRES ANNULEES, FABRICATION ET LIBERATION
 end CLOSE_RGN;
 --|#################################################################################################
 --|	PROCEDURE DISPOSE_RGN
@@ -2053,21 +2048,50 @@ end;
 
 --|#################################################################################################
 --|	FUNCTION OPEN_POLY
-function OPEN_POLY return POLY_HDL is
+function OPEN_POLY return POLY_HDL is									--| LOT 6D : C'ETAIT UN BOUCHON (NULL). UN POLYGONE SANS POINT,
+  PORT			  : GRAF_REC		  renames GET_PORT.all.all.O;				--| ENREGISTRE PAR LES LIGNES ; LA PLUME EST CACHEE
+  P			  : POLY_HDL		  := POLYGONS.NEW_HANDLE( 0 );
 begin 
-return null; end;
+  P.all.all.E := ( ( 0, 0 ), ( 0, 0 ) );
+  PORT.POLY_SAVE := P;
+  HIDE_PEN;
+  return P;
+end;
 --|#################################################################################################
 --|	PROCEDURE CLOSE_POLY
-procedure CLOSE_POLY is
-begin null; end;
+procedure CLOSE_POLY is										--| LOT 6D : C'ETAIT UN BOUCHON. FIN DE L'ENREGISTREMENT, LE CADRE
+  PORT			  : GRAF_REC		  renames GET_PORT.all.all.O;				--| (polyBBox) EST CALCULE, LA PLUME REVIENT
+  P			  : POLY_HDL;
+begin
+  if POLYGONS."="( PORT.POLY_SAVE, null ) then return; end if;
+  P := PORT.POLY_SAVE; PORT.POLY_SAVE := null;
+  SHOW_PEN;
+  P.all.all.E := CADRE_DU_POLYGONE( P );
+end;
 --|#################################################################################################
 --|	PROCEDURE KILL_POLY
-procedure KILL_POLY ( POLY :in out POLY_HDL ) is
-begin null; end;
+procedure KILL_POLY ( POLY :in out POLY_HDL ) is								--| LOT 6D : C'ETAIT UN BOUCHON. LE POLYGONE EST LIBERE ; S'IL
+  PORT			  : GRAF_REC		  renames GET_PORT.all.all.O;				--| ETAIT EN CONSTRUCTION, L'ENREGISTREMENT S'ARRETE ET LA PLUME
+begin												--| REVIENT
+  if POLYGONS."="( POLY, null ) then return; end if;
+  if POLYGONS."="( PORT.POLY_SAVE, POLY ) then PORT.POLY_SAVE := null; SHOW_PEN; end if;
+  POLYGONS.DISPOS_HANDLE( POLY );
+  POLY := null;
+end;
 --|#################################################################################################
 --| X)	PROCEDURE OFFSET_POLY
-procedure OFFSET_POLY ( POLY :in out POLY_HDL ; DH, DV :SHORT ) is
-begin null; end;
+procedure OFFSET_POLY ( POLY :in out POLY_HDL ; DH, DV :SHORT ) is						--| LOT 6D : C'ETAIT UN BOUCHON. LES POINTS ET LE CADRE
+begin
+  if POLYGONS."="( POLY, null ) then return; end if;
+  declare
+    O			  : POLYGONS.OBJET		  renames POLY.all.all;
+  begin
+    for K in O.T'RANGE loop
+      O.T( K ).H := O.T( K ).H + DH; O.T( K ).V := O.T( K ).V + DV;
+    end loop;
+    OFFSET_RECT( O.E, ( V => DV, H => DH ) );
+  end;
+end;
 --|#################################################################################################
 
 --|#################################################################################################
@@ -2101,7 +2125,7 @@ end;
 --|#################################################################################################
 --|	PROCEDURE FILL
 procedure FILL_POLY ( POLY : POLY_HDL; PAT : PATTERN ) is
-  PORT	:GRAF_REC	:= GET_PORT.all.all.O;
+  PORT			  : GRAF_REC		  renames GET_PORT.all.all.O;				--| LOT 6D : C'ETAIT UNE COPIE DU PORT : LE MOTIF N'Y ALLAIT PAS
 begin
   PORT.FILL_PAT := PAT;
   STD_PROCS.STD_POLY( VFILL, POLY ); 
@@ -2157,39 +2181,149 @@ end;
 
 --|#################################################################################################
 --|	FUNCTION RANDOM
-function RANDOM return SHORT is
+function RANDOM return SHORT is									--| LOT 6D : C'ETAIT UN BOUCHON (0). LA GRAINE DU PROGRAMME (randSeed,
+  G			  : constant APROG_TASK_GLOBS	  := GLOBS( NOYAU.GADR( NOYAU.CUR_TSK ) );		--| 1 AU DEPART) DEVIENT GRAINE * 16 807 MODULO 2**31 - 1
+  S			  : LONG_LONG;								--| (LEHMER) ; LE RESULTAT EST SON MOT BAS, SIGNE, -32 768 DONNANT
+  BAS			  : LONG_LONG;								--| 0 : DE -32 767 A 32 767 (INSIDE MACINTOSH)
 begin 
-return 0; end;
+  S := ( LONG_LONG( G.all.RAND_SEED ) * 16_807 ) mod 2_147_483_647;
+  G.all.RAND_SEED := LONG( S );
+  BAS := S mod 65_536;
+  if BAS >= 32_768 then BAS := BAS - 65_536; end if;
+  if BAS = -32_768 then return 0; end if;
+  return SHORT( BAS );
+end;
 --|#################################################################################################
 --|	FUNCTION GET_PIXEL
-function GET_PIXEL ( H, V :SHORT ) return BOOLEAN is
-begin 
-  return FALSE;
+function GET_PIXEL ( H, V :SHORT ) return BOOLEAN is							--| LOT 6C : VRAI SI LE PIXEL (H, V) DU PLAN DU PORT COURANT EST
+  PB			  : constant BIT_MAP	  := GET_PORT.all.all.O.PORT_BITS;			--| NOIR (COORDONNEES LOCALES ; FAUX HORS DU PLAN). C'ETAIT
+begin												--| TOUJOURS FAUX
+  if not PT_IN_RECT( ( H => H, V => V ), PB.BOUNDS ) then return FALSE; end if;
+  if PB.BASE_ADDR = SCREEN_BITMAP.BASE_ADDR then								--| L'ECRAN : LU PAR LE PILOTE DANS UN PLAN D'UN PIXEL
+    declare
+      PIXEL		  : BITS_PLANE( 0 .. 0, 0 .. 0 );
+      UN_PIXEL		  : constant BIT_MAP	  := ( PIXEL'ADDRESS, 1, ( ( 0, 0 ), ( 1, 1 ) ) );
+    begin
+      VIDEO_DRVR.READ_LINES( UN_PIXEL, ( H => H, V => V ) - PB.BOUNDS.TOP_LEFT, ( 0, 0 ), 1, 1 );
+      return PIXEL( 0, 0 );
+    end;
+  end if;
+  declare												--| UN PLAN EN MEMOIRE
+    type PLAN		  is new BITS_PLANE( PB.BOUNDS.TOP_LEFT.V .. PB.BOUNDS.BOT_RIGHT.V - 1,
+                                                   PB.BOUNDS.TOP_LEFT.H .. PB.BOUNDS.BOT_RIGHT.H - 1 );
+    BITS			  : PLAN;			  for BITS use at PB.BASE_ADDR;
+  begin
+    return BITS( V, H );
+  end;
 end;
 --|#################################################################################################
 --|	PROCEDURE STUFFHEX
-procedure STUFF_HEX ( THING_PTR : PTR; S : STRING ) is
-begin null; end;
+procedure STUFF_HEX ( THING_PTR : PTR; S : STRING ) is							--| LOT 6D : C'ETAIT UN BOUCHON. LES PAIRES DE CHIFFRES
+  N			  : constant NATURAL	  := S'LENGTH / 2;					--| HEXADECIMAUX DE S, OCTET PAR OCTET, A L'ADRESSE DONNEE (UN
+  function CHIFFRE ( C :CHARACTER ) return NATURAL is							--| DERNIER CHIFFRE SEUL EST IGNORE). UN CARACTERE QUI N'EST PAS
+  begin												--| UN CHIFFRE HEXADECIMAL LEVE CONSTRAINT_ERROR, AVANT TOUTE
+    case C is											--| ECRITURE
+      when '0' .. '9' => return CHARACTER'POS( C ) - CHARACTER'POS( '0' );
+      when 'A' .. 'F' => return CHARACTER'POS( C ) - CHARACTER'POS( 'A' ) + 10;
+      when 'a' .. 'f' => return CHARACTER'POS( C ) - CHARACTER'POS( 'a' ) + 10;
+      when others	  => raise CONSTRAINT_ERROR;
+    end case;
+  end CHIFFRE;
+begin
+  if N = 0 then return; end if;
+  declare
+    VALEURS		  : UBYTE_ARRAY( 0 .. N - 1 );
+  begin
+    for K in VALEURS'RANGE loop
+      VALEURS( K ) := UBYTE( 16 * CHIFFRE( S( S'FIRST + 2 * K ) ) + CHIFFRE( S( S'FIRST + 2 * K + 1 ) ) );
+    end loop;
+    declare
+      DEST		  : UBYTE_ARRAY( 0 .. N - 1 );
+      for DEST use at THING_PTR;
+    begin
+      DEST := VALEURS;
+    end;
+  end;
+end;
+--|#################################################################################################
+--| FUNCTION PLANCHER
+function PLANCHER ( A, B :LONG_LONG ) return LONG_LONG is							--| LOT 6D : LA PARTIE ENTIERE (PAR DEFAUT) DE A / B, B NON NUL
+  Q			  : LONG_LONG		  := A / B;
+begin
+  if A rem B /= 0 and ( ( A < 0 ) /= ( B < 0 ) ) then Q := Q - 1; end if;
+  return Q;
+end;
+--|#################################################################################################
+--| FUNCTION PROPORTION
+function PROPORTION ( X, S1, S2, D1, D2 :SHORT ) return SHORT is						--| LOT 6D : X, DE [S1, S2], REPORTE SUR [D1, D2] :
+  DS			  : constant LONG_LONG	  := LONG_LONG( S2 ) - LONG_LONG( S1 );			--| D1 + PLANCHER( (X - S1) (D2 - D1) / (S2 - S1) ). UNE SOURCE
+  DD			  : constant LONG_LONG	  := LONG_LONG( D2 ) - LONG_LONG( D1 );			--| SANS LARGEUR NE DONNE QU'UNE TRANSLATION
+  DX			  : constant LONG_LONG	  := LONG_LONG( X ) - LONG_LONG( S1 );
+begin
+  if DS = 0 then return SHORT( LONG_LONG( D1 ) + DX ); end if;
+  return SHORT( LONG_LONG( D1 ) + PLANCHER( DX * DD, DS ) );
+end;
 --|#################################################################################################
 --|	PROCEDURE SCALEPT
-procedure SCALE_PT ( PT :in out POINT; SRC_RECT, DST_RECT : RECT ) is
-begin null; end;
+procedure SCALE_PT ( PT :in out POINT; SRC_RECT, DST_RECT : RECT ) is						--| LOT 6D : C'ETAIT UN BOUCHON. LA LARGEUR ET LA HAUTEUR PT
+  function ECHELLE ( X, S1, S2, D1, D2 :SHORT ) return SHORT is						--| MULTIPLIEES PAR LES RAPPORTS DES LARGEURS ET DES HAUTEURS
+    DS			  : constant LONG_LONG	  := LONG_LONG( S2 ) - LONG_LONG( S1 );			--| (PARTIE ENTIERE), AU MOINS (1, 1) (INSIDE MACINTOSH) ; UNE
+    R			  : LONG_LONG		  := LONG_LONG( X );				--| SOURCE SANS LARGEUR NE CHANGE PAS LA LARGEUR
+  begin
+    if DS /= 0 then R := PLANCHER( LONG_LONG( X ) * ( LONG_LONG( D2 ) - LONG_LONG( D1 ) ), DS ); end if;
+    if R < 1 then R := 1; end if;
+    return SHORT( R );
+  end ECHELLE;
+begin
+  PT.H := ECHELLE( PT.H, SRC_RECT.TOP_LEFT.H, SRC_RECT.BOT_RIGHT.H, DST_RECT.TOP_LEFT.H, DST_RECT.BOT_RIGHT.H );
+  PT.V := ECHELLE( PT.V, SRC_RECT.TOP_LEFT.V, SRC_RECT.BOT_RIGHT.V, DST_RECT.TOP_LEFT.V, DST_RECT.BOT_RIGHT.V );
+end;
 --|#################################################################################################
 --|	PROCEDURE MAP_PT
-procedure MAP_PT ( PT :in out POINT; SRC_RECT, DST_RECT : RECT ) is
-begin null; end;
+procedure MAP_PT ( PT :in out POINT; SRC_RECT, DST_RECT : RECT ) is						--| LOT 6D : C'ETAIT UN BOUCHON. LE POINT, DE LA SOURCE REPORTE
+begin												--| SUR LA DESTINATION (PROPORTION)
+  PT.H := PROPORTION( PT.H, SRC_RECT.TOP_LEFT.H, SRC_RECT.BOT_RIGHT.H, DST_RECT.TOP_LEFT.H, DST_RECT.BOT_RIGHT.H );
+  PT.V := PROPORTION( PT.V, SRC_RECT.TOP_LEFT.V, SRC_RECT.BOT_RIGHT.V, DST_RECT.TOP_LEFT.V, DST_RECT.BOT_RIGHT.V );
+end;
 --|#################################################################################################
 --|	PROCEDURE MAP_RECT
-procedure MAP_RECT ( R :in out RECT; SRC_RECT, DST_RECT : RECT) is
-begin null; end;
+procedure MAP_RECT ( R :in out RECT; SRC_RECT, DST_RECT : RECT) is						--| LOT 6D : C'ETAIT UN BOUCHON. SES DEUX COINS
+begin
+  MAP_PT( R.TOP_LEFT, SRC_RECT, DST_RECT );
+  MAP_PT( R.BOT_RIGHT, SRC_RECT, DST_RECT );
+end;
 --|#################################################################################################
 --|	PROCEDURE MAP_RGN
-procedure MAP_RGN ( RGN :in out RGN_HDL; SRC_RECT, DST_RECT : RECT ) is
-begin null; end;
+procedure MAP_RGN ( RGN :in out RGN_HDL; SRC_RECT, DST_RECT : RECT ) is					--| LOT 6D : C'ETAIT UN BOUCHON. CHAQUE POINT D'INVERSION REPORTE
+  C			  : COLLECTEUR;								--| (INSIDE MACINTOSH : MAP_PT SUR TOUS LES POINTS DE LA REGION),
+  E			  : RECT;									--| PUIS LA REGION REFAITE : DES POINTS CONFONDUS S'ANNULENT
+  Q			  : POINT;
+begin
+  if RGNS."="( RGN, null ) or else EMPTY_RGN( RGN ) then return; end if;
+  if RGN.all.all.T'LENGTH = 0 then									--| UN RECTANGLE (SANS DONNEES) : SES COINS REPORTES, REMIS A
+    E := RGN.all.all.E; MAP_RECT( E, SRC_RECT, DST_RECT );							--| L'ENDROIT (UNE DESTINATION RETOURNEE EST UN MIROIR)
+    if E.TOP_LEFT.H > E.BOT_RIGHT.H then Q.H := E.TOP_LEFT.H; E.TOP_LEFT.H := E.BOT_RIGHT.H; E.BOT_RIGHT.H := Q.H; end if;
+    if E.TOP_LEFT.V > E.BOT_RIGHT.V then Q.V := E.TOP_LEFT.V; E.TOP_LEFT.V := E.BOT_RIGHT.V; E.BOT_RIGHT.V := Q.V; end if;
+    RECT_RGN( RGN, E );
+    return;
+  end if;
+  DEVELOPPE_EN_POINTS( RGN, C );
+  for K in C.all.all.T'FIRST .. C.all.all.E loop
+    Q := DECOMPOSE( C.all.all.T( K ) ); MAP_PT( Q, SRC_RECT, DST_RECT ); C.all.all.T( K ) := COMPOSE( Q );
+  end loop;
+  REGION_DU_COLLECTEUR( C, RGN );
+end;
 --|#################################################################################################
 --|	PROCEDURE MAP_POLY
-procedure MAP_POLY ( POLY :in out POLY_HDL; SRC_RECT, DST_RECT : RECT ) is
-begin null; end;
+procedure MAP_POLY ( POLY :in out POLY_HDL; SRC_RECT, DST_RECT : RECT ) is					--| LOT 6D : C'ETAIT UN BOUCHON. CHAQUE POINT ET LE CADRE
+  Q			  : POINT;
+begin
+  if POLYGONS."="( POLY, null ) then return; end if;
+  for K in POLY.all.all.T'RANGE loop
+    Q := POLY.all.all.T( K ); MAP_PT( Q, SRC_RECT, DST_RECT ); POLY.all.all.T( K ) := Q;
+  end loop;
+  MAP_RECT( POLY.all.all.E, SRC_RECT, DST_RECT );
+end;
 --|#################################################################################################
 
 --  package body VIDEO_DRVR is separate;
