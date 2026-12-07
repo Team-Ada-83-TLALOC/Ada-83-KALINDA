@@ -741,6 +741,9 @@ begin
   end if;
   GET_CLIP ( SAVE_CLIP );									--| GARER LE CLIP DE DEPART
   CONTROLS.DRAW_CONTROLS ( D.WIN );								--| COMMENCER PAR TOUS LES CONTROLES
+  if D.EDIT_OPEN then										--| LOT 6G : LE CHAMP ACTIF EST DESACTIVE UNE FOIS, AVANT LA BOUCLE,
+    TE_DEACTIVATE ( D.TEXT_H );									--| SOUS LA DECOUPE DE DEPART (C'ETAIT DANS LA BOUCLE, SOUS CELLE
+  end if;												--| DU PREMIER ELEMENT)
   
   for NI in T'range loop
     declare 
@@ -753,9 +756,6 @@ begin
 
       case T(NI).KIND is
       when STATIC_TEXT..EDIT_TEXT =>								--| ITEM TEXTE
-        if D.EDIT_OPEN then									--| S'IL Y A UN ACTIF
-          TE_DEACTIVATE ( D.TEXT_H );								--| LE DESACTIVER (PLUS DE CARET NI D'HILITE)
-        end if;
   
         if D.EDIT_FIELD /= NI then								--| SI L'ITEM TRACE N'EST PAS CELUI ASSOCIE A L'EDITEUR
           if TOOL_UTILS.STRS."="( SAVETEXT, null ) then						--| S'IL N'Y A PAS EU DE SAUVEGARDE DES PARAMETRES DU TEXTE ASSOCIE
@@ -815,11 +815,11 @@ begin
     D.TEXT_H.all.all.E.SEL_START := SAVE_SEL_START;
     D.TEXT_H.all.all.E.SEL_END := SAVE_SEL_END;
   end if;
-  if D.EDIT_OPEN then				--| SI LE CHAMP ETAIT OUVERT
-    TE_ACTIVATE ( D.TEXT_H );				--| L'ACTIVER
+  SET_CLIP ( SAVE_CLIP );										--| REMETTRE LE CLIP D'ORIGINE (LOT 6G : AVANT L'ACTIVATION, QUI
+  DISPOSE_RGN ( SAVE_CLIP );										--| INVERSAIT LA SELECTION SOUS LA DECOUPE DU DERNIER ELEMENT : LE
+  if D.EDIT_OPEN then										--| NOM PROPOSE D'UN DIALOGUE N'APPARAISSAIT PAS CHOISI ; LA COPIE
+    TE_ACTIVATE ( D.TEXT_H );										--| DE LA DECOUPE ETAIT PERDUE)
   end if;
- 
-  SET_CLIP ( SAVE_CLIP );				--| REMETTRE LE CLIP D'ORIGINE
 end DRAW_DIALOG;
 --|#################################################################################################
 --|	PROCEDURE UPDATE_DIALOG

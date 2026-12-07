@@ -89,888 +89,734 @@ is
 
 
 
-  use EVENTS, WINDOWS;
-  
-  type TEDTCMD		is ( HIT_TEST, HILIGHT, DISPLAY_TEXT, POS_FOR_CARET );
-   
-  TE_DO_TEXT_HOOK		: ADDRESS;								--| ADRESSE DE LA ROUTINE PAR DEFAUT POUR LES OPERATIONS TEXTE
-  TE_RECAL_HOOK		: ADDRESS;
-    
-  CARET_INTERVAL		: DURATION	:= 0.5;
-  CARET_DERN_MAJ	: CALENDAR.TIME		:= CALENDAR.CLOCK;						--| INITIALISE : NON INITIALISE (0, L'AN 2150 DE GNAT), L'INTERVALLE
+  use EVENTS;
+
+--| LOT 6G : CORPS RECRIT. LES CONVENTIONS SONT CELLES D'INSIDE MACINTOSH :
+--|  - UNE POSITION EST UN TRAIT D'INSERTION, DE 0 A LA LONGUEUR E DU TEXTE ; LE CARACTERE D'INDICE I (0 A E - 1) EST
+--|    TXT.T( I + 1 ) ;
+--|  - LA TABLE DES DEBUTS DE LIGNE A NLINES + 1 ENTREES : T( 1 ) = 0, T( I ) LE DEBUT DE LA LIGNE I, T( NLINES + 1 ) = E.
+--|    UN RETOUR TERMINE SA LIGNE ; APRES UN RETOUR FINAL VIENT UNE LIGNE VIDE (LE POINT D'INSERTION Y VA) ;
+--|  - LA LIGNE SE COUPE APRES LE DERNIER MOT QUI TIENT DANS LA LARGEUR DU DEST_RECT : LA COUPURE SUIT UNE SUITE DE
+--|    CARACTERES CASSANTS (WORD_BREAK) ; LES BLANCS EN FIN DE LIGNE PEUVENT DEPASSER ; UN MOT PLUS LONG QUE LA LIGNE
+--|    EST COUPE AU CARACTERE. AVEC CR_ONLY /= 0, LA LIGNE NE SE COUPE QU'AU RETOUR ;
+--|  - LA LIGNE I OCCUPE LA BANDE DEST_RECT.TOP + ( I - 1 ) * LINE_HEIGHT ; SA BASE EST A FONT_ASCENT SOUS LE HAUT ; ELLE
+--|    COMMENCE A DEST_RECT.LEFT PLUS LE DECALAGE DE LA JUSTIFICATION (LES BLANCS ET LE RETOUR DE FIN NE COMPTENT PAS) ;
+--|    LE RETOUR N'EST PAS TRACE ET N'A PAS DE LARGEUR ;
+--|  - LE TEXTE EST MESURE ET TRACE DANS IN_PORT AVEC LA POLICE, LE STYLE, LA TAILLE ET LE MODE DE L'EDITEUR (PRIS AU
+--|    PORT PAR TE_NEW), SANS SPACE_EXTRA ; LE PORT LES RETROUVE ENSUITE ;
+--|  - TOUT EST DECOUPE PAR LE VIEW_RECT ; LA SELECTION N'EST MONTREE (INVERSEE, OU LE TRAIT D'INSERTION) QUE SI
+--|    L'EDITEUR EST ACTIF ; CARET_STATE DIT SI LE TRAIT EST TRACE.
+--| UNE MODIFICATION DU TEXTE PASSE PAR REMPLACER : LA SELECTION EST ETEINTE, LE TEXTE ET LES LIGNES SONT REFAITS, LES
+--| LIGNES QUI ONT CHANGE (OU BOUGE) SONT RETRACEES, PUIS LA NOUVELLE SELECTION EST RALLUMEE.
+
+  CARET_INTERVAL		  : DURATION		  := 0.5;
+  CARET_DERN_MAJ		  : CALENDAR.TIME		  := CALENDAR.CLOCK;				--| INITIALISE : NON INITIALISE (0, L'AN 2150 DE GNAT), L'INTERVALLE
 												--| DE TE_IDLE RESTAIT NEGATIF ET LE TRAIT NE CLIGNOTAIT JAMAIS
-  SOURIS_IMMOBILE	: POINT		:= (0, 0);							--| LIEU DE LA SOURIS AU DERNIER CLIGNOTEMENT DU TRAIT
-  OBSCURCIR_AU_REPOS	: BOOLEAN		:= FALSE;							--| CACHER LE CURSEUR AU PROCHAIN CLIGNOTEMENT SI LA SOURIS N'A
+  SOURIS_IMMOBILE		  : POINT			  := (0, 0);					--| LIEU DE LA SOURIS AU DERNIER CLIGNOTEMENT DU TRAIT
+  OBSCURCIR_AU_REPOS	  : BOOLEAN		  := FALSE;					--| CACHER LE CURSEUR AU PROCHAIN CLIGNOTEMENT SI LA SOURIS N'A
 												--| PAS BOUGE DEPUIS LE CLIC (UNE SEULE FOIS : IL CACHAIT LE
 												--| CURSEUR A CHAQUE ARRET, QUI NE SEMBLAIT PLUS REVENIR)
 
-  TE_SCRAP		: STRS.HDL	:= STRS.NEW_HANDLE( 256 );
-   
+  TE_SCRAP		  : STRS.HDL		  := STRS.NEW_HANDLE( 256 );				--| LE TESCRAP (SA LONGUEUR EST MISE A 0 A L'ELABORATION)
+
+  type LARGEURS		  is array ( CHARACTER ) of SHORT;
+  type CONTEXTE		  is record								--| LOT 6G : CE QU'UNE OPERATION CHANGE ET REND EN SORTANT : LE PORT
+                                    PORT_AVANT	: GRAF_PORT;						--| COURANT, LE TEXTE DU PORT DE L'EDITEUR, L'ETAT DES POIGNEES DE
+                                    FONT, SIZE	: SHORT;							--| L'EDITEUR ET DE SON TEXTE (VERROUILLEES PENDANT L'OPERATION) ;
+                                    FACE	: STYLE;							--| ET LES LARGEURS DES CARACTERES DANS LA POLICE DE L'EDITEUR
+                                    MODE	: TRANSFER_MODE;
+                                    EXTRA	: FIXED;
+                                    ETAT_TE	: MEMORY.HDL_ATTRS;
+                                    ETAT_TEXTE	: MEMORY.HDL_ATTRS;
+                                    LARG	: LARGEURS;
+                                  end record;
+  type DEBUTS		  is array ( POSITIVE range <> ) of NATURAL;					--| UNE COPIE DES DEBUTS DE LIGNE
 
 
-				------------------
-	function			DEFAULT_WORD_BREAK		( TEXTE		:STRING_HDL;
-							  POSITION	:INSERT_POS )
-							return BOOLEAN
-				------------------
+
+                                        ------------------
+          function			DEFAULT_WORD_BREAK		( TEXTE		:STRING_HDL;
+                                                                        POSITION	:INSERT_POS )
+                                                                      return BOOLEAN
+                                        ------------------
   is
     C	: CHAR	:=  TEXTE.all.all.T( POSITION +1 );
   begin
     return not (											--| NE CASSENT PAS
-	(C in 'a'..'z')										--| LES MINUSCULES (ETAIT 'A'..'Z' : CHAQUE MINUSCULE CASSAIT, ET
+          (C in 'a'..'z')										--| LES MINUSCULES (ETAIT 'A'..'Z' : CHAQUE MINUSCULE CASSAIT, ET
 												--| LES TEXTES DES DIALOGUES ETAIENT COUPES AU MILIEU DES MOTS)
-	or else (C in 'A'..'Z')									--| LES MAJUSCULES
-	or else (C in '0'..'9')									--| LES CHIFFRES
-	or else (C = '_')										--| LE BLANC SOULIGNE
-	or else (C = '.')										--| LE POINT
-	or else (C = ''')										--| LOT 5F : L'APOSTROPHE ("par l'" PUIS "application" A LA LIGNE)
-	or else (C >= CHARACTER'VAL( 192 ))								--| LES LETTRES ACCENTUEES (ISO 8859-1 ; LES TEXTES DES DIALOGUES
+          or else (C in 'A'..'Z')									--| LES MAJUSCULES
+          or else (C in '0'..'9')									--| LES CHIFFRES
+          or else (C = '_')										--| LE BLANC SOULIGNE
+          or else (C = '.')										--| LE POINT
+          or else (C = ''')										--| LOT 5F : L'APOSTROPHE ("par l'" PUIS "application" A LA LIGNE)
+          or else (C >= CHARACTER'VAL( 192 ))								--| LES LETTRES ACCENTUEES (ISO 8859-1 ; LES TEXTES DES DIALOGUES
 												--| SONT MAINTENANT ACCENTUES, ET "s" & E_AIGU & "lectionnes"
 												--| SE SERAIT COUPE APRES LE s)
-	);
+          );
   end	DEFAULT_WORD_BREAK;
-	------------------
+          ------------------
 
 
-				-----------------
-	procedure			DEFAULT_HIGH_HOOK		( TEH :TE_HDL; RECT_EXERGUE :RECT )
+                                        -----------------
+          procedure			DEFAULT_HIGH_HOOK		( TEH :TE_HDL; RECT_EXERGUE :RECT )
   is				-----------------
   begin  INVERT_RECT( RECT_EXERGUE );
 
   end	DEFAULT_HIGH_HOOK;
-	-----------------
+          -----------------
 
 
-				------------------
-	procedure			DEFAULT_CARET_HOOK		( TEH :TE_HDL; RECTTIRET :RECT )
-				------------------
+                                        ------------------
+          procedure			DEFAULT_CARET_HOOK		( TEH :TE_HDL; RECTTIRET :RECT )
+                                        ------------------
   is
-    SAVED_CLIP	: RGN_HDL;
-    TER		: TE_REC		renames TEH.all.all.E;
-    R		: RECT		:= RECTTIRET;
-  begin
-    GET_CLIP   ( SAVED_CLIP );
-    CLIP_RECT  ( TER.VIEW_RECT ); 
-    OFFSET_RECT( R, TER.IN_PORT.all.all.O.PN_STATE.PN_LOC );
+    R		: RECT		:= RECTTIRET;							--| LOT 6G : LA DECOUPE EST CELLE DE L'APPELANT (DEJA REDUITE AU
+  begin												--| VIEW_RECT) ; ELLE ETAIT REMPLACEE PAR LE VIEW_RECT, ET UN TRAIT
+    OFFSET_RECT( R, TEH.all.all.E.IN_PORT.all.all.O.PN_STATE.PN_LOC );					--| RETRACE PAR TE_UPDATE DEBORDAIT DE LA ZONE A METTRE A JOUR
     INVERT_RECT( R );
-    SET_CLIP   ( SAVED_CLIP );
-    DISPOSE_RGN( SAVED_CLIP );
 
   end	DEFAULT_CARET_HOOK;
-	------------------
+          ------------------
 
 
-				--------------
-	procedure			LINE_OF_INSPOS		( TEH		:TE_HDL;
-							  POS_CAR		:INSERT_POS;
-							  NLIGNE		:out POSITIVE;
-							  LINE_START,
-							  NEXT_LINE_START	:out INSERT_POS )
-				--------------
-  is
-    TER			: TE_REC		renames TEH.all.all.E;
-    NEXTLS_IPOS		: INSERT_POS	:= TER.H_TEXT.all.all.E;					--| PREMIER NUMERO APRES LE DERNIER CARACTERE PRESENT DANS LE TEXTE
+--| ---------------------------------------------------------------------------------------------------------------------
+--|       LOT 6G : LES OUTILS
+--| ---------------------------------------------------------------------------------------------------------------------
 
+  procedure ENTRER ( TEH :TE_HDL; C :out CONTEXTE ) is							--| PASSER AU PORT DE L'EDITEUR, Y METTRE SON TEXTE, VERROUILLER
+    X			  : CONTEXTE;								--| L'EDITEUR ET SON TEXTE, MESURER LES CARACTERES
   begin
-    for  LINE_NUM in reverse 1 .. TER.NLINES  loop							--| POUR TOUTES LES LIGNES A PARTIR DE LA DERNIERE
-      declare
-        LINESTART_IPOS	: INSERT_POS	:= TEH.all.all.T( LINE_NUM );					--| INDICE DU CARACTERE DU DEBUT DE LA LIGNE IL
-      begin 
-        if  POS_CAR >= LINESTART_IPOS  then								--| SI LA POSITION A SITUER EXCEDE OU EGALE CELLE DE DEBUT DE LIGNE SORTIR
-          NLIGNE	  	:= LINE_NUM;								--| RENDRE LES LINE_NUM ET POSITIONS DE DEBUT DEMANDES
-          LINE_START	:= LINESTART_IPOS;
-          NEXT_LINE_START	:= NEXTLS_IPOS; 
-          return;
-        end if;
-        NEXTLS_IPOS := LINESTART_IPOS;									--| CONSERVER DANS L'INDICE CARACTERE DE DEBUT DE LIGNE SUIVANTE L'INDICE DU CARACTERE DE DEBUT DE LIGNE
-      end; 
-    end loop;											--| SINON CONTINUER A CHERCHER
-
-  end	LINE_OF_INSPOS;
-	--------------
-
-
-				--------------------
-	procedure			RECALCUL_TEXTE_LIBRE	( TEH	:in out TE_HDL;
-							  DELTAL	:INTEGER;
-							  LINESTART, POS_START, POS_END :out INSERT_POS )
-				--------------------
-  is
-    TER			: TE_REC		renames TEH.all.all.E;
-    NUM_START_LINE		: POSITIVE	:= 1;							--| INDICE DE LA LIGNE OÙ LE RECALCUL DEBUTE
-    IPOS_START		: INSERT_POS;								--| INDICE DU CARACTERE OÙ LE RECALCUL COMMENCE
-    IPOS_END		: INSERT_POS;								--| INDICE DU CARACTERE OÙ LE RECALCUL FINIT
-    NUMADDCHAR		: NATURAL;
-    NBCARSSUPPRIMES		: NATURAL;
-    NUMRMVLINES		: NATURAL		:= 0;							--| NOMBRE DE LIGNES RETIREES (DE CARACTERES CR DETRUITS)
-    NUMADDLINES		: NATURAL		:= 0;							--| NOMBRE DE LIGNES AJOUTEES (DE CARACTERES CR AJOUTES)
-
-  begin
-    if  TER.RECAL_BACK >= 0  then									--| RECALCUL A PARTIR D'UNE POSITION ANTERIEURE AU SEL_START ET DUE A UNE REINSERTION AVANT LE SEL_START
-      NUMADDCHAR := TER.RECAL_BACK;									--| NOMBRE DE CARACTERES INSERES (LE DELTAL RESULTE EVENTUELLEMENT D'UN AJOUT APRES DESTRUCTION)
-      NBCARSSUPPRIMES := TER.RECAL_BACK - DELTAL;								--| NOMBRE DE CARACTERES SUPPRIMES
-      IPOS_START := TER.SEL_START - NUMADDCHAR;								--| POSITION DE DEBUT DU RECALCUL
-      TER.RECAL_BACK := -1;										--| REMETTRE LE RECAL_BACK AU NEUTRE < 0
-    else												--| RECALCUL RELATIF AU SEL_START APRES UNE OPERATION D'AJOUT OU DE RETRAIT
-      NUMADDCHAR := DELTAL;
-      NBCARSSUPPRIMES := 0;
-      IPOS_START := TER.SEL_START;									--| S'IL Y A EU UN RETRAIT ON RECALCULE DU SEL_START
-      if  DELTAL > 0  then										--| IL Y A EU UN AJOUT SANS RETRAIT, LE RECALCUL PART DE DELTAL AVANT SEL_START
-        IPOS_START := IPOS_START - DELTAL;								--| LE RECALCUL PART DE DELTAL AVANT SEL_START
-      end if;
-    end if;
-    IPOS_END := IPOS_START;
-
-				----------------
-				FIND_RECALC_LINE:
-				----------------
-    for  IL in reverse 1 .. TER.NLINES  loop								--| POUR TOUTES LES LIGNES A PARTIR DE LA DERNIERE
-      NUM_START_LINE := IL;										--| POSITION DU DEBUT DE LA LIGNE IL
-      exit when  IPOS_START >= TEH.all.all.T( IL );							--| DEBUT DE LIGNE CHERCHE
-    end loop	FIND_RECALC_LINE;									--| SINON CONTINUER A CHERCHER
-		----------------
-
-  --|	PARCOURIR LES CARACTERES DU SEL_START AU PREMIER SEP_RETOUR (OU A LA FIN DU TEXTE) POUR AVOIR LA POSITION DE FIN DU RETRACE (TOUT LE RESTE AURA ETE TRAITE PAR UN SCROL)
-
-				-------------------
-				FIND_RECALC_ENDCHAR:
-				-------------------
-    loop
-      exit when  (IPOS_END >= TER.H_TEXT.all.all.E)
-	       or else  (TER.H_TEXT.all.all.T( IPOS_END +1 ) = ASCII.CR);					--| SORTIR SUR FIN DE TEXTE OU FIN DE LIGNE (UN CR EVENTUEL EST COMPRIS DANS LA PLAGE)
-      IPOS_END := IPOS_END + 1;									--| DECALER POS_END 
-    end loop	FIND_RECALC_ENDCHAR;
-		-------------------
-
-  --|	EN CAS DE SUPPRESSION, COMBIEN DE RETOURS A LA LIGNE ONT ETE RETIRES ?
-
-    if  NBCARSSUPPRIMES /= 0  then	-----------------------						--| S'IL Y A DES CARACTERES SUPPRIMES
-				COUNT_SUPRESSED_RETURNS:
-      declare			-----------------------
-        IL		: POSITIVE	:= NUM_START_LINE;						--| NUMERO DE LA PREMIERE LIGNE MODIFIEE
-        FINDESUPPRIME	: INSERT_POS	:= IPOS_START + POSITIVE( NBCARSSUPPRIMES );			--| FIN DE LA PLAGE SUPPRIMEE (AVANT LA SUPPRESSION)
-      begin
-        loop
-	exit when  (IL >= TER.NLINES)  or  (TEH.all.all.T( IL+1 ) > FINDESUPPRIME);				--| SORTIR S'IL N'Y A PLUS DE LIGNE OU SI LA FIN DE SUPPPRIME EST AVANT LE DEBUT DE LIGNE SUIVANT (DONC NE PEUT L'AVOIR EFFACE)
-	NUMRMVLINES := NUMRMVLINES + 1;								--| ON SUPPRIME CETTE LIGNE
-	IL := IL + 1;										--| MONTER LES LIGNES
-        end loop;
-      end	COUNT_SUPRESSED_RETURNS;
-	-----------------------
-    end if;
-
-  
-  --|	COMBIEN DE RETOURS A LA LIGNE ONT ETE AJOUTES ?
-				-------------------
-				COUNT_ADDED_RETURNS:
-				-------------------
-    for  IC in IPOS_START .. IPOS_START + NUMADDCHAR -1  loop						--| POUR TOUS LES CARACTERES AJOUTES
-      if TER.H_TEXT.all.all.T( IC +1 ) = ASCII.CR then							--| SI L'ON A UN RETOUR
-        NUMADDLINES := NUMADDLINES+1;									--| COMPTER LA LIGNE SUPPLEMENTAIRE INSEREE
-      end if;
-    end loop	COUNT_ADDED_RETURNS;
-		-------------------
+    X.PORT_AVANT := GET_PORT;
+    X.ETAT_TE := MEMORY.H_GET_STATE( TE_RECS.TO_HDL( TEH ) );
+    MEMORY.HLOCK( TE_RECS.TO_HDL( TEH ) );
+    X.ETAT_TEXTE := MEMORY.H_GET_STATE( STRS.TO_HDL( TEH.all.all.E.H_TEXT ) );
+    MEMORY.HLOCK( STRS.TO_HDL( TEH.all.all.E.H_TEXT ) );
     declare
-      NUMINTACTLINES	: NATURAL		:= TER.NLINES - NUM_START_LINE - NUMRMVLINES;			--| NOMBRE DE DEBUTS DE LIGNES QUI EXISTENT APRES LA LIGNE ILINESTART ET QUI EXISTAIENT DEJA AVANT
-      BILANRETOURS		: NATURAL		:= NUMADDLINES - NUMRMVLINES;					--| BILAN DE L'OPERATION EN NOMBRE ALGEBRIQUE DE LIGNES AJOUTEES
-      OLDLASTLINENUM	: POSITIVE	:= TER.NLINES;
-      NEWNUMLINES		: NATURAL		:= TER.NLINES + BILANRETOURS;
+      TER			  : TE_REC		  renames TEH.all.all.E;
+      P			  : constant GRAF_PORT	  := TER.IN_PORT;
     begin
-      TER.RECAL_LINES := SHORT(BILANRETOURS);
-      TER.NLINES      := NEWNUMLINES;									--| METTRE A JOUR LE NOMBRE DE LIGNES
- 
-     if  BILANRETOURS > 0  then									--| DES LIGNES ONT ETE AJOUTEES
-        TE_RECS.SET_HANDLE_SIZE( TEH, NEWNUMLINES + 128 );							--| SETHANDLESIZE AU NECESSAIRE
-        for  IL in OLDLASTLINENUM .. OLDLASTLINENUM - NUMINTACTLINES -1  loop
-	TEH.all.all.T( IL+BILANRETOURS ) := TEH.all.all.T( IL) + DELTAL;					--| REPORTER DE BILANRETOURS PLUS LOIN AVEC UN DECALAGE DELTA_L LES DEBUTS DE LIGNES RESCAPEES
-        end loop;
-
-      else											--| GLOBALEMENT DES RETOURS ONT DISPARU
-    --|	RECOPIER EN ARRIERE LES DEBUTS DE LIGNES RESCAPEES EN LES AFFECTANT DU DELTAL
-        declare
-	FIRSTINTACT	: POSITIVE	:= NUM_START_LINE + NUMRMVLINES;
-        begin
-	for  IL in FIRSTINTACT .. FIRSTINTACT + NUMINTACTLINES -1  loop
-            TEH.all.all.T( IL+BILANRETOURS ) := TEH.all.all.T( IL ) + DELTAL;					--| REPORTER DE BILANRETOURS PLUS LOIN AVEC UN DECALAGE DELTA_L LES DEBUTS DE LIGNES RESCAPEES
-	end loop;
-        end;
-        TE_RECS.SET_HANDLE_SIZE( TEH, NEWNUMLINES + 128 );							--| SETHANDLESIZE AU NECESSAIRE
-      end if;
+      SET_PORT( P );
+      X.FONT  := P.all.all.O.TX_FONT;
+      X.FACE  := P.all.all.O.TX_FACE;
+      X.SIZE  := P.all.all.O.TX_SIZE;
+      X.MODE  := P.all.all.O.TX_MODE;
+      X.EXTRA := P.all.all.O.SP_EXTRA;
+      TEXT_FONT( TER.TX_FONT ); TEXT_FACE( TER.TX_FACE ); TEXT_SIZE( TER.TX_SIZE ); TEXT_MODE( TER.TX_MODE );
+      SPACE_EXTRA( 0 );
+      TER.CARET_BUSY := TRUE;										--| LE TRAIT NE CLIGNOTE PAS PENDANT L'OPERATION
     end;
-  
-  --|	AJOUTER LES NOUVEAUX DEBUTS DE LIGNES
-    if  NUMADDLINES /= 0  then									--| S'IL Y A DES LIGNES INSEREES
-      declare
-        IC	: INSERT_POS	:= IPOS_START;
-      begin
-        for  IL in NUM_START_LINE..NUM_START_LINE + NUMADDLINES -1  loop					--| POUR TOUS LES INDICES DE DEBUT DE LIGNE CONCERNES
-	while  TER.H_TEXT.all.all.T( IC +1 ) /= ASCII.CR  loop						--| SORTIE SI L'ON RENCONTRE UN RETOUR DE LIGNE
-	  IC := IC + 1;										--| INDICE CARACTERE SUIVANT
-	end loop;
-	IC := IC + 1;										--| PASSER AU DELA DU RLI
-	TEH.all.all.T( IL ) := IC-1;									--| ECRIRE LE TRAIT D'INSERTION DU DEBUT DE LIGNE 
-        end loop;
-      end;
-    end if;
-      
-    TER.DEST_RECT.BOT_RIGHT.V := TER.DEST_RECT.TOP_LEFT.V + SHORT( TER.NLINES )*TER.LINE_HEIGHT;			--| METTRE A JOUR LE FOND DU DEST_RECT (SERT POUR LA GESTION DU SCROL)
-    LINESTART := NUM_START_LINE;									--| RETOURNER LES PARAMETRES DEMANDES
-    POS_START := IPOS_START;
-    POS_END   := IPOS_END;
-
-  end	RECALCUL_TEXTE_LIBRE;
-	--------------------
-
-
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE RECALCUL_TEXTE_CONTRAINT
-	procedure			RECALCUL_TEXTE_CONTRAINT ( TEH :in out TE_HDL; DELTAL :INTEGER; LINE_START, POS_START, POS_END :out INSERT_POS )
-  is
-    TER			: TE_REC		renames TEH.all.all.E;
-    NUMADDCHAR		: NATURAL		:= TER.RECAL_BACK;
-    NBCARSSUPPRIMES		: NATURAL		:= TER.RECAL_BACK - DELTAL;
-    IPOS_START		: INSERT_POS	:= (TER.SEL_START - TER.RECAL_BACK);				--| POSITION OU LE RECALCUL COMMENCE
-    NUM_START_LINE		: POSITIVE;								--| INDICE DE LA LIGNE OU LE RECALCUL DEBUTE
-    ICDL, ICDLS		: INSERT_POS;
-    IDL			: POSITIVE	:= 1;
-    IDLS			: POSITIVE	:= 2;
-    CARACTERECASSANT	: BOOLEAN;
-
-  begin
-      
-    if  TER.RECAL_BACK >= 0  then									--| RECALCUL A PARTIR D'UNE POSITION ANTERIEURE AU SEL_START ET DUE A UNE REINSERTION
-      TER.RECAL_BACK := -1;										--| TERMINE AVEC LUI, LE METTRE EN INDICATEUR DE RECALCUL FAIT
-    else												--| RECALCUL RELATIF AU SEL_START APRES UNE OPERATION DE RETRAIT
-      NUMADDCHAR := DELTAL;
-      NBCARSSUPPRIMES := 0;
-      IPOS_START := TER.SEL_START;									--| S'IL Y A EU UN RETRAIT ON RECALCULE DU SEL_START
-      if  DELTAL > 0  then										--| IL Y A EU UN AJOUT SANS RETRAIT
-        IPOS_START := IPOS_START - DELTAL;								--| LE RECALCUL PART DE DELTAL AVANT SEL_START
-      end if;
-    end if;
-     
-    LINE_OF_INSPOS( TEH, IPOS_START, NUM_START_LINE, ICDL, ICDLS );						--| CHERCHER LA LIGNE CONTENANT LE CARACTERE DE DEPART
-    LINE_START := NUM_START_LINE;									--| UN NUMERO DE LIGNE (ICDL EST LA POSITION DU PREMIER CARACTERE)
-    declare
-      VRAIELONGUEUR		: NATURAL		:= TER.H_TEXT.all.all.E;					--| NOMBRE TOTAL DE CARACTERES
-      IPOS_END		: INSERT_POS	:= IPOS_START;						--| INDICE DU CARACTERE OÙ LE RECALCUL FINIT
-      FIRSTCARPOS		: INSERT_POS	:= TEH.all.all.T( NUM_START_LINE );				--| POSITION DU CARACTERE DE DEBUT DE LIGNE RECALCULEE (LA TABLE DES DEBUTS DE LIGNE CONTIENT DES TRAITS D'INSERTION)
-      CURCARPOS		: INSERT_POS	:= FIRSTCARPOS;						--| POSITION DU CARACTERE COURANT
-      CURDEBUTMOT		: INSERT_POS	:= FIRSTCARPOS;						--| DEBUT DU MOT EN COURS MIS AU CARACTERE COURANT
-      TE_RECVRAISIZE	: NATURAL		:= TEH.all.all.T'LENGTH;
-      ILASTLINESTART	: POSITIVE	:= TER.NLINES;						--| INDICE DU DERNIER DEBUT DE LIGNE
-      ILASTLINESTARTDISPO	: POSITIVE	:= TE_RECVRAISIZE;						--| DERNIER EMPLACEMENT DISPONIBLE POUR UN DEBUT DE LIGNE
-      LONGDISPONIBLE	: SHORT		:= TER.DEST_RECT.BOT_RIGHT.H - TER.DEST_RECT.TOP_LEFT.H;		--| LONGUEUR DISPONIBLE EN PIXELS SUR LA LIGNE
-      TEXTEFINI		: BOOLEAN		:= FALSE;							--| ON EST PAS EN FIN DE TEXTE
-      LONGCUMULEE		: SHORT		:= 0;							--| LA LONGUEUR DES CARACTERES SUR LA PARTIE INTACTE DE LA LIGNE
-    begin
-  				--------------------
-				CALCULE_LONGUEUR_MOT:  
-      loop			--------------------
-        declare
-	LONGMOT		: SHORT		:= 0;							--| LONGUEUR DU MOT EN PIXELS
-	CASSE_FORCE	: NATURAL		:= 0;							--| INITIALEMENT, PAS DE POSITION DE CASSURE FORCEE
-        begin
-	TEXTEFINI := CURCARPOS >= VRAIELONGUEUR;							--| INDICATEUR DE LA FIN DU TEXTE
-	if  not TEXTEFINI  then									--| SI L'ON EST PAS ARRIVE A LA FIN DU TEXTE
-			----------
-			CUMULE_MOT:								--| CUMULER LA LONGEUR DU MOT
-			----------
-	  while  CURCARPOS < VRAIELONGUEUR  loop
-
-	    declare
-	      function WBREAK ( TEXTE :STRING_HDL; POSITION :INSERT_POS ) return BOOLEAN;
-	      pragma INTERFACE( ADA, WBREAK );		for WBREAK use at TER.WORD_BREAK;
-	    begin
-	      CARACTERECASSANT := WBREAK( TER.H_TEXT, CURCARPOS );						--| TESTER SI LE CARACTERE PRESENT EST CASSANT
-	    end;
-
-	    if  CARACTERECASSANT  then								--| SI LE DIT CARACTERE EST CASSANT
-	      declare
-	        VALCAR	: CHAR	:= TER.H_TEXT.all.all.T( CURCARPOS +1 );				--| PRENDRE LA VALEUR DU CARACTERE
-	      begin
-	        CURCARPOS := CURCARPOS + 1;								--| PASSER A LA POSITION SUIVANTE
-	        if  VALCAR = ASCII.CR  then								--| ON A UN CARACTERE DE RETOUR VOLONTAIRE
-		CASSE_FORCE := CURCARPOS;								--| N° DU CARACTERE SUIVANT LA RUPTURE VOLONTAIR
-	        else
-		LONGMOT := LONGMOT + CHAR_WIDTH( VALCAR );						--| CARACTERE NON RETOUR DE LIGNE : CUMULER LA LARGEUR DU CARACTERE
-	        end if;
-	      end;
-	      exit  CUMULE_MOT;									--| SORTIE DU MOT SUR CARACTERE CASSANT
-   
-	    else											--| LE CARACTERE EST NON CASSANT
-	      declare										--| LE CARACTERE N'EST PAS CASSANT, ON RESTE DANS UN MOT
-	        CARWID	: SHORT	:= CHAR_WIDTH( TER.H_TEXT.all.all.T( CURCARPOS +1 ) );			--| LARGEUR DU CARACTERE
-	      begin
-	        LONGMOT := LONGMOT + CARWID;								--| CUMULER LA LARGEUR DU CARACTERE
-	        if LONGMOT > LONGDISPONIBLE then							--| LE MOT NE PASSERA PAS
-		if  LONGMOT = CARWID  then								--| IL NE PASSE MEME PAS UN SEUL CARACTERE
-		  CURCARPOS   := CURCARPOS + 1;							--| PASSER AU CARACTERE SUIVANT
-		  CASSE_FORCE := CURCARPOS;								--| FORCER LA CASSURE SUR CE CARACTERE
-		else 										--| UN OU PLUSIEURS CARACTERES SONT PASSES MAIS PAS CELUI LA
-		  CASSE_FORCE := CURCARPOS;								--| FORCER LA CASSURE SUR CE CARACTERE
-		end if;
-		exit  CUMULE_MOT;									--| SORTIE DU MOT SUR LONGUEUR EXCESSIVE DU MOT
-	        end if;
-	      end;
-	      CURCARPOS := CURCARPOS + 1;								--| PASSER AU CARACTERE SUIVANT
-	    end if;
-
-	  end loop	CUMULE_MOT;
-			----------
-	end if;
- 
- --|	ON A TROUVE UN MOT
-	declare
-	  NEXTDEBUTMOT		: INSERT_POS	:= CURCARPOS;					--| REPERER LE PROCHAIN DEBUT DE MOT
-	  LONGUEURPOTENTIELLE	: SHORT		:= LONGCUMULEE + LONGMOT;				--| CALCULER LA LONGUEUR POTENTIELLEMENT OCCUPEE AVEC LE MOT DETECTE EN PLUS
-	  DEBUT_LIGNE		: INSERT_POS;							--| DEBUT DE LA LIGNE SUIVANTE (POSITION D'INSERTION)
-	begin
- --| SI LE MOT PASSE SUR LA LIGNE ET QUE L'ON NE PASSE PAS VOLONTAIREMENT A LA LIGNE SUIVANTE
-	  if  (LONGUEURPOTENTIELLE <= LONGDISPONIBLE) and CASSE_FORCE = 0  then				--| LE MOT PASSE DANS LA LIGNE ET L'ON A PAS UN RETOUR VOLONTAIRE
-	    if  TEXTEFINI  then									--| ON A PASSE LA FIN DU TEXTE
-	      IPOS_END := CURDEBUTMOT;								--| LE RETRACE IRA JUSQU'AU CARACTERE COURANT FINAL
-	      TER.RECAL_LINES := SHORT( TER.NLINES );
-	      TER.NLINES := ILASTLINESTART;
-	      TER.RECAL_LINES := TER.RECAL_LINES - SHORT( TER.NLINES );
-	      POS_START := IPOS_START;
-	      POS_END:= IPOS_END;
-	      return;										--| ON A FINI LE RECALCUL DES DEBUTS DE LIGNE
-	    end if;
-
-	    if  CURDEBUTMOT = TEH.all.all.T( IDLS )  then
-	      IPOS_START := CURDEBUTMOT;
-	    end if;
-
-	    CURDEBUTMOT := NEXTDEBUTMOT;
-	    LONGCUMULEE := LONGUEURPOTENTIELLE;								--| IL FAUT CONTINUER, ON CUMULE LA LONGUEUR DU MOT TROUVE
-
-	  else											--| LE MOT NE PASSE PAS OU BIEN ON A DEMANDE UN RETOUR VOLONTAIRE A LA LIGNE
-	    IDL := IDLS;
-	    IDLS := IDLS + 1;									--| MONTER AU DEBUT DE LIGNE SUIVANTE
-	    if  CASSE_FORCE > 0  then									--| RETOUR DEMANDE OU MOT TROP LONG : LA LIGNE SUIVANTE
-	      CURDEBUTMOT := CASSE_FORCE;								--| COMMENCE AVANT LE CARACTERE DE RUPTURE (CONVENTION D'ORIGINE,
-	      CASSE_FORCE := 0;									--| SUR LAQUELLE COMPTE INSERTPOS_TOUCHEE POUR LE RETOUR)
-	      DEBUT_LIGNE := CURDEBUTMOT - 1;
-	    else											--| UN MOT QUI NE PASSE PAS : LA LIGNE SUIVANTE COMMENCE AU MOT.
-	      DEBUT_LIGNE := CURDEBUTMOT;								--| ELLE COMMENCAIT UNE POSITION AVANT, AVEC LE BLANC QUI TERMINE
-	      if  (TEH.all.all.T(IDLS) = CURDEBUTMOT)  and  (CURDEBUTMOT >= IPOS_START)  then			--| LE MOT PRECEDENT (" autre." DANS LES DIALOGUES)
-	        IPOS_END := CURDEBUTMOT;								--| SI LE MOT DEBORDANT L'ETAIT DEJA ET COMMENÇAIT LA LIGNE, TERMINER
-	        POS_START := IPOS_START;
-	        POS_END:= IPOS_END;
-	        return;										--| LA FIN DE RECALCUL EST LE DEBUT DU MOT
-	      end if;
-	    end if;
-	    LONGCUMULEE := 0;									--| LA LONGUEUR CUMULEE SUR LA NOUVELLE LIGNE EST NULLE
-
-	    if  CURDEBUTMOT < IPOS_START  then
-	      IPOS_START := CURDEBUTMOT; 
-	      if  IPOS_START /= 0  then
-	        IPOS_START := IPOS_START - 1;
-	      end if;
-	    end if;
-
-	    if  IDL > ILASTLINESTARTDISPO  then								--| ON DEPASSE DE LA ZONE MEMOIRE DISPONIBLE POUR LES DEBUTS DE LIGNE
-	      HUNLOCK( TE_RECS.TO_HDL ( TEH ) );							--| DEVERROUILLER LE TE_REC
-	      TE_RECS.SET_HANDLE_SIZE( TEH, NATURAL(TE_RECVRAISIZE) + 128 );					--| ALLOUER POUR 128 LIGNES DE PLUS
-	      HLOCK( TE_RECS.TO_HDL ( TEH ) );								--| REVERROUILLER LE TE_REC
-	      ILASTLINESTARTDISPO := TE_RECVRAISIZE;
-	    end if;
-
-	    if  IDL > ILASTLINESTART  then								--| LA LIGNE SUR LAQUELLE ON EST SE TROUVE ETRE CELLE VIDE DE FIN
-	      ILASTLINESTART := ILASTLINESTART + 1;
-	      TER.NLINES := TER.NLINES + 1;								--| ON AJOUTE UNE LIGNE
-	    end if;
-
-	    TEH.all.all.T( IDL ) := DEBUT_LIGNE;							--| LE DEBUT DE LIGNE SUIVANTE
-	    CURCARPOS := CURDEBUTMOT;
-	  end if;
-          end;
-        end;
-      end loop	CALCULE_LONGUEUR_MOT;								--| ON RECOMMENCE A CALCULER ET CUMULER
-		--------------------
-    end;
-  end	RECALCUL_TEXTE_CONTRAINT;
---|-------------------------------------------------------------------------------------------------
---|	PROCEDURE TE_RECAL
-
-	procedure			TE_RECAL		( TEH	:in out TE_HDL;
-						  DELTAL	:INTEGER;
-						  LINESTART, POS_START, POS_END :out INSERT_POS )
-  is
-    TER		: TE_REC		renames TEH.all.all.E;
-
-  begin
-    if  TER.CR_ONLY /= 0  then
-      RECALCUL_TEXTE_LIBRE( TEH, DELTAL, LINESTART, POS_START, POS_END );					--| RECALCUL POUR DU TEXTE AVEC LIGNE REPLIEES SUR RETOUR SEULEMENT
-    else
-      RECALCUL_TEXTE_CONTRAINT( TEH, DELTAL, LINESTART, POS_START, POS_END );					--| RECALCUL POUR DU TEXTE REPLIE AU DEST_RECT
-    end if;
-
-  end	TE_RECAL;
-	--------
-
-				-------------
-	procedure			CALL_TE_RECAL	( TEH :in out TE_HDL;
-						  DELTAL :INTEGER;
-						  LINESTART, POS_START, POS_END :out INSERT_POS )
-				-------------
-  is
-    procedure TE_RECAL ( TEH :in out TE_HDL; DELTAL :INTEGER; LINESTART, POS_START, POS_END :out INSERT_POS );
-    for TE_RECAL use at TE_RECAL_HOOK;
-    pragma INTERFACE( ADA, TE_RECAL );
-
-  begin  TE_RECAL( TEH, DELTAL, LINESTART, POS_START, POS_END );
-
-  end	CALL_TE_RECAL;
-	-------------
-
-
-				-------------
-	function			TOP_LEFT_CHAR	( TEH :TE_HDL; POSITION :INSERT_POS ) return POINT	--| POINT DU TOP_LEFT DU CARACTERE D'INDICE POSITION
-				-------------
-  is
-    TER			: TE_REC		renames TEH.all.all.E;
-    CUMULH		: SHORT		:= 0;							--| NOMBRE DE PIXELS ENTRE LA GAUCHE DU DEST_RECT ET LE POINT CHERCHE
-    IL			: POSITIVE;
-    ICL, INUTILE		: INSERT_POS;
-
-  begin
-    LINE_OF_INSPOS( TEH, POSITION, IL, ICL, INUTILE );							--| TROUVER LA LIGNE CONTENANT LE CARACTERE ET SON DEBUT DE LIGNE POINTE PAR ALS	}				--| INITIALISER LE LINESTART A LA PREMIERE LIGNE	}
-    for  NC in ICL .. POSITION-1  loop									--| TANT QUE L'ON EST PAS AU CARACTERE CHERCHE
-      CUMULH:= CUMULH + CHAR_WIDTH( TER.H_TEXT.all.all.T( NC +1 ) );						--| ACCUMULER LA LARGEUR DU CARACTERE RENCONTRE
+    for CH in CHARACTER loop
+      X.LARG( CH ) := CHAR_WIDTH( CH );
     end loop;
-    return ( V=> TER.DEST_RECT.TOP_LEFT.V + SHORT( IL-1 ) * TER.LINE_HEIGHT,
-	 H=> TER.DEST_RECT.TOP_LEFT.H + CUMULH);
-
-  end	TOP_LEFT_CHAR;
-	-------------
+    X.LARG( ASCII.CR ) := 0;										--| LE RETOUR N'A PAS DE LARGEUR (IL N'EST PAS TRACE)
+    C := X;
+  end ENTRER;
 
 
-				-----------------
-	function			INSERTPOS_TOUCHEE		( TEH :TE_HDL )
-							return INTEGER
-				-----------------
-  is
-    TER		: TE_REC		renames TEH.all.all.E;
-    DV		: SHORT		:= TER.SEL_POINT.V - TER.DEST_RECT.TOP_LEFT.V;				--| SITUATION VERTICALE RELATIVE AU DEST_RECT
-    I_TOUCH_LINE	: POSITIVE	:= POSITIVE( DV / TER.LINE_HEIGHT + 1 );				--| INDICE DE LA LIGNE TOUCHEE PAR LE POINTE (UN POINT SUR LE
-												--| BORD HAUT DONNAIT LA LIGNE 0 : CONSTRAINT_ERROR)
-    TXT		: STRS.OBJET	renames  TER.H_TEXT.all.all;
+  procedure SORTIR ( TEH :TE_HDL; C :CONTEXTE ) is							--| RENDRE AU PORT SON TEXTE, AUX POIGNEES LEUR ETAT, ET LE PORT
+  begin												--| COURANT D'AVANT
+    TEH.all.all.E.CARET_BUSY := FALSE;
+    TEXT_FONT( C.FONT ); TEXT_FACE( C.FACE ); TEXT_SIZE( C.SIZE ); TEXT_MODE( C.MODE ); SPACE_EXTRA( C.EXTRA );
+    MEMORY.H_SET_STATE( STRS.TO_HDL( TEH.all.all.E.H_TEXT ), C.ETAT_TEXTE );
+    MEMORY.H_SET_STATE( TE_RECS.TO_HDL( TEH ), C.ETAT_TE );
+    SET_PORT( C.PORT_AVANT );
+  end SORTIR;
 
-    function CAR_EN ( I :INSERT_POS ) return CHARACTER is							--| LE CARACTERE QUI SUIT LA POSITION I ; UN RETOUR AU-DELA DU
-    begin												--| TEXTE (T( I + 1 ) LEVAIT CONSTRAINT_ERROR QUAND LE TEXTE
-      if I < TXT.E then										--| REMPLISSAIT SA TABLE)
-        return TXT.T( I + 1 );
-      end if;
-      return ASCII.CR;
-    end CAR_EN;
 
+  procedure RESTREINDRE ( R :RECT; SAUVE :out RGN_HDL ) is							--| DECOUPE := DECOUPE INTER R ; SAUVE REND L'ANCIENNE
+    ANCIENNE		  : RGN_HDL		  := NEW_RGN;
+    TEMP			  : RGN_HDL		  := NEW_RGN;
   begin
-    if  not PT_IN_RECT( TER.SEL_POINT, TER.DEST_RECT )  then						--| PAS DANS LE DEST_RECT, PAS DE POINT D'INSERTION CHOISI
-      return -1;
-    end if;
+    GET_CLIP( ANCIENNE );
+    RECT_RGN( TEMP, R );
+    SECT_RGN( ANCIENNE, TEMP, TEMP );
+    SET_CLIP( TEMP );
+    DISPOSE_RGN( TEMP );
+    SAUVE := ANCIENNE;
+  end RESTREINDRE;
 
-    if  I_TOUCH_LINE > TER.NLINES  then									--| SI AU DELA DES LIGNES EFFECTIVES
-      return  TXT.E;										--| POSITION POST DERNIER CARACTERE
-    end if;
 
-    declare
-      DH			: SHORT		:= TER.SEL_POINT.H - TER.DEST_RECT.TOP_LEFT.H;
-      ICARDEBUTLGN		: INSERT_POS	:= TEH.all.all.T( I_TOUCH_LINE );				--| INSPOS DEVANT CARACTERE DE LA LIGNE TOUCHEE
-      IC			: INSERT_POS	:= ICARDEBUTLGN;						--| POINTE LE PREMIER CARACTERE DE LA LIGNE
-      C		: CHARACTER		:= CAR_EN( IC );
-      LARG_ACTUEL		: SHORT		:= CHAR_WIDTH( C );						--| LARGEUR DU CARACTERE
-      DEMI_ACTUEL		: SHORT		:= LARG_ACTUEL / 2;						--| DEMI-LARGEUR DU CARACTERE
-      RESTE_ACTUEL		: SHORT		:= LARG_ACTUEL - DEMI_ACTUEL;					--| RESTE APRES LA MOITIE
-      CUMULH		: SHORT		:= DEMI_ACTUEL;						--| INITIALISER LE CUMUL DESTINE A TROUVER L'INDICE DU CARACTERE
-      CUMULH_PRECEDENT	: SHORT;
-      RESTE_PRECEDENT	: SHORT;
-      INS_POS		: INSERT_POS	:= IC;
+  procedure RETABLIR ( SAUVE :in out RGN_HDL ) is
+  begin
+    SET_CLIP( SAUVE );
+    DISPOSE_RGN( SAUVE );
+  end RETABLIR;
+
+
+  function  CASSANT ( TEH :TE_HDL; I :NATURAL ) return BOOLEAN is						--| LE CARACTERE D'INDICE I (I < E) EST-IL CASSANT ? (ROUTINE
+    function WB ( TEXTE :STRING_HDL; POSITION :INSERT_POS ) return BOOLEAN;					--| WORD_BREAK DE L'EDITEUR)
+    pragma INTERFACE( ADA, WB );
+    for WB use at TEH.all.all.E.WORD_BREAK;
+  begin
+    return WB( TEH.all.all.E.H_TEXT, I );
+  end CASSANT;
+
+
+  function  FIN_DE_LIGNE ( TEH :TE_HDL; C :CONTEXTE; S :NATURAL ) return NATURAL is				--| LA FIN DE LA LIGNE QUI COMMENCE EN S
+    TER			  : TE_REC		  renames TEH.all.all.E;
+    E			  : constant NATURAL	  := TER.H_TEXT.all.all.E;
+    TXT			  : STRS.TABLE_ELEMENTS	  renames TER.H_TEXT.all.all.T;
+    LARGE			  : constant INTEGER	  := INTEGER( TER.DEST_RECT.BOT_RIGHT.H - TER.DEST_RECT.TOP_LEFT.H );
+    X			  : INTEGER		  := 0;						--| LARGEUR DE S A I
+    COUPE			  : NATURAL		  := S;						--| DERNIERE COUPURE POSSIBLE (APRES UNE SUITE DE CASSANTS)
+    CI, CS		  : BOOLEAN		  := FALSE;					--| CASSANTS EN I ET EN I + 1
+    CAR			  : CHAR;
+  begin
+    if S >= E then
+      return E;
+    end if;
+    if TER.CR_ONLY = 0 then
+      CS := CASSANT( TEH, S );
+    end if;
+    for I in S .. E - 1 loop
+      CAR := TXT( I + 1 );
+      if CAR = ASCII.CR then										--| LE RETOUR TERMINE LA LIGNE
+        return I + 1;
+      end if;
+      if TER.CR_ONLY = 0 then
+        if CAR /= ' ' and then X + INTEGER( C.LARG( CAR ) ) > LARGE then					--| LE CARACTERE NE TIENT PAS (UN BLANC PEUT DEPASSER)
+          if COUPE > S then
+            return COUPE;										--| APRES LE DERNIER MOT QUI TIENT
+          elsif I > S then
+            return I;										--| UN MOT PLUS LONG QUE LA LIGNE : AU CARACTERE
+          else
+            return I + 1;										--| AU MOINS UN CARACTERE PAR LIGNE
+          end if;
+        end if;
+        X	 := X + INTEGER( C.LARG( CAR ) );
+        CI := CS;
+        CS := I + 1 < E and then CASSANT( TEH, I + 1 );
+        if CI and not CS then
+          COUPE := I + 1;
+        end if;
+      end if;
+    end loop;
+    return E;
+  end FIN_DE_LIGNE;
+
+
+  procedure AGRANDIR_TABLE ( TEH :TE_HDL; N :NATURAL ) is							--| LA TABLE DES LIGNES PORTEE A N ENTREES (LA POIGNEE EST
+  begin												--| DEVERROUILLEE LE TEMPS DE LA RETAILLE : ELLE PEUT BOUGER)
+    MEMORY.HUNLOCK( TE_RECS.TO_HDL( TEH ) );
+    TE_RECS.SET_HANDLE_SIZE( TEH, N );
+    MEMORY.HLOCK( TE_RECS.TO_HDL( TEH ) );
+  end AGRANDIR_TABLE;
+
+
+  procedure RETAILLER_TEXTE ( TEH :TE_HDL; N :NATURAL ) is							--| LE TEXTE PORTE A N CARACTERES DE PLACE
+    H			  : constant STRING_HDL	  := TEH.all.all.E.H_TEXT;
+  begin
+    MEMORY.HUNLOCK( STRS.TO_HDL( H ) );
+    STRS.SET_HANDLE_SIZE( H, N );
+    MEMORY.HLOCK( STRS.TO_HDL( H ) );
+  end RETAILLER_TEXTE;
+
+
+  procedure CALCULER_LIGNES ( TEH :TE_HDL; C :CONTEXTE ) is							--| LA TABLE DES DEBUTS DE LIGNE, REFAITE DU DEBUT
+    E			  : constant NATURAL	  := TEH.all.all.E.H_TEXT.all.all.E;
+    N			  : POSITIVE		  := 1;
+    S, F			  : NATURAL		  := 0;
+
+    procedure POSER ( I :POSITIVE; V :NATURAL ) is
     begin
-      if  C /= ASCII.CR  then										--| LE CARACTERE DU DEBUT DE LIGNE N'EST PAS UN RETOUR
-        loop
-          if  IC >= TXT.E  then									--| ARRIVE EN FIN DE TEXTE
-            return TXT.E;										--| RENDRE LA POSITION POST DERNIER CARACTERE
-          end if;
-          if  C = ASCII.CR  or  CUMULH > DH  then								--| UN RETOUR A LA LIGNE
-            return  INS_POS;										--| ON A TROUVE LA POSITION
-          end if;
-          IC := IC + 1;										--| PASSER AU CARACTERE SUIVANT
-          C  := CAR_EN( IC );
-          INS_POS := INS_POS + 1;
-          CUMULH_PRECEDENT := CUMULH;									--| CONSERVER LE CUMUL AVANT MODIFICATION
-          RESTE_PRECEDENT  := RESTE_ACTUEL;								--| CONSERVER LE RESTE ACTUEL
-          LARG_ACTUEL  := CHAR_WIDTH( C );								--| METTRE A JOUR LARGEUR ET MOITIE POUR LE NOUVEAU CARACTERE
-          DEMI_ACTUEL  := LARG_ACTUEL / 2;
-          RESTE_ACTUEL := LARG_ACTUEL - DEMI_ACTUEL;							--| RESTE POUR LE NOUVEAU CARACTERE
-          CUMULH       := CUMULH + RESTE_PRECEDENT + DEMI_ACTUEL;						--| ACCUMULER LE RESTE DU PRECEDENT ET LA MOITIE DU NOUVEAU (PERMET LA SELECTION PAR TOUCHE DE PART ET D'AUTRE DE LA MOITIE D'UN CARACTERE)
-        end loop;
-      else											--| LE CARACTERE DU DEBUT DE LIGNE EST UN RETOUR
-        return INS_POS;										--| RENDRE LA POSITION D'INSERTION JUSTE AVANT
+      if I > TE_RECS.GET_HANDLE_SIZE( TEH ) then
+        AGRANDIR_TABLE( TEH, I + 128 );
       end if;
-    end;
+      TEH.all.all.T( I ) := V;
+    end POSER;
 
-end	INSERTPOS_TOUCHEE;
-	-----------------
-
-
-				-----------
-	procedure			ERASE_RANGE	( TEH :TE_HDL; R :RECT )
-				-----------
-  is
-  begin  ERASE_RECT( R );
-
-  end	ERASE_RANGE;
-	-----------
-
-
-				--------
-	procedure			DO_RANGE		( TEH :TE_HDL; SEL_START, SEL_END : NATURAL; HILITE :BOOLEAN )
-				--------
-  is
   begin
-    if  SEL_START = SEL_END  then 
+    POSER( 1, 0 );
+    loop
+      F := FIN_DE_LIGNE( TEH, C, S );
+      exit when F >= E;
+      N := N + 1;
+      POSER( N, F );
+      S := F;
+    end loop;
+    if E > 0 and then TEH.all.all.E.H_TEXT.all.all.T( E ) = ASCII.CR then					--| APRES UN RETOUR FINAL, UNE LIGNE VIDE
+      N := N + 1;
+      POSER( N, E );
+    end if;
+    POSER( N + 1, E );
+    TEH.all.all.E.NLINES := N;
+  end CALCULER_LIGNES;
+
+
+  function  LIGNE_DE ( TEH :TE_HDL; P :NATURAL ) return POSITIVE is						--| LA LIGNE DE LA POSITION P : LA DERNIERE QUI COMMENCE AVANT
+    BAS			  : POSITIVE		  := 1;						--| OU EN P (LE DEBUT D'UNE LIGNE EST SUR CETTE LIGNE)
+    HAUT			  : POSITIVE		  := TEH.all.all.E.NLINES;
+    M			  : POSITIVE;
+  begin
+    while BAS < HAUT loop
+      M := ( BAS + HAUT + 1 ) / 2;
+      if TEH.all.all.T( M ) <= P then
+        BAS := M;
+      else
+        HAUT := M - 1;
+      end if;
+    end loop;
+    return BAS;
+  end LIGNE_DE;
+
+
+  function  LARGEUR ( TEH :TE_HDL; C :CONTEXTE; A, B :NATURAL ) return INTEGER is				--| LA LARGEUR DES CARACTERES DE A A B
+    TXT			  : STRS.TABLE_ELEMENTS	  renames TEH.all.all.E.H_TEXT.all.all.T;
+    L			  : INTEGER		  := 0;
+  begin
+    for I in A + 1 .. B loop
+      L := L + INTEGER( C.LARG( TXT( I ) ) );
+    end loop;
+    return L;
+  end LARGEUR;
+
+
+  function  DECALAGE ( TEH :TE_HDL; C :CONTEXTE; I :POSITIVE ) return INTEGER is				--| LE DECALAGE DE LA LIGNE I PAR LA
+    TER			  : TE_REC		  renames TEH.all.all.E;				--| JUSTIFICATION ; SES BLANCS ET SON RETOUR DE FIN NE COMPTENT PAS
+    TXT			  : STRS.TABLE_ELEMENTS	  renames TER.H_TEXT.all.all.T;
+    S			  : constant NATURAL	  := TEH.all.all.T( I );
+    F			  : NATURAL		  := TEH.all.all.T( I + 1 );
+    RESTE			  : INTEGER;
+  begin
+    if TER.JUST = LEFT_JUST then
+      return 0;
+    end if;
+    while F > S and then ( TXT( F ) = ' ' or TXT( F ) = ASCII.CR ) loop
+      F := F - 1;
+    end loop;
+    RESTE := INTEGER( TER.DEST_RECT.BOT_RIGHT.H - TER.DEST_RECT.TOP_LEFT.H ) - LARGEUR( TEH, C, S, F );
+    if TER.JUST = CENTER_JUST then
+      return RESTE / 2;
+    end if;
+    return RESTE;
+  end DECALAGE;
+
+
+  function  BORNE ( X :INTEGER ) return SHORT is								--| UNE COORDONNEE RAMENEE AUX SHORT
+  begin
+    if X > 32_000 then
+      return 32_000;
+    elsif X < -32_000 then
+      return -32_000;
+    end if;
+    return SHORT( X );
+  end BORNE;
+
+
+  function  HAUT_DE ( TEH :TE_HDL; I :POSITIVE ) return INTEGER is						--| LE HAUT DE LA BANDE DE LA LIGNE I
+  begin
+    return INTEGER( TEH.all.all.E.DEST_RECT.TOP_LEFT.V ) + ( I - 1 ) * INTEGER( TEH.all.all.E.LINE_HEIGHT );
+  end HAUT_DE;
+
+
+  function  X_DE ( TEH :TE_HDL; C :CONTEXTE; P :NATURAL ) return SHORT is					--| L'ABSCISSE DE LA POSITION P, RAMENEE ENTRE LES BORDS DU
+    I			  : constant POSITIVE	  := LIGNE_DE( TEH, P );				--| DEST_RECT : LES BLANCS DE FIN DE LIGNE PEUVENT DEPASSER A
+    GAUCHE		  : constant INTEGER	  := INTEGER( TEH.all.all.E.DEST_RECT.TOP_LEFT.H );	--| DROITE ; UNE LIGNE TROP LARGE (CR_ONLY, UN CARACTERE TROP
+    DROITE		  : constant INTEGER	  := INTEGER( TEH.all.all.E.DEST_RECT.BOT_RIGHT.H );	--| LARGE) JUSTIFIEE A DROITE OU AU CENTRE COMMENCE A GAUCHE.
+    X			  : INTEGER;								--| AINSI LES PLAGES EN EXERGUE SE COMPOSENT (6G.3)
+  begin
+    X := GAUCHE + DECALAGE( TEH, C, I ) + LARGEUR( TEH, C, TEH.all.all.T( I ), P );
+    if X > DROITE then
+      X := DROITE;
+    elsif X < GAUCHE then
+      X := GAUCHE;
+    end if;
+    return BORNE( X );
+  end X_DE;
+
+
+  function  POSITION_DU_POINT ( TEH :TE_HDL; C :CONTEXTE; PT :POINT ) return NATURAL is				--| LA POSITION LA PLUS PROCHE DU POINT :
+    TER			  : TE_REC		  renames TEH.all.all.E;				--| AU-DESSUS DU TEXTE 0, AU-DESSOUS LA FIN ; DANS UNE LIGNE, AVANT
+    TXT			  : STRS.TABLE_ELEMENTS	  renames TER.H_TEXT.all.all.T;			--| LE CARACTERE DONT LA MOITIE GAUCHE CONTIENT LE POINT ; AU PLUS
+    DV			  : constant INTEGER	  := INTEGER( PT.V ) - INTEGER( TER.DEST_RECT.TOP_LEFT.V );	--| AVANT LE RETOUR DE FIN DE LIGNE
+    I			  : POSITIVE;
+    S, F			  : NATURAL;
+    X, W			  : INTEGER;
+  begin
+    if DV < 0 then
+      return 0;
+    end if;
+    if DV / INTEGER( TER.LINE_HEIGHT ) + 1 > TER.NLINES then
+      return TER.H_TEXT.all.all.E;
+    end if;
+    I := DV / INTEGER( TER.LINE_HEIGHT ) + 1;
+    S := TEH.all.all.T( I );
+    F := TEH.all.all.T( I + 1 );
+    if F > S and then TXT( F ) = ASCII.CR then
+      F := F - 1;
+    end if;
+    X := INTEGER( TER.DEST_RECT.TOP_LEFT.H ) + DECALAGE( TEH, C, I );
+    for P in S .. F - 1 loop
+      W := INTEGER( C.LARG( TXT( P + 1 ) ) );
+      if INTEGER( PT.H ) < X + W / 2 then
+        return P;
+      end if;
+      X := X + W;
+    end loop;
+    return F;
+  end POSITION_DU_POINT;
+
+
+  procedure TRACER_LIGNES ( TEH :TE_HDL; C :CONTEXTE; PREMIERE, DERNIERE :POSITIVE ) is				--| EFFACER LES BANDES DES LIGNES PREMIERE
+    TER			  : TE_REC		  renames TEH.all.all.E;				--| A DERNIERE (DANS LE VIEW_RECT) ET TRACER LEUR TEXTE ; LES LIGNES
+    VUE			  : constant RECT		  := TER.VIEW_RECT;					--| AU-DELA DE NLINES SONT SEULEMENT EFFACEES
+    LH			  : constant INTEGER	  := INTEGER( TER.LINE_HEIGHT );
+    SAUVE			  : RGN_HDL;
+    HAUT			  : INTEGER;
+    S, F			  : NATURAL;
+  begin
+    RESTREINDRE( VUE, SAUVE );
+    for I in PREMIERE .. DERNIERE loop
+      HAUT := HAUT_DE( TEH, I );
+      exit when HAUT >= INTEGER( VUE.BOT_RIGHT.V );
+      if HAUT + LH > INTEGER( VUE.TOP_LEFT.V ) then
+        ERASE_RECT( ( ( V => SHORT( HAUT ), H => VUE.TOP_LEFT.H ), ( V => BORNE( HAUT + LH ), H => VUE.BOT_RIGHT.H ) ) );
+        if I <= TER.NLINES then
+          S := TEH.all.all.T( I );
+          F := TEH.all.all.T( I + 1 );
+          if F > S and then TER.H_TEXT.all.all.T( F ) = ASCII.CR then
+            F := F - 1;
+          end if;
+          if F > S then
+            MOVE_TO( ( H => BORNE( INTEGER( TER.DEST_RECT.TOP_LEFT.H ) + DECALAGE( TEH, C, I ) ),
+                       V => BORNE( HAUT + INTEGER( TER.FONT_ASCENT ) ) ) );
+            DRAW_TEXT( TER.H_TEXT.all.all.T( 1 )'ADDRESS, S, F - S );
+          end if;
+        end if;
+      end if;
+    end loop;
+    RETABLIR( SAUVE );
+  end TRACER_LIGNES;
+
+
+  procedure INVERSER_PLAGE ( TEH :TE_HDL; C :CONTEXTE; A, B :NATURAL ) is					--| METTRE EN EXERGUE (HIGH_HOOK) LA PLAGE A .. B : SUR SA
+    TER			  : TE_REC		  renames TEH.all.all.E;				--| PREMIERE LIGNE DEPUIS A (DEPUIS LE BORD GAUCHE SI A COMMENCE LA
+    LH			  : constant INTEGER	  := INTEGER( TER.LINE_HEIGHT );			--| LIGNE), SUR LA DERNIERE JUSQU'A B (JUSQU'AU BORD DROIT SI B
+    LA			  : POSITIVE;								--| COMMENCE LA LIGNE SUIVANTE : LA PLAGE S'ARRETE ALORS A LA LIGNE
+    LB			  : POSITIVE;								--| D'AVANT), ENTRE LES DEUX D'UN BORD A L'AUTRE DU DEST_RECT. AINSI
+    JUSQU_AU_BORD		  : BOOLEAN		  := FALSE;					--| INVERSER A .. M PUIS M .. B INVERSE A .. B : LE CHANGEMENT DE
+    SAUVE			  : RGN_HDL;								--| SELECTION S'INVERSE PAR DIFFERENCE
+    HAUT			  : INTEGER;
+    G, D			  : SHORT;
+    AHPROC		  : constant ADDRESS	  := TER.HIGH_HOOK;
+    procedure HPROC ( TEH :TE_HDL; R :RECT );
+    pragma INTERFACE( ADA, HPROC );
+    for HPROC use at AHPROC;
+  begin
+    if A >= B then
       return;
     end if;
-      
-    declare
-      TER			: TE_REC	renames TEH.all.all.E;
-      CLIP_SAVE		: RGN_HDL;
-      VBAS, VHAUT		: SHORT;
-      PTDEBUT		: POINT	:= TOP_LEFT_CHAR( TEH, SEL_START );					--| POINT DE L'ANGLE HAUT-GAUCHE DU CARACTERE DE DEBUT
-      PTFIN		: POINT	:= TOP_LEFT_CHAR( TEH, SEL_END );					--| POINT DE L'ANGLE HAUT-GAUCHE DU CARACTERE DE POST FIN
-      AHPROC		: ADDRESS;
-    begin
-      GET_CLIP( CLIP_SAVE );										--| CONSERVER UNE COPIE DE LA DECOUPE ACTUELLE DU PORT EDITEUR
-      declare
-        NEW_CLIP		: RGN_HDL	:= NEW_RGN;
-        TMP		: RGN_HDL	:= NEW_RGN;
-      begin
-        RECT_RGN( TMP, TER.DEST_RECT );									--| FABRIQUER LA REGION DU RECT DESTINATION
-        SECT_RGN( CLIP_SAVE, TMP, NEW_CLIP ); 								--| REDUIRE LE CLIPRGN A L'INTERSECTION AVEC LE DEST_RECT
-        RECT_RGN( TMP, TER.VIEW_RECT );									--| RGN_HDL DU RECT DE VISIBILITE
-        SECT_RGN( NEW_CLIP, TMP, NEW_CLIP ); 								--| REDUIRE LE CLIPRGN A L'INTERSECTION AVEC LE VIEW_RECT
-        SET_CLIP( NEW_CLIP );
-        DISPOSE_RGN( TMP );										--| SE DEBARRASSER DU TMPRGN INUTILE A PRESENT
-        DISPOSE_RGN( NEW_CLIP );									--| SE DEBARRASSER DE NOUVELLEDECOUPE INUTILE A PRESENT
-      end;
-      if  HILITE  then										--| SI L'ON MET EN EXERGUE
-        AHPROC := TER.HIGH_HOOK;									--| ADRESSE DE PROCEDURE DE MISE EN EXERGUE
-      else											--| SINON ON EFFACE
-        AHPROC := ERASE_RANGE'ADDRESS;									--| ADRESSE DE PROCEDURE D'EFFACEMENT
-      end if;
-      if  PTFIN.H = TER.DEST_RECT.TOP_LEFT.H  then							--| SI L'ON TERMINE SUR LE BORD GAUCHE DE LA ZONE DESTINATION
-        PTFIN := (V=> PTFIN.V - TER.LINE_HEIGHT , H=> TER.DEST_RECT.BOT_RIGHT.H);				--| FAIRE SE TERMINER SUR LA LIGNE PRECEDENTE EN FIN DROITE DE DESTINATION
-      end if;	
-      if  not HILITE  then										--| SI L'ON EFFACE AU LIEU DE SURLIGNER
-        PTFIN.H := TER.DEST_RECT.BOT_RIGHT.H;								--| METTRE LE POINT DE FIN COMPLETEMENT A DROITE (POUR EFFACER JUSQU'EN BOUT DE LIGNE)
-      end if;
-      PTFIN.V := PTFIN.V + TER.LINE_HEIGHT;								--| AJOUTER LA HAUTEUR DE LIGNE A CE QUI ETAIT EN HAUT DE SELECTION
-      VHAUT := PTDEBUT.V; VBAS := VHAUT + TER.LINE_HEIGHT;							--| VALEURS INITIALES DES COORDONNEES VERTICALES DE LA ZONE TRAITEE
-      if  (SEL_END >= TER.H_TEXT.all.all.E) and not HILITE and (TER.RECAL_LINES > 0)  then			--| ON FAIT DE L'EFFACEMENT SUPPLEMENTAIRE EN FIN DE TEXTE A CAUSE D'UN REDUCTION DE TEXTE
-        PTFIN.V := PTFIN.V + SHORT(TER.RECAL_LINES) * TER.LINE_HEIGHT;					--| ABAISSER LE POINT DE FIN
-        PTFIN.H := TER.DEST_RECT.BOT_RIGHT.H;								--| LE METTRE TOUT A DROITE
-      end if;
-
-      declare
-        procedure HPROC ( TEH :TE_HDL; R :RECT );
-        for HPROC use at AHPROC;
-        pragma INTERFACE( ADA, HPROC );
-      begin
-        if  PTFIN.V = VBAS  then									--| UNE SEULE LIGNE EST CONCERNEE (CAS D'UN SEUL MOT PAR EXEMPLE)
-          HPROC( TEH, ((V=> VHAUT, H=> PTDEBUT.H), (V=> VBAS, H=> PTFIN.H)) );					--| TRAITER LE MORCEAU DE LIGNE DU CARACTERE DE DEBUT AU CARACTERE DE FIN
-        else											--| IL Y A PLUSIEURS LIGNES A TRAITER
-          HPROC( TEH,										--| TRAITER DU DEBUT DE SELECTION A LA FIN DE LA PREMIERE LIGNE
-		( (V=> VHAUT, H=> PTDEBUT.H),
-		  (V=> VBAS, H=> TER.DEST_RECT.BOT_RIGHT.H) )
-	);
-          VHAUT := VHAUT + TER.LINE_HEIGHT; VBAS := VBAS + TER.LINE_HEIGHT;					--| DESCENDRE LE HAUT ET LE BAS DU RECTANGLE A TRAITER A LA LIGNE SUIVANTE
-	while  VBAS < PTFIN.V  loop									--| POUR TOUTES LES LIGNES INTERMEDIAIRES
-	  HPROC( TEH,										--| TRAITER TOUTE LA LIGNE
-		( (V=> VHAUT, H=> TER.DEST_RECT.TOP_LEFT.H),
-		  (V=> VBAS, H=> TER.DEST_RECT.BOT_RIGHT.H) )
-		);
-	  VHAUT := VHAUT + TER.LINE_HEIGHT; VBAS := VBAS + TER.LINE_HEIGHT;					--| DESCENDRE LE HAUT ET LE BAS DU RECTANGLE A TRAITER A LA LIGNE SUIVANTE
-	end loop;
-	HPROC( TEH,										--| TRAITER DU DEBUT DE LA DERNIERE LIGNE AU CARACTERE DE FIN
-		( (V=> VHAUT, H=> TER.DEST_RECT.TOP_LEFT.H),
-		  (V=> VBAS, H=> PTFIN.H)	)
-		);
+    LA := LIGNE_DE( TEH, A );
+    LB := LIGNE_DE( TEH, B );
+    if LB > LA and then TEH.all.all.T( LB ) = B then
+      LB := LB - 1;
+      JUSQU_AU_BORD := TRUE;
+    end if;
+    RESTREINDRE( TER.VIEW_RECT, SAUVE );
+    for I in LA .. LB loop
+      HAUT := HAUT_DE( TEH, I );
+      exit when HAUT >= INTEGER( TER.VIEW_RECT.BOT_RIGHT.V );
+      if HAUT + LH > INTEGER( TER.VIEW_RECT.TOP_LEFT.V ) then
+        G := TER.DEST_RECT.TOP_LEFT.H;
+        D := TER.DEST_RECT.BOT_RIGHT.H;
+        if I = LA and then A /= TEH.all.all.T( LA ) then
+          G := X_DE( TEH, C, A );
         end if;
-      end;
-     
-      SET_CLIP   ( CLIP_SAVE );
-      DISPOSE_RGN( CLIP_SAVE );
-    end;
+        if I = LB and then not JUSQU_AU_BORD then
+          D := X_DE( TEH, C, B );
+        end if;
+        if G < D then
+          HPROC( TEH, ( ( V => SHORT( HAUT ), H => G ), ( V => BORNE( HAUT + LH ), H => D ) ) );
+        end if;
+      end if;
+    end loop;
+    RETABLIR( SAUVE );
+  end INVERSER_PLAGE;
 
-  end	DO_RANGE;
-	--------
 
-
-				----------
-	procedure			DO_DISPLAY	( TEH :TE_HDL; SEL_START, SEL_END :INSERT_POS )
-				----------
-  is
-    TER			: TE_REC		renames TEH.all.all.E;
-    CLIP_SAVE		: RGN_HDL;								--| CONSERVER UNE COPIE DU CLIPRGN ACTUEL
-     
-    POSDEBUTLIGNESUIVANTE	: INSERT_POS;
-    LINESTART		: POSITIVE	:= 1;
-    ILSS			: POSITIVE;
-
+  procedure INVERSER_TRAIT ( TEH :TE_HDL; C :CONTEXTE ) is							--| TRACER (INVERSER) LE TRAIT D'INSERTION EN SEL_START : LA PLUME
+    TER			  : TE_REC		  renames TEH.all.all.E;				--| EN HAUT A GAUCHE, PUIS CARET_HOOK, DANS LE VIEW_RECT
+    HAUT			  : constant INTEGER	  := HAUT_DE( TEH, LIGNE_DE( TEH, TER.SEL_START ) );
+    SAUVE			  : RGN_HDL;
+    procedure CARET_HOOK ( TEH :TE_HDL; RECTTIRET :RECT );
+    pragma INTERFACE( ADA, CARET_HOOK );
+    for CARET_HOOK use at TER.CARET_HOOK;
   begin
-    GET_CLIP( CLIP_SAVE );
-    if  SEL_START = SEL_END  then									--| RIEN A RETRACER
+    if HAUT >= INTEGER( TER.VIEW_RECT.BOT_RIGHT.V ) or HAUT + INTEGER( TER.LINE_HEIGHT ) <= INTEGER( TER.VIEW_RECT.TOP_LEFT.V ) then
       return;
     end if;
- 
-    declare
-      DESTRGN	: RGN_HDL		:= NEW_RGN;
-    begin
-      RECT_RGN( DESTRGN, TER.VIEW_RECT );								--| FABRIQUER LA REGION DU RECT DESTINATION
-      SECT_RGN( CLIP_SAVE, DESTRGN, DESTRGN ); 								--| REDUIRE LE CLIPRGN A L'INTERSECTION AVEC LE DEST_RECT
-      SET_CLIP( DESTRGN );
-      DISPOSE_RGN( DESTRGN );										--| SE DEBARRASSER DU DESTRGN INUTILE A PRESENT
-    end;
- 			------------
-			CHERCHELIGNE:
-    declare		------------
-      ILS		: POSITIVE	:= 1;
-    begin
-      loop
-        exit when LINESTART >= TER.NLINES;								--| SI L'ON EST A LA DERNIERE LIGNE, ON A TROUVE
-        ILS := ILS + 1;										--| SINON MONTER AU DEBUT DE LIGNE SUIVANTE
-        if  SEL_START < TEH.all.all.T( ILS )  then							--| SI L'ON EST STRICTEMENT AU DESSOUS DU DEBUT DE LA SUIVANTE, ON A TROUVE
-	ILS := ILS - 1; 
-	exit;											--| REVENIR AU DEBUT DE LA LIGNE TROUVEE
-        end if;
-        LINESTART := LINESTART + 1;									--| COMPTER UNE LIGNE DE PLUS
-      end loop ;
-      ILSS := ILS + 1;										--| DEBUT DE LA LIGNE SUIVANTE (EVENTUELLE)
-    end	CHERCHELIGNE;
-      	------------
+    RESTREINDRE( TER.VIEW_RECT, SAUVE );
+    MOVE_TO( ( H => X_DE( TEH, C, TER.SEL_START ), V => SHORT( HAUT ) ) );
+    CARET_HOOK( TEH, ( ( 0, 0 ), ( H => 1, V => TER.LINE_HEIGHT ) ) );
+    RETABLIR( SAUVE );
+  end INVERSER_TRAIT;
 
-    if  LINESTART = TER.NLINES  then 
-      POSDEBUTLIGNESUIVANTE := TER.H_TEXT.all.all.E;
+
+  procedure CACHER_MARQUES ( TEH :TE_HDL; C :CONTEXTE ) is							--| ETEINDRE LA SELECTION, OU LE TRAIT S'IL EST TRACE
+    TER			  : TE_REC		  renames TEH.all.all.E;
+  begin
+    if not TER.ACTIVE then
+      return;
+    end if;
+    if TER.SEL_START < TER.SEL_END then
+      INVERSER_PLAGE( TEH, C, TER.SEL_START, TER.SEL_END );
+    elsif TER.CARET_STATE then
+      INVERSER_TRAIT( TEH, C );
+      TER.CARET_STATE := FALSE;
+    end if;
+  end CACHER_MARQUES;
+
+
+  procedure MONTRER_MARQUES ( TEH :TE_HDL; C :CONTEXTE ) is							--| ALLUMER LA SELECTION, OU LE TRAIT (ET LE TENIR ALLUME UN
+    TER			  : TE_REC		  renames TEH.all.all.E;				--| INTERVALLE : IL RESTE VISIBLE PENDANT LA FRAPPE)
+  begin
+    if not TER.ACTIVE then
+      return;
+    end if;
+    if TER.SEL_START < TER.SEL_END then
+      INVERSER_PLAGE( TEH, C, TER.SEL_START, TER.SEL_END );
     else
-      POSDEBUTLIGNESUIVANTE := TEH.all.all.T( ILSS );
+      if not TER.CARET_STATE then
+        INVERSER_TRAIT( TEH, C );
+        TER.CARET_STATE := TRUE;
+      end if;
+      CARET_DERN_MAJ := CALENDAR.CLOCK;
     end if;
-      
-    declare
-      IC			: INSERT_POS	:= SEL_START;
-      START_PT		: POINT		:= TOP_LEFT_CHAR( TEH, IC );					--| CALCULER LE POINT HAUT GAUCHE DU PREMIER CARACTERE (INDICE DE CARACTERE = POSITION DE SELECTION +1)
+  end MONTRER_MARQUES;
+
+
+  procedure CHANGER_SELECTION ( TEH :TE_HDL; C :CONTEXTE; NS, NE :NATURAL ) is					--| PASSER A LA SELECTION NS .. NE ; L'ECRAN
+    TER			  : TE_REC		  renames TEH.all.all.E;				--| CHANGE PAR DIFFERENCE
+    OS			  : constant NATURAL	  := TER.SEL_START;
+    OE			  : constant NATURAL	  := TER.SEL_END;
+
+    procedure ENTRE ( P, Q :NATURAL ) is
     begin
-      START_PT.V :=  START_PT.V + TER.FONT_ASCENT;							--| SE PLACER SUR LA LIGNE DE BASE
-      MOVE_TO( START_PT );
-  
-      while  IC < SEL_END  loop									--| POUR TOUS LES CARACTERES AVANT POS_END
-        if  IC >= POSDEBUTLIGNESUIVANTE  then
-	START_PT.V := START_PT.V + TER.LINE_HEIGHT;							--| LIGNE SUIVANTE
-	MOVE_TO( (V=> START_PT.V, H=> TER.DEST_RECT.TOP_LEFT.H) );						--| RETOUR EN DEBUT DE LIGNE SUIVANTE
-	LINESTART := LINESTART + 1;
-	ILSS := ILSS + 1;										--| DEBUT DE LA LIGNE SUIVANTE (EVENTUELLE)
-	if  LINESTART = TER.NLINES  then
-	  POSDEBUTLIGNESUIVANTE := TER.H_TEXT.all.all.E;
-	else
-	  POSDEBUTLIGNESUIVANTE := TEH.all.all.T( ILSS );
-	end if;
+      if P < Q then
+        INVERSER_PLAGE( TEH, C, P, Q );
+      else
+        INVERSER_PLAGE( TEH, C, Q, P );
+      end if;
+    end ENTRE;
+
+  begin
+    if TER.ACTIVE then
+      if OS = OE then
+        if TER.CARET_STATE then
+          INVERSER_TRAIT( TEH, C );
+          TER.CARET_STATE := FALSE;
         end if;
-        DRAW_CHAR( TER.H_TEXT.all.all.T( IC +1 ) );
-        IC:= IC + 1;
-      end loop;
-    end;
-  
-    SET_CLIP   ( CLIP_SAVE );										--| RESTITUER L'ANCIEN CLIP ET DETRUIRE LA SAUVEGARDE
-    DISPOSE_RGN( CLIP_SAVE );
-
-  end	DO_DISPLAY;
-	----------
-
-
-				----------
-procedure				TE_DO_TEXT		( TEH	   :TE_HDL;
-							  SEL_START,
-							  SEL_END    :INSERT_POS;
-							  COMMANDE   :TEDTCMD;
-							  CUR_PORT   :out GRAF_PORT;
-							  SEL_POS    :out INSERT_POS
-							)
-				----------
-  is
-    TER		: TE_REC		renames TEH.all.all.E;
-    SAVE_PORT	: GRAF_PORT	:= GET_PORT;
-
-  begin
-    SET_PORT( TER.IN_PORT );
-    CUR_PORT := TER.IN_PORT;
-    SEL_POS	:= 0;
-    if  COMMANDE = HIT_TEST  then
-      SEL_POS := INSERTPOS_TOUCHEE( TEH );
-
-    elsif COMMANDE = HILIGHT then
-      DO_RANGE( TEH, SEL_START, SEL_END, TRUE );
-
-    elsif COMMANDE = DISPLAY_TEXT then
-      DO_RANGE  ( TEH, TER.SEL_START, TER.SEL_END, TRUE );							--| ENLEVER L'EXERGUE S'IL Y A UNE ZONE DE SELECTION (QUI PEUT SE DEPLACER)
-      DO_RANGE  ( TEH, SEL_START, SEL_END, FALSE);							--| EFFACER LA ZONE DES CARACTERES
-      DO_DISPLAY( TEH, SEL_START, SEL_END);								--| REAFFICHER
-      DO_RANGE  ( TEH, TER.SEL_START, TER.SEL_END, TRUE );							--| REMETTRE L'EXERGUE
-
-    elsif COMMANDE = POS_FOR_CARET then
-      MOVE_TO( TOP_LEFT_CHAR( TEH, TER.SEL_START ) );							--| METTRE LA PLUME A LA POSITION POUR TRACER LE TRAIT D'INSERITION
+        INVERSER_PLAGE( TEH, C, NS, NE );
+      elsif NS = NE then
+        INVERSER_PLAGE( TEH, C, OS, OE );
+      else
+        ENTRE( OS, NS );
+        ENTRE( OE, NE );
+      end if;
     end if;
-    SET_PORT( SAVE_PORT );
+    TER.SEL_START := NS;
+    TER.SEL_END   := NE;
+    if NS = NE then
+      MONTRER_MARQUES( TEH, C );
+    end if;
+  end CHANGER_SELECTION;
 
-  end	TE_DO_TEXT;
-	----------
+
+  procedure REMPLACER ( TEH :TE_HDL; A, B :NATURAL; TEXTE :STRING; NS, NE :NATURAL ) is				--| LE TEXTE A .. B REMPLACE PAR TEXTE, PUIS
+    C			  : CONTEXTE;								--| LA SELECTION NS .. NE (TE_KEY, TE_CUT, TE_PASTE, TE_DELETE,
+  begin												--| TE_INSERT)
+    ENTRER( TEH, C );
+    CACHER_MARQUES( TEH, C );
+    declare
+      ON			  : constant POSITIVE	  := TEH.all.all.E.NLINES;
+      ANCIENNES		  : DEBUTS( 1 .. ON + 1 );							--| LES DEBUTS DE LIGNE D'AVANT
+      L			  : constant NATURAL	  := TEXTE'LENGTH;
+      OLD_E		  : constant NATURAL	  := TEH.all.all.E.H_TEXT.all.all.E;
+      NEW_E		  : constant NATURAL	  := OLD_E - ( B - A ) + L;
+      DELTA_L		  : constant INTEGER	  := L - ( B - A );
+      BN			  : constant NATURAL	  := A + L;					--| LA FIN DU TEXTE NOUVEAU
+      PHYS		  : constant NATURAL	  := STRS.GET_HANDLE_SIZE( TEH.all.all.E.H_TEXT );
+      NN			  : POSITIVE;
+      PREMIERE		  : POSITIVE;
+      DERNIERE		  : NATURAL;
+    begin
+      for I in ANCIENNES'RANGE loop
+        ANCIENNES( I ) := TEH.all.all.T( I );
+      end loop;
+      if PHYS < NEW_E or else PHYS > NEW_E + 1024 then							--| TROP PETIT, OU EXCESSIVEMENT GRAND
+        RETAILLER_TEXTE( TEH, NEW_E + 256 );
+      end if;
+      declare
+        TT		  : STRS.TABLE_ELEMENTS	  renames TEH.all.all.E.H_TEXT.all.all.T;
+      begin
+        TT( A + L + 1 .. NEW_E ) := TT( B + 1 .. OLD_E );							--| LA SUITE A SA NOUVELLE PLACE
+        TT( A + 1 .. A + L )	   := STRS.TABLE_ELEMENTS( TEXTE );						--| PUIS LE TEXTE NOUVEAU
+      end;
+      TEH.all.all.E.H_TEXT.all.all.E := NEW_E;
+      TEH.all.all.E.TE_LENGTH	       := NEW_E;
+      CALCULER_LIGNES( TEH, C );
+      NN := TEH.all.all.E.NLINES;
+      PREMIERE := 1;										--| LES LIGNES D'AVANT LE CHANGEMENT, INTACTES
+      while PREMIERE <= NN and then PREMIERE <= ON and then TEH.all.all.T( PREMIERE + 1 ) <= A
+            and then TEH.all.all.T( PREMIERE ) = ANCIENNES( PREMIERE )
+            and then TEH.all.all.T( PREMIERE + 1 ) = ANCIENNES( PREMIERE + 1 ) loop
+        PREMIERE := PREMIERE + 1;
+      end loop;
+      if NN = ON then										--| LES LIGNES D'APRES, INTACTES ET A LEUR PLACE
+        DERNIERE := NN;
+        while DERNIERE >= PREMIERE and then TEH.all.all.T( DERNIERE ) >= BN
+              and then TEH.all.all.T( DERNIERE ) = ANCIENNES( DERNIERE ) + DELTA_L
+              and then TEH.all.all.T( DERNIERE + 1 ) = ANCIENNES( DERNIERE + 1 ) + DELTA_L loop
+          DERNIERE := DERNIERE - 1;
+        end loop;
+      elsif NN > ON then										--| LE NOMBRE DE LIGNES A CHANGE : TOUT CE QUI SUIT A BOUGE
+        DERNIERE := NN;
+      else
+        DERNIERE := ON;										--| LES LIGNES EN TROP SONT EFFACEES
+      end if;
+      if DERNIERE >= PREMIERE then
+        TRACER_LIGNES( TEH, C, PREMIERE, DERNIERE );
+      end if;
+    end;
+    TEH.all.all.E.SEL_START := NS;
+    TEH.all.all.E.SEL_END   := NE;
+    MONTRER_MARQUES( TEH, C );
+    SORTIR( TEH, C );
+  end REMPLACER;
 
 
-				---------------
-	procedure			CALL_TE_DO_TEXT		( TEH		:TE_HDL;
-							SEL_START, SEL_END	:INSERT_POS;
-							COMMANDE		:TEDTCMD;
-							CUR_PORT		:out GRAF_PORT;
-							SEL_POS		:out INSERT_POS )
-				---------------
-  is
-    procedure TE_DO_TEXT ( TEH :TE_HDL; SEL_START, SEL_END :INSERT_POS; COMMANDE :TEDTCMD;
-			CUR_PORT :out GRAF_PORT; SEL_POS :out INSERT_POS);
-    pragma INTERFACE( ADA, TE_DO_TEXT );
-    for TE_DO_TEXT use at TE_DO_TEXT_HOOK;
+  procedure COPIER ( TEH :TE_HDL ) is									--| LA SELECTION DANS LE TESCRAP
+    SS			  : constant NATURAL	  := TEH.all.all.E.SEL_START;
+    SE			  : constant NATURAL	  := TEH.all.all.E.SEL_END;
+    L			  : constant NATURAL	  := SE - SS;
   begin
-    TE_DO_TEXT( TEH, SEL_START, SEL_END, COMMANDE, CUR_PORT, SEL_POS );
-
-  end	CALL_TE_DO_TEXT;
-	---------------
-
-
-				------------------
-procedure				POS_ET_TRACE_CARET		( TEH :TE_HDL )
-				------------------
-is
-  TER			: TE_REC		renames TEH.all.all.E;
-  INUTILE_1		: INSERT_POS	:= 0;
-  INUTILE_2		: GRAF_PORT;	
-  INUTILE_3		: INSERT_POS;
-  SAVE_PORT		: GRAF_PORT	:= GET_PORT;
-  CARET_RECT		: RECT		:= ( (0, 0), (H=> 1, V=> TER.LINE_HEIGHT) );
-  procedure CARET_HOOK( TEH :TE_HDL; RECTTIRET :RECT );
-  pragma INTERFACE( ADA, CARET_HOOK );
-  for CARET_HOOK use at TER.CARET_HOOK;
-  
-begin
-  CALL_TE_DO_TEXT( TEH, INUTILE_1, INUTILE_1, POS_FOR_CARET, INUTILE_2, INUTILE_3 );				--| PLACER LA PLUME POUR LE TRACE DU TRAIT D'INSERTION
-  SET_PORT  ( TER.IN_PORT );										--| SAUVER LE PORT COURANT ET PASSER AU PORT DU TEXTE
-  CARET_HOOK( TEH, CARET_RECT );									--| TRACER LE TRAIT
-  SET_PORT  ( SAVE_PORT );										--| RESTITUER LE PORT ANTERIEUR
-
-end	POS_ET_TRACE_CARET;
-	------------------
+    if STRS.GET_HANDLE_SIZE( TE_SCRAP ) < L or else STRS.GET_HANDLE_SIZE( TE_SCRAP ) > L + 1024 then
+      STRS.SET_HANDLE_SIZE( TE_SCRAP, L + 256 );								--| (LA TAILLE PHYSIQUE : C'ETAIT LA LONGUEUR LOGIQUE)
+    end if;
+    TE_SCRAP.all.all.T( 1 .. L ) := TEH.all.all.E.H_TEXT.all.all.T( SS + 1 .. SE );
+    TE_SCRAP.all.all.E := L;
+  end COPIER;
 
 
-			--  I N I T I A L I S A T I O N   E T   A L L O C A T I O N
 
-   
-				------
-	function			TE_NEW		( DEST_RECT, VIEW_RECT :RECT ) return TE_HDL
-				------
+                              --  I N I T I A L I S A T I O N   E T   A L L O C A T I O N
+
+
+                                        ------
+          function			TE_NEW		( DEST_RECT, VIEW_RECT :RECT ) return TE_HDL
+                                        ------
   is
-    TEH		: TE_HDL		:= TE_RECS.NEW_HANDLE( 256 );
-    FI		: FONT_INFO	:= GET_FONT_INFO;
-    PSTATE	: PEN_STATE	:= GET_PEN_STATE;	
+    TEXTE		: constant STRING_HDL := STRS.NEW_HANDLE ( 128 );						--| LOT 6G : ALLOUE AVANT L'AGREGAT (UNE ALLOCATION PEUT DEPLACER
+    TEH		: constant TE_HDL	  := TE_RECS.NEW_HANDLE( 64 );					--| LE BLOC DE L'EDITEUR PENDANT QU'ON L'ECRIT)
+    FI		: constant FONT_INFO  := GET_FONT_INFO;
+    PORT		: constant GRAF_PORT  := GET_PORT;
   begin
+    TEXTE.all.all.E := 0;
     TEH.all.all.E :=	(
-		DEST_RECT		=> DEST_RECT,
-		VIEW_RECT		=> VIEW_RECT,
-		SEL_RECT		=> ((0,0),(0,0)),
-		LINE_HEIGHT	=> FI.ASCENT + FI.DESCENT,
-		FONT_ASCENT	=> FI.ASCENT + FI.LEADING,
-		SEL_POINT		=> (0,0),
-		SEL_START		=> 1,
-		SEL_END		=> 1,
-		WORD_BREAK	=> DEFAULT_WORD_BREAK'ADDRESS,
-		CLICK_LOOP	=> NULL_ADDRESS,
-		CLICK_TIME	=> CALENDAR.CLOCK,
-		CLICK_LOC		=> 0,
-		CARET_TIME	=> 0.2,								--| TRAIT D'INSERTION NON OCCUPE PAR UN _TECLICK OU UN _TEKEY
-		CARET_STATE	=> FALSE,								--| TRAIT D'INSERTION ETEINT
-		CARET_BUSY	=> FALSE,								--| TRAIT D'INSERTION CHANGEANT (NON IMMOBILISE)
-		ACTIVE		=> FALSE,
-		TE_LENGTH		=> 0,
-		JUST		=> LEFT_JUST,
-		H_TEXT		=> STRS.NEW_HANDLE ( 128 ),
-		RECAL_BACK	=> -1,
-		RECAL_LINES	=> 0,
-		CLICK_STUFF	=> 0,
-		CR_ONLY		=> 0,								--| TEXTE CONTRAINT PAR DEFAUT
-		TX_FONT		=> GLOBALES.GLOBS ( GADR( CUR_TSK ) ).all.THE_PORT.all.all.O.TX_FONT,
-		TX_FACE		=> GLOBALES.GLOBS ( GADR( CUR_TSK ) ).all.THE_PORT.all.all.O.TX_FACE,
-		TX_MODE		=> PSTATE.PN_MODE,
-		TX_SIZE		=> GLOBALES.GLOBS ( GADR( CUR_TSK ) ).all.THE_PORT.all.all.O.TX_SIZE,
-		IN_PORT		=> GET_PORT,
-		HIGH_HOOK		=> DEFAULT_HIGH_HOOK'ADDRESS,
-		CARET_HOOK	=> DEFAULT_CARET_HOOK'ADDRESS,
-		NLINES		=> 1								--| TOUJOURS 1 LIGNE (EVENTUELLEMENT VIDE)
-		);
-  TEH.all.all.E.H_TEXT.all.all.E := 0;
-  TEH.all.all.T( 1 ) := 0;										--| LA PREMIERE LIGNE COMMENCE TOUJOURS AU TRAIT D'INSERTION 0
-  return TEH;
+                    DEST_RECT		=> DEST_RECT,
+                    VIEW_RECT		=> VIEW_RECT,
+                    SEL_RECT		=> ((0,0),(0,0)),
+                    LINE_HEIGHT	=> FI.ASCENT + FI.DESCENT + FI.LEADING,					--| LOT 6G : L'INTERLIGNE COMPTE (LES JAMBAGES D'UNE LIGNE ETAIENT
+                    FONT_ASCENT	=> FI.ASCENT + FI.LEADING,						--| RECOUVERTS PAR LA SUIVANTE) ; LA BASE RESTE OU ELLE ETAIT
+                    SEL_POINT		=> (0,0),
+                    SEL_START		=> 0,								--| LOT 6G : 0 (C'ETAIT 1, AU-DELA DU TEXTE VIDE)
+                    SEL_END		=> 0,
+                    WORD_BREAK	=> DEFAULT_WORD_BREAK'ADDRESS,
+                    CLICK_LOOP	=> NULL_ADDRESS,
+                    CLICK_TIME	=> CALENDAR.CLOCK,
+                    CLICK_LOC		=> -1,								--| LOT 6G : PAS DE CLIC PRECEDENT (LE PREMIER CLIC ETAIT DOUBLE)
+                    CARET_TIME	=> 0.2,
+                    CARET_STATE	=> FALSE,								--| TRAIT D'INSERTION ETEINT
+                    CARET_BUSY	=> FALSE,
+                    ACTIVE		=> FALSE,
+                    TE_LENGTH		=> 0,
+                    JUST		=> LEFT_JUST,
+                    H_TEXT		=> TEXTE,
+                    RECAL_BACK	=> -1,
+                    RECAL_LINES	=> 0,
+                    CLICK_STUFF	=> 0,
+                    CR_ONLY		=> 0,								--| TEXTE REPLIE AU DEST_RECT PAR DEFAUT
+                    TX_FONT		=> PORT.all.all.O.TX_FONT,
+                    TX_FACE		=> PORT.all.all.O.TX_FACE,
+                    TX_MODE		=> PORT.all.all.O.TX_MODE,						--| LOT 6G : LE MODE DU TEXTE (C'ETAIT CELUI DE LA PLUME)
+                    TX_SIZE		=> PORT.all.all.O.TX_SIZE,
+                    IN_PORT		=> PORT,
+                    HIGH_HOOK		=> DEFAULT_HIGH_HOOK'ADDRESS,
+                    CARET_HOOK	=> DEFAULT_CARET_HOOK'ADDRESS,
+                    NLINES		=> 1								--| TOUJOURS 1 LIGNE (EVENTUELLEMENT VIDE)
+                    );
+    TEH.all.all.T( 1 ) := 0;										--| LA PREMIERE LIGNE COMMENCE TOUJOURS EN 0
+    TEH.all.all.T( 2 ) := 0;										--| ET LE TEXTE FINIT EN 0
+    return TEH;
 
-end	TE_NEW;
-	------
+  end	TE_NEW;
+          ------
 
 
-				----------
-	procedure			TE_DISPOSE		( HTE :in out TE_HDL )
-				----------
+                                        ----------
+          procedure			TE_DISPOSE		( HTE :in out TE_HDL )
+                                        ----------
   is
     use TE_RECS;
-  begin 
-    if  HTE /= null  then
-      TE_RECS.DISPOS_HANDLE( HTE );
+  begin
+    if  HTE /= null	 then
+      if GLOBALES.GLOBS( GADR( CUR_TSK ) ).all.ACTIVE_TE_HDL = HTE then					--| LOT 6G : PLUS D'EDITEUR ACTIF DETRUIT
+        GLOBALES.GLOBS( GADR( CUR_TSK ) ).all.ACTIVE_TE_HDL := null;
+      end if;
+      TE_RECS.DISPOS_HANDLE( HTE );									--| LE TEXTE N'EST PAS DETRUIT : IL PEUT ETRE PARTAGE (DIALOGUES)
     end if;
 
   end	TE_DISPOSE;
-	----------
+          ----------
 
 
-   
 
-		--  ACCES AU TEXTE D'UN ENREGISTREMENT D'EDITION
 
-				-----------
-	procedure			TE_SET_TEXT	( TEXT :STRING_HDL; HTE :in out TE_HDL )
-				-----------
+                    --  ACCES AU TEXTE D'UN ENREGISTREMENT D'EDITION
+
+                                        -----------
+          procedure			TE_SET_TEXT	( TEXT :STRING_HDL; HTE :in out TE_HDL )
+                                        -----------
   is
-    TER		: TE_REC		renames HTE.all.all.E;
-    NEW_L		: INSERT_POS	:= TEXT.all.all.E;
+    C		: CONTEXTE;
+    H		: STRING_HDL	:= TEXT;
   begin
-    TER.H_TEXT    := TEXT;										--| REMPLACER LA POIGNEE TEXTE (PAS DE DISPOSE DE L'ANCIENNE)
-    TER.SEL_START := NEW_L;  TER.SEL_END := NEW_L;							--| POSITIONNER LES LIMITES DE SELECTION EN FIN DE TEXTE
-    TER.TE_LENGTH := NEW_L;										--| INDIQUER LA LONGUEUR DE TEXTE
-    TE_CAL_TEXT( HTE );										--| CALCULER LES DEBUTS DE LIGNE
+    if STRS."="( H, null ) then									--| LOT 6G : LA POIGNEE NULLE (NEW_STRING D'UNE CHAINE VIDE) EST
+      H := STRS.NEW_HANDLE( 16 );									--| UN TEXTE VIDE (CONSTRAINT_ERROR)
+      H.all.all.E := 0;
+    end if;
+    ENTRER( HTE, C );										--| LOT 6G : LA SELECTION AFFICHEE EST ETEINTE (ELLE RESTAIT, SUR UN
+    CACHER_MARQUES( HTE, C );										--| TEXTE QUI N'ETAIT PLUS LE BON)
+    SORTIR( HTE, C );
+    HTE.all.all.E.H_TEXT    := H;									--| LA POIGNEE TEXTE EST REMPLACEE (PARTAGEE, PAS RECOPIEE : LES
+    HTE.all.all.E.SEL_START := H.all.all.E;								--| DIALOGUES ECHANGENT AINSI LES TEXTES DE LEURS CHAMPS)
+    HTE.all.all.E.SEL_END   := H.all.all.E;								--| LE POINT D'INSERTION EN FIN DE TEXTE
+    HTE.all.all.E.TE_LENGTH := H.all.all.E;
+    ENTRER( HTE, C );
+    CALCULER_LIGNES( HTE, C );									--| LES LIGNES ; RIEN N'EST TRACE (TE_UPDATE LE FERA)
+    SORTIR( HTE, C );
 
   end	TE_SET_TEXT;
-	-----------
+          -----------
 
 
-				-----------
-	function			TE_GET_TEXT	( HTE :TE_HDL ) return STRING_HDL
+                                        -----------
+          function			TE_GET_TEXT	( HTE :TE_HDL ) return STRING_HDL
   is
     TER	: TE_REC	renames HTE.all.all.E;
   begin
     return TER.H_TEXT;
 
   end	TE_GET_TEXT;
-	-----------
+          -----------
 
 
-		--  POINT D'INSERTION ET ZONE DE SELECTION
+                    --  POINT D'INSERTION ET ZONE DE SELECTION
 
-				-------
-	procedure			TE_IDLE		( HTE :TE_HDL )
-				-------
+                                        -------
+          procedure			TE_IDLE		( HTE :TE_HDL )
+                                        -------
   is
   begin
     if HTE = null then return; end if;									--| CA NE DEVRAIT PAS ARRIVER MAIS PRUDENCE
@@ -978,9 +824,9 @@ end	TE_NEW;
       use CALENDAR;
       PRESENT		: CALENDAR.TIME	:= CALENDAR.CLOCK;
       INTERVALLE		: DURATION	:= PRESENT - CARET_DERN_MAJ;
-      TER			: TE_REC		renames HTE.all.all.E;
+      C			: CONTEXTE;
     begin
-      if  INTERVALLE > CARET_INTERVAL  then								--| TEMPS DE CLIGNOTER
+      if	INTERVALLE > CARET_INTERVAL  then								--| TEMPS DE CLIGNOTER
         if DRAW."="( EVENTS.GET_MOUSE, SOURIS_IMMOBILE ) then						--| SOURIS IMMOBILE DEPUIS LE CLIC : CACHER LE CURSEUR JUSQU'AU
           if OBSCURCIR_AU_REPOS then									--| PROCHAIN MOUVEMENT (IL MASQUAIT LE TRAIT, ET LE TRAIT TRACE
             DRAW.OBSCURE_CURSOR;									--| SOUS LUI ABIMAIT SA SAUVEGARDE)
@@ -990,393 +836,233 @@ end	TE_NEW;
           OBSCURCIR_AU_REPOS := FALSE;									--| LA SOURIS A BOUGE : LE CURSEUR RESTE VISIBLE
         end if;
         SOURIS_IMMOBILE := EVENTS.GET_MOUSE;
-  --| S'IL Y A UN POINT D'INSERTION, ET S'IL N'Y A PAS D'ARRET PAR LE DEROULEMENT D'UN MENU OU TRAIT D'INSERTION NON MOMENTANEMENT COUPE (POUR _TECLICK PAR EXEMPLE)
-        if  (TER.SEL_START = TER.SEL_END)  and then  not( GLOBALES.CARET_MENU_STOPPED or TER.CARET_BUSY)  then
-          POS_ET_TRACE_CARET( HTE );									--| INVERSER LE TRAIT D'INSERTION
-          TER.CARET_STATE := not TER.CARET_STATE;								--| INVERSER L'ETAT DU TRAIT
+												--| S'IL Y A UN POINT D'INSERTION DANS UN EDITEUR ACTIF (LOT 6G : UN EDITEUR INACTIF CLIGNOTAIT), ET S'IL N'Y A PAS
+												--| D'ARRET PAR LE DEROULEMENT D'UN MENU OU PAR UNE OPERATION EN COURS
+        if HTE.all.all.E.ACTIVE and then HTE.all.all.E.SEL_START = HTE.all.all.E.SEL_END
+           and then not( GLOBALES.CARET_MENU_STOPPED or HTE.all.all.E.CARET_BUSY ) then
+          ENTRER( HTE, C );
+          INVERSER_TRAIT( HTE, C );									--| INVERSER LE TRAIT D'INSERTION
+          HTE.all.all.E.CARET_STATE := not HTE.all.all.E.CARET_STATE;
+          SORTIR( HTE, C );
           CARET_DERN_MAJ  := PRESENT;
         end if;
       end if;
     end;
   end	TE_IDLE;
-	-------
-
+          -------
 
 
 --|#################################################################################################
---|	PROCEDURE TE_CLICK
-				--------
-	procedure			TE_CLICK			( PT     :POINT;
-							  EXTEND :BOOLEAN;
-							  TEH    :TE_HDL
-							)
-				--------
-  is
-    TER		: TE_REC		renames TEH.all.all.E;
-    TICS		: CALENDAR.TIME	:= CALENDAR.CLOCK;
-    ETENDMOT	: BOOLEAN		:= CALENDAR."-"(TICS , TER.CLICK_TIME) < EVENTS.GET_DBL_TIME;
-      
-    EXTINCTION_VOLONTAIRE	: BOOLEAN	:= FALSE;								--| (NON INITIALISE)
-    APRES_DEPART		: BOOLEAN;
-  
-    function CALL_WORD_BREAK( TEXTE :STRING_HDL; POSITION :INSERT_POS ) return BOOLEAN;
-    for CALL_WORD_BREAK use at TER.WORD_BREAK;
-    pragma INTERFACE ( ADA, CALL_WORD_BREAK );
-  
-  begin
-    TER.CLICK_TIME := EVENTS.TICK_COUNT;								--| INSTANT DU CLIQUE
-    TER.SEL_POINT := PT;										--| REPORTER LE POINT DE SELECTION SOURIS
-    declare
-      INS_POS		: INTEGER		:= INSERTPOS_TOUCHEE ( TEH );					--| POSITION DU TRAIT D'INSERTION CORRESPONDANT AU POINTE
-      OLDINS_POS, OLDSEL_START,
-      OLDSEL_END, DEBUTMODIF,
-      FINMODIF		: NATURAL;
+--|       PROCEDURE TE_CLICK
+                                        --------
+          procedure			TE_CLICK			( PT     :POINT;
+                                                                        EXTEND :BOOLEAN;
+                                                                        TEH    :TE_HDL
+                                                                      )
+                                        --------
+  is												--| LOT 6G : RECRITE. UNE ANCRE AS .. AE EST POSEE : LE POINT
+    C		: CONTEXTE;									--| CLIQUE (LE MOT AUTOUR POUR UN DOUBLE CLIC : MEME POSITION QUE
+    P, Q		: NATURAL;									--| LE CLIC PRECEDENT, DANS LE DELAI DU DOUBLE CLIC), OU POUR UN
+    AS, AE	: NATURAL;									--| CLIC ETENDU LE BOUT DE LA SELECTION LE PLUS LOIN DU POINT. LA
+    NS, NE	: NATURAL;									--| SELECTION VA DE L'ANCRE A LA POSITION DE LA SOURIS (AU MOT PRES
+    MOTS		: BOOLEAN;									--| APRES UN DOUBLE CLIC) TANT QUE LE BOUTON EST TENU ; CLICK_LOOP
+												--| PEUT ARRETER LE SUIVI. LE CLIC ETENDU AVANT LA SELECTION LA
+												--| REDUISAIT A RIEN, LES BORNES ETAIENT POSITIVE (0 : CONSTRAINT_ERROR)
+
+    procedure MOT_AUTOUR ( P :NATURAL; S, F :out NATURAL ) is						--| LE MOT DE LA POSITION P (OU LE CARACTERE QUI LA SUIT SI ELLE EST
+      E		: constant NATURAL := TEH.all.all.E.H_TEXT.all.all.E;					--| ENTRE DEUX CASSANTS)
+      X, Y	: NATURAL := P;
     begin
-      if  INS_POS < 0  then										--| PAS DE CARACTERE TOUCHE (HORS RECTANGLE DE TRACE), TERMINER
-        return;
+      while X > 0 and then not CASSANT( TEH, X - 1 ) loop
+        X := X - 1;
+      end loop;
+      while Y < E and then not CASSANT( TEH, Y ) loop
+        Y := Y + 1;
+      end loop;
+      if X = Y and Y < E then
+        Y := Y + 1;
       end if;
-      declare
-        SAVE_PORT		: GRAF_PORT	:= GET_PORT;
-      begin
-        SET_PORT( TER.IN_PORT );
-     
-        if  TER.SEL_START = TER.SEL_END  then								--| SI L'ON A UN POINT D'INSERTION
-	TER.CARET_BUSY := TRUE;									--| INDIQUER AU CARETBLINK QUE LE TRAIT EST MOMENTANEMENT IMMOBILISE
-	if TER.CARET_STATE then      									--| SI LE TRAIT EST ALLUME
-	  POS_ET_TRACE_CARET( TEH );									--| TRACER (ETEINDRE) LE TRAIT D'INSERTION
-	  TER.CARET_STATE := FALSE;									--| INDIQUER QUE LE TRAIT EST ETEINT
-	  EXTINCTION_VOLONTAIRE := TRUE;								--| ET QUE C'EST NOUS QUI L'AVONS ETEINT
-	end if;
-        end if;
- 
-     --|	TOUCHE MAJUSCULE NON ENFONCEE, PAS D'EXTENSION
-        if  not EXTEND  then										--| PAS D'EXTENSION DE SELECTION, PLACER LE POINT D'INSERTION
-	if  TER.SEL_START /= TER.SEL_END  then								--| IL Y A UNE SELECTION NON NULLE
-	  declare											--| EFFACER CETTE ZONE DE SELECTION
-	    INUTILE1	: GRAF_PORT;
-	    INUTILE2	: NATURAL;
-	  begin
-	    CALL_TE_DO_TEXT( TEH, TER.SEL_START, TER.SEL_END, HILIGHT, INUTILE1, INUTILE2 );
-	  end;
-	end if;
- 
-	TER.SEL_START:= INS_POS; TER.SEL_END:= INS_POS;							--| METTRE LES BORNES COMMUNE DE SELECTION NULL AVANT LE CARACTERE TOUCHE
- 
-	if ETENDMOT then										--| CHOIX MOT PAR MOT (PAR DOUBLE CLIC)
-	  while  TER.SEL_START > 0									--| LA BORNE D'ABORD : LE MOT AVANT LA POSITION 0
-		and then not CALL_WORD_BREAK( TER.H_TEXT, TER.SEL_START-1 ) loop				--| ETAIT DEMANDE (POSITION -1)
-	    TER.SEL_START := TER.SEL_START - 1;								--| RECULER LE SEL_START AU DEBUT DU MOT DOUBLE CLIQUE
-	  end loop;
+      S := X;
+      F := Y;
+    end MOT_AUTOUR;
 
-	  while  (not CALL_WORD_BREAK( TER.H_TEXT, TER.SEL_END ) )
-		and (TER.SEL_END < TER.H_TEXT.all.all.E) loop
-	    TER.SEL_END := TER.SEL_END + 1;								--| AVANCER LE SEL_END A LA FIN DU MOT DOUBLE CLIQUE
-	  end loop;
+    procedure CHOIX ( Q :NATURAL; S, F :out NATURAL ) is							--| LA SELECTION DE L'ANCRE A Q
+      X, Y	: NATURAL;
+    begin
+      if MOTS then
+        MOT_AUTOUR( Q, X, Y );
+      else
+        X := Q;
+        Y := Q;
+      end if;
+      if AS < X then S := AS; else S := X; end if;
+      if AE > Y then F := AE; else F := Y; end if;
+    end CHOIX;
 
-	  declare											--| METTRE LA ZONE DU MOT CHOISI EN EVIDENCE
-	    INUTILE1	: GRAF_PORT;
-	    INUTILE2	: NATURAL;
-	  begin
-	    CALL_TE_DO_TEXT( TEH, TER.SEL_START, TER.SEL_END, HILIGHT, INUTILE1, INUTILE2 );
-	  end;
-	end if;
-    
- --|	TOUCHE MAJUSCULE ENFONCEE, EXTENSION DE SELECTION
-        else											--| EXTENSION DE SELECTION (INITIALE OU PAR TIRAGE)
-	OLDSEL_START := TER.SEL_START; OLDSEL_END := TER.SEL_END;						--| MEMORISER LES DEBUTS ET FIN POUR LA MISE A JOUR DE LA SELECTION ETENDUE
-	if not ETENDMOT then									--| PAS D'EXTENSION MOT PAR MOT
-	  if INS_POS >= TER.SEL_START then								--| CLIQUE APRES LE DEBUT DE LA SELECTION EXISTANTE
-	    TER.SEL_END := INS_POS;
-	  else											--| CLIQUE AVANT LE DEBUT DE LA SELECTION ACTUELLE
-	    TER.SEL_END := TER.SEL_START;
-	    TER.SEL_START := INS_POS;									--| PIVOTER SUR LE DEBUT DE SELECTION
-	  end if;
-	else											--| EXTENSION FAITE MOT PAR MOT
-	  if INS_POS >= TER.SEL_START then								--| CLIQUE APRES LE DEBUT DE SELECTION
-	    TER.SEL_END := INS_POS;									--| METTRE LA FIN SUR LE CARACTERE TOUCHE
-	    while not(CALL_WORD_BREAK ( TER.H_TEXT, TER.SEL_END ))
-                  and (TER.SEL_END < TER.H_TEXT.all.all.E) loop
-	      TER.SEL_END := TER.SEL_END + 1;								--| LA PROLONGER JUSQU'A LA FIN D'UN MOT
-	    end loop;
-	  else											--| CLIQUE AVANT LE DEBUT DE SELECTION
-	    TER.SEL_END := TER.SEL_START;								--| METTRE LA FIN DE SELECTION SUR LE DEBUT
-	    TER.SEL_START := INS_POS;									--| METTRE LE DEBUT AU CARACTERE TOUCHE
-	    while  TER.SEL_START > 0
-		and then not CALL_WORD_BREAK( TER.H_TEXT, TER.SEL_START-1 ) loop
-	      TER.SEL_START := TER.SEL_START - 1;							--| PROLONGER JUSQU'AU DEBUT DU MOT
-	    end loop;
-	  end if;
-	end if;
- 
-	declare
-	  DEBUTEFFACE, FINEFFACE, DEBUTALLUME, FINALLUME: POSITIVE	:= 1;
-	begin
-	  if TER.SEL_END > OLDSEL_END then
-	    DEBUTALLUME := OLDSEL_END;
-	    FINALLUME := TER.SEL_END;
-	  elsif TER.SEL_END < OLDSEL_END then
-	    DEBUTEFFACE := TER.SEL_END;
-	    FINEFFACE := OLDSEL_END;
-	  end if;
-	  if TER.SEL_START < OLDSEL_START then
-	    DEBUTALLUME := TER.SEL_START;
-	    FINALLUME := OLDSEL_START;
-	  elsif TER.SEL_START > OLDSEL_START then
-	    DEBUTEFFACE := OLDSEL_START;
-	    FINEFFACE := TER.SEL_START;
-	  end if;
-    
-	  declare
-	    INUTILE1	: GRAF_PORT;
-	    INUTILE2	: NATURAL;
-	  begin
-	    if DEBUTEFFACE /= FINEFFACE then
-	      CALL_TE_DO_TEXT( TEH, DEBUTEFFACE, FINEFFACE, HILIGHT, INUTILE1, INUTILE2 );
-	    end if;
-	    if DEBUTALLUME /= FINALLUME then
-	      CALL_TE_DO_TEXT( TEH, DEBUTALLUME, FINALLUME, HILIGHT, INUTILE1, INUTILE2 );
-	    end if;
-	  end;
-	end;
-        end if;
- 
-     --|	SUIVRE LA SOURIS
-        OLDSEL_START := TER.SEL_START; OLDSEL_END := TER.SEL_END;						--| MEMORISER LES DEBUTS ET FIN POUR LE TIRAGE A LA SOURIS
-        APRES_DEPART := TRUE;										--| ON EST SUR LE DEBUT DE SELECTION, ON DIT QUE L'ON EST APRES OU SUR LE DEPART
-        loop
-	TER.SEL_POINT := EVENTS.GET_MOUSE;								--| PRENDRE LE LIEU DE LA SOURIS
-	TER.SEL_POINT := GLOBAL_TO_LOCAL( TER.SEL_POINT );						--| LE METTRE EN COORDONNEES LOCALES
-	OLDINS_POS    := INS_POS;
-	INS_POS       := INSERTPOS_TOUCHEE( TEH );							--| REPERER LA POSITION D'INSERTION SUR LAQUELLE ON EST
-	if INS_POS = -1 then									--| SI L'ON EST SORTI DU RECTANGLE
-	  INS_POS := OLDINS_POS;									--| ON RESTE SUR LA DERNIERE TOUCHEE
-	end if;
-    
-	if not(ETENDMOT) then									--| PAS DE CHOIX MOT PAR MOT
-	  DEBUTMODIF := OLDINS_POS;									--| ON SUPPOSE QUE LA SOURIS EST ALLEE VERS LA FIN DU TEXTE
-	  FINMODIF := INS_POS;
-	  if INS_POS < OLDINS_POS then								--| SI CE N'EST PAS LE CAS INVERSER LE DEBUT ET LA FIN
-	    DEBUTMODIF := INS_POS;
-	    FINMODIF := OLDINS_POS;
-	  end if;
+    function  BOUCLE return BOOLEAN is									--| LA ROUTINE CLICK_LOOP DE L'EDITEUR
+      function CLIC return BOOLEAN;
+      pragma INTERFACE( ADA, CLIC );
+      for CLIC use at TEH.all.all.E.CLICK_LOOP;
+    begin
+      return CLIC;
+    end BOUCLE;
 
-	  declare
-	    INUTILE1	: GRAF_PORT;
-	    INUTILE2	: NATURAL;
-	  begin											--| INVERSER LA ZONE MODIFIEE
-	    CALL_TE_DO_TEXT( TEH, DEBUTMODIF, FINMODIF, HILIGHT, INUTILE1, INUTILE2 );
-	  end;
-	  if INS_POS >= TER.SEL_START then								--| SI LA SOURIS EST APRES LE DEBUT DE SELECTION
-	    if  APRES_DEPART  then									--| SI L'ON ETAIT DEJA APRES LE DEBUT DE SELECTION
-	      TER.SEL_END := INS_POS;									--| REPLACER LA FIN DE SELECTION
-	    else											--| SI L'ON ETAIT AVANT LE DEBUT DE SELECTION
-	      if INS_POS <= TER.SEL_END then								--| ET L'ON EST AVANT OU SUR LA FIN DE LA SELECTION
-	        TER.SEL_START := INS_POS;
-	      else
-	        APRES_DEPART := TRUE;									--| INDIQUER QUE L'ON EST APRES OU SUR LE DEBUT DE SELECTION
-	        TER.SEL_END := INS_POS;								--| ET REPLACER LA FIN DE SELECTION
-	      end if;
-	    end if;
-	  else											--| LA SOURIS EST PASSEE AVANT LE SEL_START
-	    APRES_DEPART := FALSE;									--| INDIQUER QUE L'ON EST AVANT LE DEBUT DE SELECTION
-	    TER.SEL_START := INS_POS;									--| ET MODIFIER LE DEBUT DE SELECTION
-	  end if;
-	end if;
-    
-	if TER.CLICK_LOOP /= NULL_ADDRESS then
-	  declare
-	    function MY_CLICK_LOOP return BOOLEAN;
-	    for MY_CLICK_LOOP use at TER.CLICK_LOOP;
-	    pragma INTERFACE( ADA, MY_CLICK_LOOP );
-    
-	    RESULTATCLICKLOOP	: BOOLEAN;
-	  begin
-	    RESULTATCLICKLOOP := MY_CLICK_LOOP;								--| APPELER LA ROUTINE DE BOUCLE S'IL Y EN A UNE
-	  end;
-	end if;
-    
-	exit when not EVENTS.WAIT_MOUSE_UP;								--| CONTINUER SI LE BOUTON EST TOUJOURS PRESSE
-        end loop;
-        if EXTINCTION_VOLONTAIRE then									--| SI L'ON AVAIT UN POINT D'INSERTION QUE L'ON A ETEINT
-	if TER.SEL_END = TER.SEL_START then								--| SI L'ON A TOUJOURS UN POINT D'INSERTION
-	  POS_ET_TRACE_CARET( TEH ); TER.CARET_STATE := not TER.CARET_STATE;					--| TRACER (ALLUMER) LE TRAIT D'INSERTION, INDIQUER QUE LE TRAIT EST ALLUME
-	end if;
-        end if;
-        TER.CARET_BUSY := FALSE;									--| INDIQUER AU CARETBLINK QUE LE TRAIT PEUT A NOUVEAU CLIGNOTER	}
-        OBSCURCIR_AU_REPOS := TRUE;									--| LE CLIC EST FINI : CACHER LE CURSEUR SI LA SOURIS NE BOUGE
-        SOURIS_IMMOBILE    := EVENTS.GET_MOUSE;								--| PLUS D'ICI LE PROCHAIN CLIGNOTEMENT
-        SET_PORT( SAVE_PORT );
-      end;
-    end;
-  end	TE_CLICK;
-	--------
-
-
-				-------------
-  procedure			TE_SET_SELECT		( SEL_START,
-							  SEL_END	   :INSERT_POS;
-							  TEH	   :TE_HDL
-							)
-				-------------
-  is
-    TER			: TE_REC	renames TEH.all.all.E;
-    EXTINCTION_VOLONTAIRE	: BOOLEAN	:= FALSE;
   begin
-    if TER.ACTIVE then										--| SI LE TEXTE EST ACTIF
-      if TER.SEL_START /= TER.SEL_END then								--| S'IL Y A DEJA UNE SELECTION NON VIDE
-        declare
-	INUTILE1		: GRAF_PORT;
-	INUTILE2		: INSERT_POS;
-        begin											--| ETEINDRE LA SELECTION
-	CALL_TE_DO_TEXT( TEH, TER.SEL_START, TER.SEL_END, HILIGHT, INUTILE1, INUTILE2 ) ;
-        end;
-      else											--| S'IL N'Y A QU'UN TRAIT D'INSERTION
-        TER.CARET_BUSY := TRUE;									--| INDIQUER AU CARETBLINK QUE LE TRAIT EST MOMENTANEMENT IMMOBILISE
-        if TER.CARET_STATE then     									--| SI LE TRAIT EST ALLUME
-	POS_ET_TRACE_CARET( TEH );									--| TRACER (ETEINDRE) LE TRAIT D'INSERTION
-	TER.CARET_STATE := FALSE;									--| INDIQUER QUE LE TRAIT EST ETEINT	
-	EXTINCTION_VOLONTAIRE := TRUE;								--| ET QUE C'EST VOLONTAIRE
+    ENTRER( TEH, C );
+    TEH.all.all.E.SEL_POINT := PT;
+    P := POSITION_DU_POINT( TEH, C, PT );
+    declare
+      TER		: TE_REC	renames TEH.all.all.E;
+    begin
+      MOTS := TER.CLICK_LOC >= 0 and then INTEGER( TER.CLICK_LOC ) = P
+              and then CALENDAR."-"( CALENDAR.CLOCK, TER.CLICK_TIME ) < EVENTS.GET_DBL_TIME;
+      if EXTEND then
+        if P < TER.SEL_START then
+          AS := TER.SEL_END;
+        else
+          AS := TER.SEL_START;
         end if;
+        AE := AS;
+      elsif MOTS then
+        MOT_AUTOUR( P, AS, AE );
+      else
+        AS := P;
+        AE := P;
       end if;
-     
-      if SEL_START /= SEL_END then									--| S'IL Y A UNE NOUVELLE SELECTION NON VIDE
-        declare
-	INUTILE1	: GRAF_PORT;
-	INUTILE2	: INSERT_POS;
-        begin											--| ALLUMER LA NOUVELLE SELECTION
-	CALL_TE_DO_TEXT( TEH, SEL_START, SEL_END, HILIGHT, INUTILE1, INUTILE2 );
-        end;
+    end;
+    CHOIX( P, NS, NE );
+    CHANGER_SELECTION( TEH, C, NS, NE );
+
+    while EVENTS.WAIT_MOUSE_UP loop									--| SUIVRE LA SOURIS TANT QUE LE BOUTON EST TENU
+      TEH.all.all.E.SEL_POINT := GLOBAL_TO_LOCAL( EVENTS.GET_MOUSE );
+      Q := POSITION_DU_POINT( TEH, C, TEH.all.all.E.SEL_POINT );
+      CHOIX( Q, NS, NE );
+      if NS /= TEH.all.all.E.SEL_START or NE /= TEH.all.all.E.SEL_END then
+        CHANGER_SELECTION( TEH, C, NS, NE );
       end if;
+      if TEH.all.all.E.CLICK_LOOP /= NULL_ADDRESS then
+        exit when not BOUCLE;										--| FAUX : COMME SI LE BOUTON ETAIT RELACHE
+      end if;
+    end loop;
+
+    TEH.all.all.E.CLICK_TIME := CALENDAR.CLOCK;								--| POUR RECONNAITRE UN DOUBLE CLIC
+    if P > 32_767 then
+      TEH.all.all.E.CLICK_LOC := 32_767;
+    else
+      TEH.all.all.E.CLICK_LOC := SHORT( P );
     end if;
-      
-    TER.SEL_START := SEL_START; TER.SEL_END := SEL_END;							--| REMPLACER LES VALEURS DE DEBUT ET DE FIN DE LA SELECTION
-    if EXTINCTION_VOLONTAIRE then									--| SI L'ON AVAIT UN TRAIT D'INSERTION QUE L'ON A ETEINT
-      if TER.SEL_END = TER.SEL_START then								--| SI L'ON A TOUJOURS UN TRAIT D'INSERTION
-        POS_ET_TRACE_CARET( TEH );									--| TRACER (ALLUMER) LE TRAIT D'INSERTION
-        TER.CARET_STATE:= not( TER.CARET_STATE );								--| INDIQUER QUE LE TRAIT EST ALLUME
-      end if;	
+    OBSCURCIR_AU_REPOS := TRUE;									--| LE CLIC EST FINI : CACHER LE CURSEUR SI LA SOURIS NE BOUGE
+    SOURIS_IMMOBILE	   := EVENTS.GET_MOUSE;								--| PLUS D'ICI LE PROCHAIN CLIGNOTEMENT
+    SORTIR( TEH, C );
+  end	TE_CLICK;
+          --------
+
+
+                                        -------------
+  procedure			TE_SET_SELECT		( SEL_START,
+                                                                        SEL_END	   :INSERT_POS;
+                                                                        TEH	   :TE_HDL
+                                                                      )
+                                        -------------
+  is
+    E		: constant NATURAL := TEH.all.all.E.H_TEXT.all.all.E;					--| LOT 6G : LES BORNES SONT RAMENEES AU TEXTE ET MISES DANS L'ORDRE
+    S		: NATURAL	         := SEL_START;
+    F		: NATURAL	         := SEL_END;
+    C		: CONTEXTE;
+  begin
+    if S > E then S := E; end if;
+    if F > E then F := E; end if;
+    if S > F then
+      S := F;
+      F := SEL_START;
+      if F > E then F := E; end if;
     end if;
-    TER.CARET_BUSY := FALSE;										--| INDIQUER AU CARETBLINK QUE LE TRAIT PEUT A NOUVEAU CLIGNOTER
+    ENTRER( TEH, C );
+    CHANGER_SELECTION( TEH, C, S, F );
+    SORTIR( TEH, C );
 
   end	TE_SET_SELECT;
-	-------------
+          -------------
 
 
-				-----------
-	procedure 		TE_ACTIVATE		( TEH :TE_HDL )
-				-----------
+                                        -----------
+          procedure			TE_ACTIVATE		( TEH :TE_HDL )
+                                        -----------
   is
-    TER	: TE_REC	renames TEH.all.all.E;
+    C	: CONTEXTE;
   begin
-    if not TER.ACTIVE then										--| SI LE TEXTE N'EST PAS DEJA ACTIVE
+    if not TEH.all.all.E.ACTIVE then									--| SI LE TEXTE N'EST PAS DEJA ACTIVE
       GLOBALES.GLOBS ( GADR( CUR_TSK ) ).all.ACTIVE_TE_HDL := TEH;
-      TER.ACTIVE := TRUE; 										--| ACTIVER LE TE_REC
+      TEH.all.all.E.ACTIVE := TRUE;									--| ACTIVER LE TE_REC
       OBSCURCIR_AU_REPOS := TRUE;									--| DE MEME A L'ACTIVATION (NOUVEAU DOSSIER : NOM EN EDITION)
       SOURIS_IMMOBILE    := EVENTS.GET_MOUSE;
-      if TER.SEL_START = TER.SEL_END then								--| SI LA SELECTION EST VIDE
-        POS_ET_TRACE_CARET ( TEH );									--| TRACER LE TRAIT D'INSERTION
-        TER.CARET_STATE := not(TER.CARET_STATE);								--| INDIQUER QUE LE TRAIT EST TRACE
-      else
-        declare
-	INUTILE1	: GRAF_PORT;
-	INUTILE2	: INSERT_POS;
-        begin											--| SI LA SELECTION EST NON VIDE, L'INVERSER
-	CALL_TE_DO_TEXT( TEH, TER.SEL_START, TER.SEL_END, HILIGHT, INUTILE1, INUTILE2 );
-        end;
-      end if;
+      ENTRER( TEH, C );
+      MONTRER_MARQUES( TEH, C );									--| LA SELECTION, OU LE TRAIT D'INSERTION
+      SORTIR( TEH, C );
     end if;
 
   end	TE_ACTIVATE;
-	-----------
+          -----------
 
 
-				-------------
-	procedure			TE_DEACTIVATE		( TEH :TE_HDL )
-				-------------
+                                        -------------
+          procedure			TE_DEACTIVATE		( TEH :TE_HDL )
+                                        -------------
 is
-  TER	: TE_REC	renames TEH.all.all.E;
+  C	: CONTEXTE;
 begin
-  if TER.ACTIVE then										--| SI LE TEXTE EST ACTIF
-    GLOBALES.GLOBS( GADR( CUR_TSK ) ).all.ACTIVE_TE_HDL := null;
-    TER.ACTIVE:= FALSE;
-    if TER.SEL_START = TER.SEL_END then									--| SI LA SELECTION EST VIDE
-      if TER.CARET_STATE then										--| SI LE TRAIT EST ALLUME
-        POS_ET_TRACE_CARET( TEH );									--| TRACER (ETEINDRE) LE TRAIT D'INSERTION
-        TER.CARET_STATE := FALSE;									--| INDIQUER QUE LE TRAIT EST ETEINT
-      end if;
-    else
-      declare
-        INUTILE1	: GRAF_PORT;
-        INUTILE2	: INSERT_POS;
-      begin											--| SI LA SELECTION EST NON VIDE, L'INVERSER (L'ETEINDRE)
-        CALL_TE_DO_TEXT( TEH, TER.SEL_START, TER.SEL_END, HILIGHT, INUTILE1, INUTILE2 );
-      end;
+  if TEH.all.all.E.ACTIVE then									--| SI LE TEXTE EST ACTIF
+    ENTRER( TEH, C );
+    CACHER_MARQUES( TEH, C );										--| ETEINDRE LA SELECTION, OU LE TRAIT
+    SORTIR( TEH, C );
+    TEH.all.all.E.ACTIVE := FALSE;
+    if GLOBALES.GLOBS( GADR( CUR_TSK ) ).all.ACTIVE_TE_HDL = TEH then						--| LOT 6G : SEULEMENT S'IL ETAIT L'EDITEUR ACTIF DE LA TACHE
+      GLOBALES.GLOBS( GADR( CUR_TSK ) ).all.ACTIVE_TE_HDL := null;
     end if;
   end if;
 
 end	TE_DEACTIVATE;
-	-------------
+          -------------
 
 
 
-					--  E D I T I O N
+                                                  --  E D I T I O N
 
 
-				-----------------
-	procedure			SCROL_BAS_DU_TEXT		( TEH :TE_HDL; LINESTART :POSITIVE )
-				-----------------
-  is
-    TER			: TE_REC		renames TEH.all.all.E;
-    BILANLIGNESAJOUTEES	: NATURAL		:= NATURAL( TER.RECAL_LINES );
-  begin
-    if (BILANLIGNESAJOUTEES /= 0) and (LINESTART < TER.NLINES) then						--| IL Y A UN BILAN SUPPRESSION/AJOUT DE RETOURS ET LA LIGNE DE DEBUT NEST AVANT CELLE DE FIN
-      declare
-        SCROLRGNUPD		: RGN_HDL	:= NEW_RGN;
-        RECTSCROLE		: RECT	:= (
-		(V=> TER.DEST_RECT.TOP_LEFT.V + SHORT(LINESTART)*TER.LINE_HEIGHT,
-		 H=> TER.DEST_RECT.TOP_LEFT.H),
-		(V=> TER.VIEW_RECT.BOT_RIGHT.V,
-		 H=> TER.DEST_RECT.BOT_RIGHT.H)	);
-      begin
-        if RECTSCROLE.BOT_RIGHT.H <= RECTSCROLE.TOP_LEFT.V then 
-	return;
-        end if;
-        RECT_RGN( SCROLRGNUPD, RECTSCROLE );								--| RGN_HDL DE MISE A JOUR DU TEXTE
-        DRAW.SCROLL_RECT( RECTSCROLE, 0, SHORT(BILANLIGNESAJOUTEES)*TER.LINE_HEIGHT, SCROLRGNUPD );			--| DECALER LE RECTANGLE DE TEXTE D'UNE LIGNE VERS LE BAS
-        DISPOSE_RGN     ( SCROLRGNUPD );								--| LIBERER LA REGION DE MISE A JOUR
-      end;
-    end if;
-
-  end	SCROL_BAS_DU_TEXT;
-	-----------------
-
-
-				------
-	procedure			TE_KEY		( KEY :CHAR; TEH :in out TE_HDL )
-				------
+                                        ------
+          procedure			TE_KEY		( KEY :CHAR; TEH :in out TE_HDL )
+                                        ------
   is
     FLECHEGAUCHE	: CHAR		renames ASCII.FS;							--| CODES DES FLECHES DU CLAVIER MACINTOSH : 28 A 31, COMME LES
     FLECHEDROITE	: CHAR		renames ASCII.GS;							--| DONNE LE PILOTE X11 (C'ETAIT DC1 A DC4 : LES FLECHES ETAIENT
-    FLECHEHAUT		: CHAR		renames ASCII.RS;						--| INSEREES COMME DES CARACTERES)
-    FLECHEBAS		: CHAR		renames ASCII.US;
-    TER			: TE_REC		renames TEH.all.all.E;
-    LONGINSEREE		: NATURAL;
-    LINESTART		: POSITIVE;
-    POS_START, POS_END	: NATURAL;
-    EXTINCTION_VOLONTAIRE	: BOOLEAN	:= FALSE;								--| (NON INITIALISE : LE TRAIT POUVAIT ETRE INVERSE A TORT)
-    ETAT_TE		: MEMORY.HDL_ATTRS;								--| ETAT DE LA POIGNEE DU TE_REC A L'ENTREE
-    SS			: INSERT_POS	renames TER.SEL_START;
-    SE			: INSERT_POS	renames TER.SEL_END;
-  --| - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    FLECHEHAUT	: CHAR		renames ASCII.RS;							--| INSEREES COMME DES CARACTERES)
+    FLECHEBAS	: CHAR		renames ASCII.US;
+    SS		: constant NATURAL	:= TEH.all.all.E.SEL_START;
+    SE		: constant NATURAL	:= TEH.all.all.E.SEL_END;
+    LONGUEUR	: constant NATURAL	:= TEH.all.all.E.H_TEXT.all.all.E;
+    C		: CONTEXTE;
+												--| - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   procedure COMMANDE_FLECHE ( VERTIC, DIMINUE : BOOLEAN ) is						--| FLECHES GAUCHE ET DROITE : SANS MAJUSCULE, REDUIRE UNE
     NS			: INSERT_POS	:= SS;							--| SELECTION A SON BORD OU DEPLACER LE POINT D'INSERTION ;
-    NE			: INSERT_POS	:= SE;							--| AVEC MAJUSCULE, DEPLACER LA FIN DE SELECTION. LA NOUVELLE
-    LONGUEUR		: INSERT_POS	:= TER.H_TEXT.all.all.E;					--| SELECTION EST CALCULEE A PART : TE_SET_SELECT DOIT EFFACER
-  begin												--| L'ANCIENNE (LA DROITE POUVAIT METTRE SS APRES SE)
+    NE			: INSERT_POS	:= SE;							--| AVEC MAJUSCULE, DEPLACER LA FIN DE SELECTION. LOT 6G : FLECHES
+    P			: NATURAL;								--| HAUT ET BAS : A LA MEME ABSCISSE SUR LA LIGNE D'AU-DESSUS OU
+    I			: POSITIVE;								--| D'AU-DESSOUS (DEPUIS LE DEBUT DE LA SELECTION, OU SA FIN) ; AU
+  begin												--| DEBUT DU TEXTE SUR LA PREMIERE, A SA FIN SUR LA DERNIERE
+    ENTRER( TEH, C );
     if VERTIC then
-      return;											--| UNE SEULE LIGNE DANS LES USAGES ACTUELS
-    end if;
-    if not GLOBALES.CUR_MODIFIERS( MAJUSCULE ) then
+      if DIMINUE then P := SS; else P := SE; end if;
+      I := LIGNE_DE( TEH, P );
+      if DIMINUE and I = 1 then
+        NS := 0;
+      elsif not DIMINUE and I = TEH.all.all.E.NLINES then
+        NS := LONGUEUR;
+      else
+        if DIMINUE then I := I - 1; else I := I + 1; end if;
+        NS := POSITION_DU_POINT( TEH, C, ( H => X_DE( TEH, C, P ),
+                                           V => BORNE( HAUT_DE( TEH, I ) + INTEGER( TEH.all.all.E.LINE_HEIGHT ) / 2 ) ) );
+      end if;
+      NE := NS;
+    elsif not GLOBALES.CUR_MODIFIERS( MAJUSCULE ) then
       if NS /= NE then
         if DIMINUE then NE := NS; else NS := NE; end if;
       elsif DIMINUE then
@@ -1391,540 +1077,332 @@ end	TE_DEACTIVATE;
         if NE < LONGUEUR then NE := NE + 1; end if;
       end if;
     end if;
-    TE_SET_SELECT( NS, NE, TEH );
+    CHANGER_SELECTION( TEH, C, NS, NE );
+    SORTIR( TEH, C );
   end COMMANDE_FLECHE;
-      
+
 begin
   if KEY = ASCII.NUL then
     return;
   end if;
   DRAW.OBSCURE_CURSOR;										--| COMME ObscureCursor : PAS DE CURSEUR SUR LE TEXTE PENDANT LA
 												--| FRAPPE ; IL REVIENT DES QUE LA SOURIS BOUGE
-  ETAT_TE := MEMORY.H_GET_STATE( TE_RECS.TO_HDL( TEH ) );							--| VERROUILLER LE TE_REC LE TEMPS DE LA FRAPPE : RETAILLER LE
-  MEMORY.HLOCK( TE_RECS.TO_HDL( TEH ) );								--| TEXTE LE DEPLACAIT, ET SS, SE, TER VISAIENT L'ANCIEN EMPLACEMENT
-  
-  TER.CARET_BUSY := TRUE;										--| INDIQUER AU CARETBLINK QUE LE TRAIT EST MOMENTANEMENT IMMOBILISE
-  if TER.CARET_STATE then      									--| SI LE TRAIT EST ALLUME, TRACER (ETEINDRE) LE TRAIT D'INSERTION, INDIQUER QUE LE TRAIT EST ETEINT
-    POS_ET_TRACE_CARET ( TEH );
-    TER.CARET_STATE := FALSE;
-    EXTINCTION_VOLONTAIRE := TRUE;
-  end if;
-      
   if KEY = FLECHEDROITE then
-    COMMANDE_FLECHE ( VERTIC=> FALSE, DIMINUE=> FALSE );							--| DEPLACEMENT DU POINT D'INSERTION A DROITE
+    COMMANDE_FLECHE ( VERTIC=> FALSE, DIMINUE=> FALSE );
   elsif KEY = FLECHEGAUCHE then
-    COMMANDE_FLECHE ( VERTIC=> FALSE, DIMINUE=> TRUE );							--| DEPLACEMENT DU POINT D'INSERTION A GAUCHE
+    COMMANDE_FLECHE ( VERTIC=> FALSE, DIMINUE=> TRUE );
   elsif KEY = FLECHEHAUT then
-    COMMANDE_FLECHE ( VERTIC=> TRUE, DIMINUE=> TRUE );							--| DEPLACEMENT DU POINT D'INSERTION A DROITE
+    COMMANDE_FLECHE ( VERTIC=> TRUE, DIMINUE=> TRUE );
   elsif KEY = FLECHEBAS then
-    COMMANDE_FLECHE ( VERTIC=> TRUE, DIMINUE=> FALSE );							--| DEPLACEMENT DU POINT D'INSERTION A GAUCHE
-  else
-    if KEY = ASCII.BS or KEY = ASCII.DEL then								--| EFFACEMENT (8) OU SUPPRESSION VERS L'AVANT (127, TOUCHE
-      LONGINSEREE := 0;										--| SUPPR : ELLE ETAIT INSEREE COMME UN CARACTERE) : PAS DE
-      if SS = SE then										--| REMPLACEMENT ; SANS SELECTION, LE CARACTERE AVANT OU APRES
-        if KEY = ASCII.BS then									--| LE POINT D'INSERTION EST DETRUIT
-          if SS /= 0 then
-            SS := SS - 1;
-          end if;
-        elsif SE < TER.H_TEXT.all.all.E then
-          SE := SE + 1;
-        end if;
-      end if;
+    COMMANDE_FLECHE ( VERTIC=> TRUE, DIMINUE=> FALSE );
+  elsif KEY = ASCII.BS or KEY = ASCII.DEL then								--| EFFACEMENT (8) OU SUPPRESSION VERS L'AVANT (127) : LA SELECTION,
+    if SS < SE then											--| SINON LE CARACTERE AVANT OU APRES LE POINT D'INSERTION
+      REMPLACER( TEH, SS, SE, "", SS, SS );
+    elsif KEY = ASCII.BS and SS > 0 then
+      REMPLACER( TEH, SS - 1, SS, "", SS - 1, SS - 1 );
+    elsif KEY = ASCII.DEL and SE < LONGUEUR then
+      REMPLACER( TEH, SS, SS + 1, "", SS, SS );
     else
-      LONGINSEREE := 1;										--| TOUT AUTRE CARACTERE EST INSERE
+      ENTRER( TEH, C );										--| RIEN A DETRUIRE : LE TRAIT RESTE ALLUME
+      MONTRER_MARQUES( TEH, C );
+      SORTIR( TEH, C );
     end if;
-  
-    declare
-      LONGREMPLACEE	: NATURAL	:= SE - SS;								--| S'IL Y A UNE SELECTION, IL Y A DES CARACTERES REMPLACES
-      DELTAL	: INTEGER	:= LONGINSEREE - LONGREMPLACEE;						--| CHANGEMENT DE TAILLE DU TEXTE
-    begin
-      declare
-        L_PHYS	: NATURAL	:= STRS.GET_HANDLE_SIZE ( TER.H_TEXT );						--| LONGUEUR PHYSIQUE DISPONIBLE POUR LE TEXTE
-        OLD_L	: NATURAL	:= TER.H_TEXT.all.all.E;							--| LONGUEUR EFFECTIVE DU TEXTE
-        NEW_L	: NATURAL	:= OLD_L + DELTAL;								--| NOUVELLE LONGUEUR DU TEXTE
-        use STRS;
-      begin
-        if L_PHYS < NEW_L										--| H_TEXT TROP PETIT
-          or L_PHYS > (NEW_L + 256)									--| OU EXCESSIVEMENT LONG
-        then
-          STRS.SET_HANDLE_SIZE ( TER.H_TEXT, NEW_L + 256 );							--| RAMENER A LA TAILLE PLUS UNE PETITE MARGE (POUR DE PETITES COUPES REPETEES)	
-        end if;
-        declare
-          T	: STRS.TABLE_ELEMENTS renames TER.H_TEXT.all.all.T;
-        begin
-          T( SS+1+LONGINSEREE..NEW_L ) := T( SE+1..OLD_L );							--| REMPLACER LE TEXTE AU DELA DU SEL_START
-          if LONGINSEREE /= 0 then									--| S'IL Y A UN CARACTERE VRAIMENT INSERE
-            T( SS+1 ) := KEY;										--| METTRE LE CARACTERE
-          end if;
-          TER.H_TEXT.all.all.E := NEW_L;								--| NOUVELLE TAILLE LOGIQUE DU TEXTE
-          TER.TE_LENGTH        := NEW_L;								--| teLength SUIT LE TEXTE (IL GARDAIT LA LONGUEUR INITIALE)
-        end;
-      end;
-      POS_START := SS + LONGINSEREE;
-      TER.SEL_START := POS_START;									--| POINT D'INSERTION APRES LE CARACTERE INSERE
-      TER.SEL_END := POS_START;
-      TER.RECAL_BACK := LONGINSEREE;									--| LE RECALCUL DOIT PARTIR DU DEBUT DE CE QUI A ETE INSERE
-      CALL_TE_RECAL ( TEH, DELTAL, LINESTART, POS_START, POS_END );						--| RECALCULER LES LIGNES A PARTIR DU SEL_START
-      HLOCK ( TE_RECS.TO_HDL( TEH ) );									--| REVERROUILLER LE TE_REC
-    end;
-    SCROL_BAS_DU_TEXT ( TEH, LINESTART );
-    declare
-      INUTILE_1	: GRAF_PORT;
-      INUTILE_2	: INSERT_POS;
-    begin
-      CALL_TE_DO_TEXT( TEH, POS_START, POS_END, DISPLAY_TEXT, INUTILE_1, INUTILE_2 );				--| REAFFICHER LE TEXTE
-    end;
+  else
+    REMPLACER( TEH, SS, SE, ( 1 => KEY ), SS + 1, SS + 1 );							--| TOUT AUTRE CARACTERE REMPLACE LA SELECTION
   end if;
-      
-  if EXTINCTION_VOLONTAIRE then									--| SI LE TRAIT A ETE ETEINT, LE RALLUMER
-     POS_ET_TRACE_CARET ( TEH );
-     TER.CARET_STATE := not(TER.CARET_STATE);
-  end if;
-  TER.CARET_BUSY := FALSE;										--| INDIQUER AU CARETBLINK QUE LE TRAIT EST A NOUVEAU LIBRE DE CLIGNOTER
-  MEMORY.H_SET_STATE( TE_RECS.TO_HDL( TEH ), ETAT_TE );							--| RENDRE A LA POIGNEE SON ETAT D'ENTREE
 
   end	TE_KEY;
-	------
+          ------
 
 
-				------
-	procedure			TE_CUT		( TEH :in out TE_HDL )
-				------
+                                        ------
+          procedure			TE_CUT		( TEH :in out TE_HDL )
+                                        ------
   is
-    TER			: TE_REC		renames TEH.all.all.E;
-    LONG_COUPEE		: NATURAL		:= TER.SEL_END - TER.SEL_START;
-    LINE_START		: POSITIVE;
-    POS_START, POS_END	: INSERT_POS;
-  ETAT_TE		: MEMORY.HDL_ATTRS	:= MEMORY.H_GET_STATE( TE_RECS.TO_HDL( TEH ) );				--| VERROUILLER LE TE_REC LE TEMPS DE L'OPERATION : RETAILLER LE
+    SS		: constant NATURAL	:= TEH.all.all.E.SEL_START;
+    SE		: constant NATURAL	:= TEH.all.all.E.SEL_END;
   begin
-    MEMORY.HLOCK( TE_RECS.TO_HDL( TEH ) );								--| TEXTE POUVAIT LE DEPLACER, ET LES RENAMES TER VISAIENT ALORS
-												--| L'ANCIEN EMPLACEMENT (SELECTION LUE A 36 POUR 0 : CONSTRAINT_ERROR)
-      
-    if  TE_SCRAP.all.all.E < LONG_COUPEE  or  TE_SCRAP.all.all.E > (LONG_COUPEE + 256)  then			--| TE_SCRAP TROP PETIT OU TROP LONG
-      STRS.SET_HANDLE_SIZE( TE_SCRAP, LONG_COUPEE + 256 );							--| RAMENER A LA TAILLE PLUS UNE PETITE MARGE (POUR DE PETITES COUPES REPETEES)	
+    COPIER( TEH );											--| LA SELECTION AU TESCRAP (VIDE S'IL N'Y EN A PAS)
+    if SS < SE then
+      REMPLACER( TEH, SS, SE, "", SS, SS );
     end if;
-    TE_SCRAP.all.all.E := LONG_COUPEE;									--| INDIQUER LA TAILLE REELLEMENT OCCUPEE
-  
-    declare
-      TS		: STRS.TABLE_ELEMENTS	renames TE_SCRAP.all.all.T;
-      TT		: STRS.TABLE_ELEMENTS	renames TER.H_TEXT.all.all.T;
-      LT		: NATURAL			renames TER.H_TEXT.all.all.E;
-    begin
-  
-      if  LONG_COUPEE /= 0  then
-        TS( 1 .. LONG_COUPEE ) := TT( TER.SEL_START+1 .. TER.SEL_END );					--| METTRE LE COUPE AU SCRAP
-        TT( TER.SEL_START+1 .. LT-LONG_COUPEE ) := TT( TER.SEL_END+1 .. LT );					--| ENLEVER LA COUPURE DU TEXTE (LA SOURCE COMMENCAIT UN
-        LT :=  LT - LONG_COUPEE;									--| CARACTERE TROP TOT : LONGUEURS DIFFERENTES)
-        TER.TE_LENGTH := LT;
-        TER.RECAL_BACK := 0;										--| PAS DE RECUL AU RECALCUL
-      end if;
-    end;
-  
-    CALL_TE_RECAL ( TEH, -LONG_COUPEE, LINE_START, POS_START, POS_END );					--| RECALCULER LES LIGNES A PARTIR DU SEL_START	}
-    SCROL_BAS_DU_TEXT ( TEH, LINE_START );								--| DEPLACER LE TEXTE NON RETRACE AU DESSOUS DE L'OPERATION	}
-    declare
-      INUTILE_1	: GRAF_PORT;
-      INUTILE_2	: INSERT_POS;
-    begin
-      CALL_TE_DO_TEXT( TEH, POS_START, POS_END, DISPLAY_TEXT, INUTILE_1, INUTILE_2 );				--| REAFFICHER LE TEXTE
-    end;
-    TER.SEL_END := TER.SEL_START;
 
-    MEMORY.H_SET_STATE( TE_RECS.TO_HDL( TEH ), ETAT_TE );
   end	TE_CUT;
-	------
+          ------
 
 
-				-------
-	procedure			TE_COPY		( TEH :TE_HDL )
-				-------
+                                        -------
+          procedure			TE_COPY		( TEH :TE_HDL )
+                                        -------
   is
-    TER		: TE_REC		renames TEH.all.all.E;
-    LONG_COPIEE	: NATURAL		:= TER.SEL_END - TER.SEL_START;
   begin
-    if  TE_SCRAP.all.all.E < LONG_COPIEE  or  TE_SCRAP.all.all.E > (LONG_COPIEE + 256)  then
-      STRS.SET_HANDLE_SIZE ( TE_SCRAP, LONG_COPIEE + 256 );							--| RAMENER A LA TAILLE PLUS UNE PETITE MARGE (POUR DE PETITES COUPES REPETEES)	
-    end if;
-    TE_SCRAP.all.all.E := LONG_COPIEE;									--| INDIQUER LA TAILLE REELLEMENT OCCUPEE
-    declare
-      TS	: STRS.TABLE_ELEMENTS	renames  TE_SCRAP.all.all.T;
-      TT	: STRS.TABLE_ELEMENTS	renames  TER.H_TEXT.all.all.T;
-    begin
-      if  LONG_COPIEE /= 0  then
-        TS( 1 .. LONG_COPIEE ) := TT( TER.SEL_START+1 .. TER.SEL_END );					--| METTRE LE COUPE AU SCRAP
-      end if;
-    end;
+    COPIER( TEH );
 
   end	TE_COPY;
-	-------
+          -------
 
 
-				--------
-	procedure			TE_PASTE		( TEH :in out TE_HDL )
-				--------
+                                        --------
+          procedure			TE_PASTE		( TEH :in out TE_HDL )
+                                        --------
   is
-    TER			: TE_REC		renames TEH.all.all.E;
-    LREMPLACEE		: NATURAL		:= TER.SEL_END - TER.SEL_START;				--| TAILLE DE LA SELECTION REMPLACEE AU COLLAGE
-    LSCRAP		: NATURAL		:= TE_SCRAP.all.all.E;					--| TAILLE DE LA CHAINE DE PRESSE PAPIER
-    DELTAL		: INTEGER	:= LSCRAP - LREMPLACEE;						--| DIFFERENCE DE TAILLE, NEGATIVE SI LE PRESSE-PAPIER EST PLUS COURT
-    LT_ACTUELLE		: NATURAL	:= TER.H_TEXT.all.all.E;
-    LT_FUTURE		: NATURAL	:= LT_ACTUELLE + DELTAL;
-    LT_PHYSIQUE		: NATURAL		:= STRS.GET_HANDLE_SIZE ( TER.H_TEXT );				--| TAILLE DE LA POIGNEE CONTENANT LE TEXTE COMPTE TENU D'UNE MARGE EVITANT TROP DE SET_HANDLE_SIZE
-  ETAT_TE		: MEMORY.HDL_ATTRS	:= MEMORY.H_GET_STATE( TE_RECS.TO_HDL( TEH ) );				--| VERROUILLER LE TE_REC LE TEMPS DE L'OPERATION : RETAILLER LE
+    SS		: constant NATURAL	:= TEH.all.all.E.SEL_START;
+    SE		: constant NATURAL	:= TEH.all.all.E.SEL_END;
+    L		: constant NATURAL	:= TE_SCRAP.all.all.E;
+    TEXTE		: constant STRING( 1 .. L ) := STRING( TE_SCRAP.all.all.T( 1 .. L ) );			--| UNE COPIE (UNE ALLOCATION PEUT DEPLACER LE TESCRAP)
   begin
-    MEMORY.HLOCK( TE_RECS.TO_HDL( TEH ) );								--| TEXTE POUVAIT LE DEPLACER, ET LES RENAMES TER VISAIENT ALORS
-												--| L'ANCIEN EMPLACEMENT (SELECTION LUE A 36 POUR 0 : CONSTRAINT_ERROR)
-    if  LT_PHYSIQUE < LT_FUTURE  or else  (LT_PHYSIQUE - LT_FUTURE) > 1024  then				--| OU EXCESSIVEMENT GRANDE
-      STRS.SET_HANDLE_SIZE( TER.H_TEXT, LT_FUTURE+1024 );							--| RETAILLER AVEC UNE MARGE
-    end if;
-  
-    declare
-      TS			: STRS.TABLE_ELEMENTS	renames TE_SCRAP.all.all.T;				--| LA TABLE DU SCRAP
-      TT			: STRS.TABLE_ELEMENTS	renames TER.H_TEXT.all.all.T;				--| LA TABLE DU TEXTE
-      LTXT		: NATURAL			renames TER.H_TEXT.all.all.E;				--| LA LONGUEUR DU TEXTE
-      use STRS;
-    begin
-      TT( TER.SEL_START+LSCRAP+1 .. LT_FUTURE )								--| LA SUITE DU TEXTE D'ABORD, A SA NOUVELLE PLACE (ELLE ETAIT
-	:= TT( TER.SEL_END+1 .. LT_ACTUELLE );								--| ECRASEE PAR LE COLLAGE, ET SA PLAGE ETAIT FAUSSE)
-      TT( TER.SEL_START+1 .. TER.SEL_START+LSCRAP )							--| PUIS LE COLLAGE
-	:= TS( 1 .. LSCRAP );
-      LTXT          := LT_FUTURE;
-      TER.TE_LENGTH := LT_FUTURE;
-    end;
-      
-    TER.SEL_START := TER.SEL_START + LSCRAP;								--| LAISSER LE POINT D'INSERTION APRES LA CHAINE INSEREE
-    TER.SEL_END := TER.SEL_START;									--| VIDER LA ZONE DE SELECTION
-    TER.RECAL_BACK := LSCRAP;										--| RECUL DE CALCUL SUR LE SEL_START
-    declare
-      POS_START, POS_END	: POSITIVE;
-      LINE_START	: POSITIVE;
-    begin
-      CALL_TE_RECAL( TEH, DELTAL, LINE_START, POS_START, POS_END );						--| RECALCULER LES LIGNES A PARTIR DU SEL_START
-      SCROL_BAS_DU_TEXT ( TEH, LINE_START );								--| DEPLACER LE TEXTE NON RETRACE AU DESSOUS DE L'OPERATION
-      declare
-        INUTILE_1	: GRAF_PORT;
-        INUTILE_2	: INSERT_POS;
-      begin
-        CALL_TE_DO_TEXT ( TEH, POS_START, POS_END, DISPLAY_TEXT, INUTILE_1, INUTILE_2 );				--| REAFFICHER LE TEXTE
-      end;
-    end;
+    REMPLACER( TEH, SS, SE, TEXTE, SS + L, SS + L );							--| LE TESCRAP REMPLACE LA SELECTION
 
-    MEMORY.H_SET_STATE( TE_RECS.TO_HDL( TEH ), ETAT_TE );
   end	TE_PASTE;
-	--------
+          --------
 
 
-				---------
-	procedure			TE_DELETE		( TEH :in out TE_HDL )
-				---------
+                                        ---------
+          procedure			TE_DELETE		( TEH :in out TE_HDL )
+                                        ---------
   is
-  TER			: TE_REC		renames TEH.all.all.E;
-  LDETRUITE		: NATURAL	:= TER.SEL_END - TER.SEL_START;					--| LONGUEUR DETRUITE (POSITIVE : SELECTION VIDE IMPOSSIBLE)
-  LTXT			: NATURAL		renames TER.H_TEXT.all.all.E;					--| LA LONGUEUR DU TEXTE
-  LT_INITIALE		: NATURAL		:= LTXT;							--| TAILLE INITIALE DU TEXTE
-  LT_FINALE		: NATURAL		:= LT_INITIALE - LDETRUITE;					--| TAILLE FUTURE DU TEXTE
-  LT_PHYSIQUE		: NATURAL		:= STRS.GET_HANDLE_SIZE( TER.H_TEXT );				--| TAILLE DE LA POIGNEE CONTENANT LE TEXTE COMPTE TENU D'UNE MARGE EVITANT TROP DE SET_HANDLE_SIZE
-  ETAT_TE		: MEMORY.HDL_ATTRS	:= MEMORY.H_GET_STATE( TE_RECS.TO_HDL( TEH ) );				--| VERROUILLER LE TE_REC LE TEMPS DE L'OPERATION : RETAILLER LE
-begin
-    MEMORY.HLOCK( TE_RECS.TO_HDL( TEH ) );								--| TEXTE POUVAIT LE DEPLACER, ET LES RENAMES TER VISAIENT ALORS
-												--| L'ANCIEN EMPLACEMENT (SELECTION LUE A 36 POUR 0 : CONSTRAINT_ERROR)
-  if  LDETRUITE > 0  then
-    if  (LT_PHYSIQUE - LT_FINALE) > 1024  then								--| TAILLE POST OPERATOIRE EXCESSIVEMENT GRANDE
-      STRS.SET_HANDLE_SIZE( TER.H_TEXT, LT_FINALE+1024 );							--| RETAILLER AVEC UNE MARGE
-    end if;
-  
-    declare
-      TT			: STRS.TABLE_ELEMENTS	renames TER.H_TEXT.all.all.T;				--| LA TABLE DU TEXTE
-    begin
-      TT( TER.SEL_START+1 .. LT_FINALE ) := TT( TER.SEL_END+1 .. LT_INITIALE );					--| RECOPIER EN ECRASANT LA PARTIE DETRUITE
-      TER.SEL_END := TER.SEL_START;									--| TRAIT D'INSERTION AU DEBUT DE L'ENDROIT DETRUIT
-      LTXT := LT_FINALE;										--| METTRE A JOUR LA LONGUEUR
-      TER.TE_LENGTH := LT_FINALE;
-    end;
-    TER.RECAL_BACK := 0;										--| PAS DE RECUL DE CALCUL
-  
-    declare
-      LINE_START		: POSITIVE;
-      POS_START, POS_END	: INSERT_POS;
-    begin
-      CALL_TE_RECAL( TEH, -LDETRUITE, LINE_START, POS_START, POS_END );					--| RECALCULER LES LIGNES A PARTIR DU SEL_START
-      SCROL_BAS_DU_TEXT( TEH, LINE_START );								--| DEPLACER LE TEXTE NON RETRACE AU DESSOUS DE L'OPERATION
-      declare
-        INUTILE_1	: GRAF_PORT;
-        INUTILE_2	: INSERT_POS;
-      begin
-        CALL_TE_DO_TEXT( TEH, POS_START, POS_END, DISPLAY_TEXT, INUTILE_1, INUTILE_2 );				--| REAFFICHER LE TEXTE
-      end;
-    end;
-  end if;
-
-    MEMORY.H_SET_STATE( TE_RECS.TO_HDL( TEH ), ETAT_TE );
-end	TE_DELETE;
-	---------
-
-
-				---------
-	procedure			TE_INSERT		( TEXT :STRING; TEH :in out TE_HDL )
-				---------
-  is
-    TER			: TE_REC		renames TEH.all.all.E;
-    LTXT			: NATURAL		renames TER.H_TEXT.all.all.E;					--| LA LONGUEUR DU TEXTE
-    LINSERT		: NATURAL	:= TEXT'LENGTH;						--| LONGUEUR INSEREE PAR L'OPERATION
-    LT_INITIALE		: NATURAL		:= LTXT;							--| TAILLE INITIALE DU TEXTE
-    LT_FINALE		: NATURAL		:= LT_INITIALE + LINSERT;					--| TAILLE FUTURE DU TEXTE
-    LT_PHYSIQUE		: NATURAL		:= STRS.GET_HANDLE_SIZE ( TER.H_TEXT );				--| TAILLE DE LA POIGNEE CONTENANT LE TEXTE COMPTE TENU D'UNE MARGE EVITANT TROP DE SET_HANDLE_SIZE
-  ETAT_TE		: MEMORY.HDL_ATTRS	:= MEMORY.H_GET_STATE( TE_RECS.TO_HDL( TEH ) );				--| VERROUILLER LE TE_REC LE TEMPS DE L'OPERATION : RETAILLER LE
+    SS		: constant NATURAL	:= TEH.all.all.E.SEL_START;
+    SE		: constant NATURAL	:= TEH.all.all.E.SEL_END;
   begin
-    if LINSERT = 0 then										--| LOT 5H : RIEN A INSERER (COMME TEINSERT) ; UN TEXTE VIDE
-      return;											--| LEVAIT CONSTRAINT_ERROR (LINSERT ETAIT POSITIVE)
+    if SS < SE then
+      REMPLACER( TEH, SS, SE, "", SS, SS );
     end if;
-    MEMORY.HLOCK( TE_RECS.TO_HDL( TEH ) );								--| TEXTE POUVAIT LE DEPLACER, ET LES RENAMES TER VISAIENT ALORS
-												--| L'ANCIEN EMPLACEMENT (SELECTION LUE A 36 POUR 0 : CONSTRAINT_ERROR)
-    if LT_PHYSIQUE < LT_FINALE then									--| PAS ASSEZ DE PLACE POUR L'OPERATION
-      STRS.SET_HANDLE_SIZE( TER.H_TEXT, LT_FINALE+1024 );							--| RETAILLER AVEC UNE MARGE
-    end if;
-  
-    declare
-      TT	: STRS.TABLE_ELEMENTS	renames TER.H_TEXT.all.all.T;						--| LA TABLE DU TEXTE
-      use STRS;
-    begin
-      TT( TER.SEL_START+1 .. LT_FINALE )
-		:= STRS.TABLE_ELEMENTS( TEXT ) & TT( TER.SEL_START + 1 .. LT_INITIALE );			--| RECOPIER EN INSERANT LA CHAINE
 
-      TER.SEL_START := TER.SEL_START + LINSERT;								--| POINT D'INSERTION EN FIN D'INSERTION
-      TER.SEL_END   := TER.SEL_START;									--| POINT D'INSERTION
-      LTXT := LT_FINALE;										--| METTRE A JOUR LA LONGUEUR
-      TER.TE_LENGTH := LT_FINALE;
-    end;
-  
-    declare
-      LINE_START		: POSITIVE;
-      POS_START, POS_END	: INSERT_POS;
-    begin
-      CALL_TE_RECAL( TEH, LINSERT, LINE_START, POS_START, POS_END );						--| RECALCULER LES LIGNES A PARTIR DU SEL_START
-      SCROL_BAS_DU_TEXT( TEH, LINE_START );								--| DEPLACER LE TEXTE NON RETRACE AU DESSOUS DE L'OPERATION
-      declare
-        INUTILE_1	: GRAF_PORT;
-        INUTILE_2	: INSERT_POS;
-      begin
-        CALL_TE_DO_TEXT( TEH, POS_START, POS_END, DISPLAY_TEXT, INUTILE_1, INUTILE_2 );				--| REAFFICHER LE TEXTE
-      end;
-    end;
-
-    MEMORY.H_SET_STATE( TE_RECS.TO_HDL( TEH ), ETAT_TE );
-  end	TE_INSERT;
-	---------
+  end	TE_DELETE;
+          ---------
 
 
-			--  A F F I C H A G E   E T   D E F I L E M E N T
-
-
-				-----------
-	procedure			TE_SET_JUST		( JUST :JUSTIFICATION;  TEH :TE_HDL )
-				-----------
+                                        ---------
+          procedure			TE_INSERT		( TEXT :STRING; TEH :in out TE_HDL )
+                                        ---------
   is
-  begin  TEH.all.all.E.JUST := JUST;
+    SS		: constant NATURAL	:= TEH.all.all.E.SEL_START;
+    SE		: constant NATURAL	:= TEH.all.all.E.SEL_END;
+    L		: constant NATURAL	:= TEXT'LENGTH;
+  begin
+    if L = 0 then											--| LOT 5H : RIEN A INSERER (COMME TEINSERT)
+      return;
+    end if;
+    REMPLACER( TEH, SS, SS, TEXT, SS + L, SE + L );							--| LOT 6G : AVANT LA SELECTION, QUI SUIT SON TEXTE (COMME TEINSERT ;
+												--| ELLE DEVENAIT UN POINT D'INSERTION APRES LE TEXTE INSERE)
+  end	TE_INSERT;
+          ---------
+
+
+                              --  A F F I C H A G E   E T   D E F I L E M E N T
+
+
+                                        -----------
+          procedure			TE_SET_JUST		( JUST :JUSTIFICATION;  TEH :TE_HDL )
+                                        -----------
+  is
+  begin  TEH.all.all.E.JUST := JUST;									--| RIEN N'EST RETRACE (COMME TESETJUST)
 
   end	TE_SET_JUST;
-	-----------
+          -----------
 
 
-				---------
-	procedure			TE_UPDATE				(
-								  R_UPDATE :RECT;
-								  TEH      :TE_HDL
-								)
-				---------
+                                        ---------
+          procedure			TE_UPDATE				(
+                                                                                  R_UPDATE :RECT;
+                                                                                  TEH	 :TE_HDL
+                                                                                )
+                                        ---------
   is
-    TER		: TE_REC		renames TEH.all.all.E;
-  begin
-    TER.CARET_BUSY := TRUE;										--| INDIQUER AU CARETBLINK QUE LE TRAIT EST MOMENTANEMENT IMMOBILISE
-    if  TER.CARET_STATE  then										--| SI LE TRAIT EST ALLUME
-      POS_ET_TRACE_CARET( TEH );									--| TRACER (ETEINDRE) LE TRAIT D'INSERTION
-    end if;
-
+    C		: CONTEXTE;									--| LOT 6G : DANS R_UPDATE INTER VIEW_RECT, TOUT EST EFFACE, LE
+    SAUVE		: RGN_HDL;									--| TEXTE TRACE PUIS LA SELECTION OU LE TRAIT (S'IL EST TRACE)
+  begin												--| REMIS. C'ETAIT TOUT LE TEXTE, ET LA SELECTION D'UN EDITEUR
+    ENTRER( TEH, C );										--| INACTIF ETAIT ALLUMEE
+    RESTREINDRE( R_UPDATE, SAUVE );
     declare
-      INUTILE_1	: GRAF_PORT;
-      INUTILE_2	: INSERT_POS;
+      TER		: TE_REC	renames TEH.all.all.E;
+      SAUVE_VUE	: RGN_HDL;
     begin
-      CALL_TE_DO_TEXT( TEH, 0, TER.H_TEXT.all.all.E, DISPLAY_TEXT, INUTILE_1, INUTILE_2 );			--| REAFFICHER TOUT LE TEXTE
+      RESTREINDRE( TER.VIEW_RECT, SAUVE_VUE );
+      ERASE_RECT( TER.VIEW_RECT );
+      RETABLIR( SAUVE_VUE );
+      TRACER_LIGNES( TEH, C, 1, TER.NLINES );
+      if TER.ACTIVE then
+        if TER.SEL_START < TER.SEL_END then
+          INVERSER_PLAGE( TEH, C, TER.SEL_START, TER.SEL_END );
+        elsif TER.CARET_STATE then
+          INVERSER_TRAIT( TEH, C );
+        end if;
+      end if;
     end;
-    if  TER.CARET_STATE  then										--| SI LE TRAIT ETAIT ALLUME
-      POS_ET_TRACE_CARET( TEH );									--| TRACER (ALLUMER) LE TRAIT D'INSERTION
-    end if;
-    TER.CARET_BUSY := FALSE;										--| INDIQUER AU CARETBLINK QUE LE TRAIT EST A NOUVEAU PRET A CLIGNOTER
+    RETABLIR( SAUVE );
+    SORTIR( TEH, C );
 
   end	TE_UPDATE;
-	---------
+          ---------
 
 
-				--------
-	procedure			TEXT_BOX		( TEXT :STRING; BOX :RECT; JUST :JUSTIFICATION )
-				--------
+                                        --------
+          procedure			TEXT_BOX		( TEXT :STRING; BOX :RECT; JUST :JUSTIFICATION )
+                                        --------
   is
-    TEH		: TE_HDL		:= TE_NEW( BOX, BOX );
-    TER		: TE_REC		renames TEH.all.all.E;
-    S		: STRING_HDL	:= TOOL_UTILS.NEW_STRING( TEXT );
-  begin
-    TER.JUST := JUST;
-    TE_SET_TEXT( S, TEH );
+    TEH		: TE_HDL		:= TE_NEW( BOX, BOX );						--| LOT 6G : LE TEXTE EST RECOPIE DANS LA POIGNEE DE L'EDITEUR,
+    H		: STRING_HDL	:= TEH.all.all.E.H_TEXT;						--| PUIS DETRUIT AVEC LUI (LA POIGNEE DE TE_NEW ETAIT PERDUE, ET LE
+  begin												--| TEXTE RECU DETRUIT AVANT L'EDITEUR QUI LE GARDAIT)
+    if STRS.GET_HANDLE_SIZE( H ) < TEXT'LENGTH then
+      STRS.SET_HANDLE_SIZE( H, TEXT'LENGTH );
+    end if;
+    H.all.all.T( 1 .. TEXT'LENGTH ) := STRS.TABLE_ELEMENTS( TEXT );
+    H.all.all.E := TEXT'LENGTH;
+    TEH.all.all.E.JUST := JUST;
     TE_CAL_TEXT( TEH );
-    TE_UPDATE( BOX, TEH );
-    STRS.DISPOS_HANDLE( S );
+    TE_UPDATE( BOX, TEH );										--| LA BOITE EST EFFACEE, LE TEXTE TRACE
+    STRS.DISPOS_HANDLE( H );
     TE_DISPOSE( TEH );
 
   end	TEXT_BOX;
-	--------
+          --------
 
 
-				---------
-	procedure			TE_SCROLL		( DH, DV :SHORT; TEH :TE_HDL )
-				---------
+                                        ---------
+          procedure			TE_SCROLL		( DH, DV :SHORT; TEH :TE_HDL )
+                                        ---------
   is
-    TER			: TE_REC		renames TEH.all.all.E;
-    EXTINCTION_VOLONTAIRE	: BOOLEAN		:= FALSE;
+    C		: CONTEXTE;									--| LOT 6G : LE VIEW_RECT GLISSE, LE DEST_RECT AVEC LUI ; LA PARTIE
+    A_REFAIRE	: RGN_HDL		:= NEW_RGN;							--| DECOUVERTE EST RETRACEE TOUT DE SUITE (COMME TESCROLL : ELLE
+    SAUVE		: RGN_HDL		:= NEW_RGN;							--| ETAIT INVALIDEE, CE QUI NE VAUT QUE DANS UNE FENETRE)
   begin
-    TER.CARET_BUSY := TRUE;										--| INDIQUER AU CARET_BLINK QUE LE TRAIT EST MOMENTANEMENT IMMOBILISE
-    if  TER.CARET_STATE  then    									--| SI LE TRAIT EST ALLUME, TRACER (ETEINDRE) LE TRAIT D'INSERTION, INDIQUER QUE LE TRAIT EST ETEINT	}
-      POS_ET_TRACE_CARET( TEH );
-      TER.CARET_STATE := FALSE;
-      EXTINCTION_VOLONTAIRE := TRUE;
-    end if;
-      
+    ENTRER( TEH, C );
     declare
-      UPDATE_RGN		: RGN_HDL		:= NEW_RGN;
+      TER		: TE_REC	renames TEH.all.all.E;
     begin
-      DRAW.SCROLL_RECT( TER.VIEW_RECT, DH, DV, UPDATE_RGN );						--| SCROLER LE RECTANGLE VISIBLE DU TEXTE
-      INVAL_RGN  ( UPDATE_RGN );									--| INVALIDER LA REGION DECOUVERTE
-      DISPOSE_RGN( UPDATE_RGN );									--| LIBERER LA REGION POUR LA MISE A JOUR
-      OFFSET_RECT( TER.DEST_RECT, (V=> DV, H=> DH) );							--| DEPLACER LE RECTANGLE DESTINATION
+      DRAW.SCROLL_RECT( TER.VIEW_RECT, DH, DV, A_REFAIRE );
+      OFFSET_RECT( TER.DEST_RECT, ( V => DV, H => DH ) );
+      GET_CLIP( SAUVE );
+      SECT_RGN( SAUVE, A_REFAIRE, A_REFAIRE );
+      SET_CLIP( A_REFAIRE );
+      ERASE_RECT( TER.VIEW_RECT );
+      TRACER_LIGNES( TEH, C, 1, TER.NLINES );
+      if TER.ACTIVE then
+        if TER.SEL_START < TER.SEL_END then
+          INVERSER_PLAGE( TEH, C, TER.SEL_START, TER.SEL_END );
+        elsif TER.CARET_STATE then
+          INVERSER_TRAIT( TEH, C );
+        end if;
+      end if;
+      RETABLIR( SAUVE );
+      DISPOSE_RGN( A_REFAIRE );
     end;
-      
-    if  EXTINCTION_VOLONTAIRE  then									--| SI LE TRAIT A ETE ETEINT, LE RALLUMER
-      POS_ET_TRACE_CARET( TEH );
-      TER.CARET_STATE := not TER.CARET_STATE;
-    end if;
-    TER.CARET_BUSY:= FALSE;										--| INDIQUER AU CARET_BLINK QUE LE TRAIT EST A NOUVEAU LIBRE DE CLIGNOTER
+    SORTIR( TEH, C );
 
   end	TE_SCROLL;
-	---------
+          ---------
 
 
 
-			--  M A N I P U L A T I O N   D E   L A   D E C O U P E
+                              --  M A N I P U L A T I O N   D E   L A   D E C O U P E
 
-   
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|	PROCEDURE TEXTEDUPRESSEPAPIER
--- PROCEDURE TEXTEDUPRESSEPAPIER IS
-  -- TAILLE	: NATURAL;
-  -- RENDU	: HANDLE;
-   -- FUNCTION EN_UNBOUNDED IS NEW UNCHECKED_CONVERSION( HANDLE, UNBOUNDED_STRING);
-      -- BEGIN SCRAP.LIRELEPRESSEPAPIER( "TEXT", TAILLE, RENDU );
-      -- --  COUPUREEDITIONTEXTE:= EN_UNBOUNDED( RENDU );
-      -- END;
 
-				-------------
-	procedure			TE_FROM_SCRAP
-  is
-   -- FUNCTION EN_HANDLE IS NEW UNCHECKED_CONVERSION( UNBOUNDED_STRING, HANDLE);
-  begin null;
-      -- SCRAP.RAZDUPRESSEPAPIER;
-      -- --  SCRAP.METTREAUPRESSEPAPIER( EN_HANDLE(COUPUREEDITIONTEXTE) );
+                                        -------------
+          procedure			TE_FROM_SCRAP
+  is												--| PAS DE GESTIONNAIRE DU PRESSE-PAPIERS DANS KALINDA : LE
+  begin null;											--| TESCRAP EN TIENT LIEU
   end	TE_FROM_SCRAP;
-	-------------
+          -------------
 
 
-				-----------
-	procedure			TE_TO_SCRAP
+                                        -----------
+          procedure			TE_TO_SCRAP
   is
   begin null;
-  -- RETURN COUPUREEDITIONTEXTE;
   end	TE_TO_SCRAP;
-	-----------
+          -----------
 
 
-				------------
-	function			TE_SCRAP_HDL		return HDL
+                                        ------------
+          function			TE_SCRAP_HDL		return HDL
   is
   begin
     return STRS.TO_HDL( TE_SCRAP );
   end	TE_SCRAP_HDL;
-	------------
+          ------------
 
 
-				-------------------
-	function			TE_GET_SCRAP_LENGTH		return LONG
+                                        -------------------
+          function			TE_GET_SCRAP_LENGTH		return LONG
   is
-  begin 
+  begin
     return LONG( TE_SCRAP.all.all.E );
 
   end	TE_GET_SCRAP_LENGTH;
-	-------------------
+          -------------------
 
 
-				-------------------
-	procedure			TE_SET_SCRAP_LENGTH		( LENGTH :LONG )
-  is
-  begin null;
-      -- TE_SCRAP_SIZE:= LONGUEUR;
+                                        -------------------
+          procedure			TE_SET_SCRAP_LENGTH		( LENGTH :LONG )
+  is												--| LOT 6G : LA LONGUEUR DU TESCRAP (LA ROUTINE NE FAISAIT RIEN) ;
+    L		: NATURAL		:= 0;								--| LA POIGNEE EST AGRANDIE AU BESOIN
+  begin
+    if LENGTH > 0 then
+      L := NATURAL( LENGTH );
+    end if;
+    if STRS.GET_HANDLE_SIZE( TE_SCRAP ) < L then
+      STRS.SET_HANDLE_SIZE( TE_SCRAP, L );
+    end if;
+    TE_SCRAP.all.all.E := L;
   end	TE_SET_SCRAP_LENGTH;
-	-------------------
+          -------------------
 
 
 
-			--  R O U T I N E S   S P E C I A L E S
+                              --  R O U T I N E S   S P E C I A L E S
 
-   
-				--------------
-	procedure			SET_WORD_BREAK	( W_BRK_PROC :ADDRESS; TEH :TE_HDL )
-				--------------
+
+                                        --------------
+          procedure			SET_WORD_BREAK	( W_BRK_PROC :ADDRESS; TEH :TE_HDL )
+                                        --------------
   is
-  begin  TEH.all.all.E.WORD_BREAK := W_BRK_PROC;
+  begin
+    if W_BRK_PROC = NULL_ADDRESS then									--| LOT 6G : L'ADRESSE NULLE REMET LA ROUTINE PAR DEFAUT
+      TEH.all.all.E.WORD_BREAK := DEFAULT_WORD_BREAK'ADDRESS;
+    else
+      TEH.all.all.E.WORD_BREAK := W_BRK_PROC;
+    end if;
 
   end	SET_WORD_BREAK;
-	--------------
+          --------------
 
 
-				--------------
-	procedure			SET_CLICK_LOOP	( CLICK_PROC :ADDRESS; TEH :TE_HDL )
-				--------------
+                                        --------------
+          procedure			SET_CLICK_LOOP	( CLICK_PROC :ADDRESS; TEH :TE_HDL )
+                                        --------------
   is
   begin  TEH.all.all.E.CLICK_LOOP := CLICK_PROC;
 
   end	SET_CLICK_LOOP;
-	--------------
+          --------------
 
 
-				-----------
-	procedure			TE_CAL_TEXT	( TEH :in out TE_HDL )
-				-----------
+                                        -----------
+          procedure			TE_CAL_TEXT	( TEH :in out TE_HDL )
+                                        -----------
   is
-    TER			: TE_REC			renames TEH.all.all.E;
-    TELENGTH		:constant NATURAL		:= TER.H_TEXT.all.all.E;
-
-  begin
-    TER.RECAL_BACK := TELENGTH;									--| RECALCUL DU DEBUT A LA FIN
+    C		: CONTEXTE;									--| LOT 6G : LES LIGNES REFAITES DU DEBUT ; LA SELECTION EST RAMENEE
+  begin												--| AU TEXTE (IL A PU ETRE CHANGE DANS LA POIGNEE)
     declare
-      DELTAL		: INTEGER		:= TELENGTH;						--| ON SUPPOSE QUE L'ON VIENT D'AJOUTER TOUS LES CARACTERES
-      SAVESEL_START		: INSERT_POS	:= TER.SEL_START;						--| SAUVER LE TRAIT DE SELECTION ACTUEL
-      INUTILE_1		: INSERT_POS;
-      INUTILE_2, INUTILE_3	: INSERT_POS;
+      TER		: TE_REC	renames TEH.all.all.E;
+      E		: constant NATURAL := TER.H_TEXT.all.all.E;
     begin
-      TER.SEL_START := TELENGTH;									--| METTRE TEMPORAIREMENT LE TRAIT DE SELECTION EN FIN
-      CALL_TE_RECAL( TEH, DELTAL, INUTILE_1, INUTILE_2, INUTILE_3 );						--| RECALCULER LES DEBUTS DE LIGNES
-      TER.SEL_START := SAVESEL_START;									--| REMETTRE LE TRAIT DE SELECTION A SA PLACE
+      TER.TE_LENGTH := E;
+      if TER.SEL_END > E then TER.SEL_END := E; end if;
+      if TER.SEL_START > TER.SEL_END then TER.SEL_START := TER.SEL_END; end if;
     end;
-    TER.RECAL_BACK := -1;										--| TEXTE CALCULE
+    ENTRER( TEH, C );
+    CALCULER_LIGNES( TEH, C );
+    SORTIR( TEH, C );
 
   end	TE_CAL_TEXT;
-	-----------
-   
-   
-begin
-  TE_DO_TEXT_HOOK := TE_DO_TEXT'ADDRESS;
-  TE_RECAL_HOOK   := TE_RECAL'ADDRESS;
+          -----------
 
+
+begin
+  TE_SCRAP.all.all.E := 0;										--| LOT 6G : LE TESCRAP EST VIDE (NEW_HANDLE LAISSAIT 256 CARACTERES
+												--| QUELCONQUES, COLLES PAR UN TE_PASTE AVANT TOUTE COPIE)
   if  DISPATCH.INSTALLER_LES_IMPL  then
     DISPATCH.ADRS_TOC( DISPATCH.NUMERO_UNITE_TEXT_EDIT ) := TEXT_EDIT_TOC'ADDRESS;				--| PORTER L'ADRESSE DE TOC TEXT_EDIT DANS LA TABLE DES TOCS DU SYSTEME
   end if;
