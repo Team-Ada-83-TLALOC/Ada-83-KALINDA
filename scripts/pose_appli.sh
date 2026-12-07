@@ -70,5 +70,6 @@ fi
 ln -s "$VOLUME" "$TRAVAIL/FA"
 ( cd "$TRAVAIL" && printf 'I FA\n%s\n' "$LIGNES" | timeout 120 "$RACINE/pose_appli_x86_64_X11" ) \
 	> "$TRAVAIL/pose.txt" 2>&1
+sed -i 's/DISK (I(nsert) nom > //g' "$TRAVAIL/pose.txt"					#| L'INVITE DU LECTEUR PEUT PRECEDER "POSE" SUR SA LIGNE (LOT 6H)
 grep -E '^(POSE|ECHEC|raised|KALINDA)' "$TRAVAIL/pose.txt"
 grep -q '^POSE ' "$TRAVAIL/pose.txt"

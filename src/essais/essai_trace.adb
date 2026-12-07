@@ -1,4 +1,4 @@
---        ESSAI_TRACE                   BANC DU TRACE DE DRAW (LOTS 6C A 6F), SANS BUREAU
+--        ESSAI_TRACE                   BANC DU TRACE DE DRAW (LOTS 6C A 6F, ET 6I), SANS BUREAU
 --
 --        LANCE PAR scripts/essai_trace.sh (SOUS XVFB). LE FICHIER ESSAI_TRACE.PARAM DU REPERTOIRE COURANT DONNE LE
 --        NOMBRE DE GRAINES, LE NOMBRE D'OPERATIONS PAR GRAINE ET LA PREMIERE GRAINE.
@@ -1699,6 +1699,51 @@ use  TYPES, KALINDA;
             return 0;
           end VALEUR;
         begin
+          if GET_RAND_SEED /= LONG( GRAINE_RANDOM ) then							--| LOT 6I : LA GRAINE SE LIT
+            ECHOUE( "GET_RAND_SEED :" & LONG'IMAGE( GET_RAND_SEED ) & " AU LIEU DE" & LONG_LONG'IMAGE( GRAINE_RANDOM ) );
+          end if;
+          if HASARD( 3 ) = 0 then									--| LOT 6I : ET SE POSE ; UNE GRAINE HORS DE 1 .. 2**31 - 2 Y
+            declare											--| EST RAMENEE (MODULO 2**31 - 1, 0 DEVENANT 1)
+              G		  : LONG;
+            begin
+              case HASARD( 8 ) is
+                when 0      => G := 0;
+                when 1      => G := LONG'LAST;								--| 2**31 - 1 : CONGRU A 0
+                when 2      => G := LONG'FIRST;
+                when 3      => G := - LONG( HASARD( 100_000 ) );
+                when 4      => G := 1;
+                when 5      => G := LONG'LAST - 1;
+                when others => G := LONG( HASARD( 46_340 ) ) * LONG( HASARD( 46_340 ) );
+              end case;
+              NOTE( "SET_RAND_SEED" & LONG'IMAGE( G ) );
+              SET_RAND_SEED( G );
+              GRAINE_RANDOM := LONG_LONG( G ) mod 2_147_483_647;
+              if GRAINE_RANDOM = 0 then GRAINE_RANDOM := 1; end if;
+              if GET_RAND_SEED /= LONG( GRAINE_RANDOM ) then
+                ECHOUE( "SET_RAND_SEED" & LONG'IMAGE( G ) & " : GRAINE" & LONG'IMAGE( GET_RAND_SEED ) & " AU LIEU DE" & LONG_LONG'IMAGE( GRAINE_RANDOM ) );
+              end if;
+            end;
+          end if;
+          declare											--| LOT 6I : EQUAL_RECT, CONTRE LA COMPARAISON DES QUATRE COTES
+            A		  : constant RECT		  := RECT_TIRE( 30 );
+            C		  : RECT			  := A;
+            ATTENDU		  : BOOLEAN;
+          begin
+            case HASARD( 6 ) is
+              when 0      => C.TOP_LEFT.V  := C.TOP_LEFT.V	+ ENTRE( -1, 1 );
+              when 1      => C.TOP_LEFT.H  := C.TOP_LEFT.H	+ ENTRE( -1, 1 );
+              when 2      => C.BOT_RIGHT.V := C.BOT_RIGHT.V + ENTRE( -1, 1 );
+              when 3      => C.BOT_RIGHT.H := C.BOT_RIGHT.H + ENTRE( -1, 1 );
+              when 4      => C := RECT_TIRE( 30 );
+              when others => null;
+            end case;
+            ATTENDU := A.TOP_LEFT.V = C.TOP_LEFT.V and A.TOP_LEFT.H = C.TOP_LEFT.H
+                       and A.BOT_RIGHT.V = C.BOT_RIGHT.V and A.BOT_RIGHT.H = C.BOT_RIGHT.H;
+            NOTE( "EQUAL_RECT, ATTENDU " & BOOLEAN'IMAGE( ATTENDU ) );
+            if EQUAL_RECT( A, C ) /= ATTENDU or EQUAL_RECT( C, A ) /= ATTENDU then
+              ECHOUE( "EQUAL_RECT : " & BOOLEAN'IMAGE( not ATTENDU ) & " AU LIEU DE " & BOOLEAN'IMAGE( ATTENDU ) );
+            end if;
+          end;
           for K in 1 .. 1 + HASARD( 20 ) loop
             GRAINE_RANDOM := ( GRAINE_RANDOM * 16_807 ) mod 2_147_483_647;
             S := GRAINE_RANDOM mod 65_536;

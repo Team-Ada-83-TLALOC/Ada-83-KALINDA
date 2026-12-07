@@ -8,7 +8,7 @@ separate ( KALINDA )
 package body DRAW is
 --|-------------------------------------------------------------------------------------------------
 
-  subtype DRAW_TOC		is DISPATCH.TOC ( 0..115 );		--| MODELE DE LA TABLE DES SAUTS POUR L UNITE DRAW
+  subtype DRAW_TOC		  is DISPATCH.TOC ( 0..118 );							--| MODELE DE LA TABLE DES SAUTS POUR L UNITE DRAW
 
 --|-------------------------------------------------------------------------------------------------
 --|		CORPS D APPEL DES ROUTINES
@@ -1377,6 +1377,39 @@ procedure MAP_POLY ( POLY :in out POLY_HDL; SRC_RECT, DST_RECT :RECT ) is
 
 begin JMP_MAP_POLY ( POLY, SRC_RECT, DST_RECT ); end MAP_POLY;
 pragma INLINE( MAP_POLY );
+--|#################################################################################################
+--|                 FUNCTION EQUAL_RECT                     (116)
+function EQUAL_RECT ( RECT1, RECT2 :RECT ) return BOOLEAN is
+
+  JMP_TBL : DRAW_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_DRAW );
+
+  function JMP_EQUAL_RECT ( RECT1, RECT2 :RECT ) return BOOLEAN;
+  pragma INTERFACE ( ADA, JMP_EQUAL_RECT ); for JMP_EQUAL_RECT use at JMP_TBL( 116 );
+
+begin return JMP_EQUAL_RECT ( RECT1, RECT2 ); end EQUAL_RECT;
+pragma INLINE( EQUAL_RECT );
+--|#################################################################################################
+--|                 PROCEDURE SET_RAND_SEED                 (117)
+procedure SET_RAND_SEED ( SEED :LONG ) is
+
+  JMP_TBL : DRAW_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_DRAW );
+
+  procedure JMP_SET_RAND_SEED ( SEED :LONG );
+  pragma INTERFACE ( ADA, JMP_SET_RAND_SEED ); for JMP_SET_RAND_SEED use at JMP_TBL( 117 );
+
+begin JMP_SET_RAND_SEED ( SEED ); end SET_RAND_SEED;
+pragma INLINE( SET_RAND_SEED );
+--|#################################################################################################
+--|                 FUNCTION GET_RAND_SEED                  (118)
+function GET_RAND_SEED return LONG is
+
+  JMP_TBL : DRAW_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_DRAW );
+
+  function JMP_GET_RAND_SEED return LONG;
+  pragma INTERFACE ( ADA, JMP_GET_RAND_SEED ); for JMP_GET_RAND_SEED use at JMP_TBL( 118 );
+
+begin return JMP_GET_RAND_SEED; end GET_RAND_SEED;
+pragma INLINE( GET_RAND_SEED );
 --|#################################################################################################
 
 

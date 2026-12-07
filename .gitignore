@@ -15,6 +15,7 @@
 /essai_regions_x86_64_X11
 /essai_trace_x86_64_X11
 /essai_texte_x86_64_X11
+/essai_fichiers_x86_64_X11
 
 #         APPLICATIONS CONSTRUITES PAR make_appli_x86_64_X11.sh (DEMONSTRATEUR 4)
 /appli_x86_64_X11/

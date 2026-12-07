@@ -81,7 +81,8 @@ separate( KALINDA.FILES.IMPL )
       if XTT( IX ).SIZE = 0 then									--| SI L'EXTENSION EST DE TAILLE NULLE (EN FAIT PAS D'EXTENSION)
         CONTINUER := FALSE;										--| ARRETE
         SITUE     := FALSE;										--| INDIQUER QUE LE ABLOC CHERCHE N'A PAS ETE TROUVE
-        NDABLK    := XTT( IX-1 ).STARTALB + ALB_SIZ( XTT( IX-1 ).SIZE );					--| LE NUMERO DU DERNIER ABLOC EST DONNE (JAMAIS DE TRIPLET TOUT VIDE)
+        NDABLK    := 1;										--| LOT 6H : SANS VALEUR ( XTT( IX-1 ) LEVAIT CONSTRAINT_ERROR
+												--| POUR UN FICHIER SANS BLOC)
         return;
       end if;
 
@@ -115,8 +116,11 @@ separate( KALINDA.FILES.IMPL )
   begin
     FABLK_TO_PABLK_BYTRIPLE ( FC.EXT, TAILLECUMULEE, NFABLK, NDABLK, CONTINUER, SITUE );				--| COMMENCER LA RECHERCHE AVEC LE PREMIER TRIPLET DU FICHIER
 
-    if SITUE or not CONTINUER then									--| ARRET SI BLOC TROUVE OU AU DELA DE LA FIN DE FICHIER
+    if SITUE then											--| TROUVE DANS LE TRIPLET DU FCB
       return;
+    end if;
+    if not CONTINUER then										--| LOT 6H : AU-DELA DE LA FIN PHYSIQUE : LE BLOC N'EXISTE PAS
+      raise IO_EXCEPTIONS.DEVICE_ERROR;									--| (UN NUMERO SANS VALEUR ETAIT RENDU, ET LE BLOC LU OU ECRIT)
     end if;
 
     declare
@@ -132,6 +136,9 @@ separate( KALINDA.FILES.IMPL )
 												--| (LE CUMUL ETAIT CELUI DU SEUL PREMIER TRIPLET : FAUX DES LE
 												--| TROISIEME TRIPLET)
       FABLK_TO_PABLK_BYTRIPLE( XTT, TAILLECUMULEE, NFABLK, NDABLK, CONTINUER, SITUE );				--| TROUVER LE DABLOC
+      if not SITUE then										--| LOT 6H
+        raise IO_EXCEPTIONS.DEVICE_ERROR;
+      end if;
     end;
 
   end	FABLK_TO_PABLK;
@@ -168,16 +175,9 @@ separate( KALINDA.FILES.IMPL )
     CD		: CACHE_DESC		renames C.all.O;
 
     procedure DISK_BLOC_OUTPUT is new DEVICES.OUTPUT( TYPES.DISK_BLOC );
-    BLK_NUM		: POSITIVE;
 
   begin
-    if CD.PAG (CP).FIL /= (0,1) then									--| ON A ECRIT SUR UN FICHIER
-      BLK_NUM := POSITIVE( FLOB_TO_LOB( CD.PAG( CP ).FIL, CD.PAG( CP ).FLB ) );					--| TRADUIRE LE BLOC LOGIQUE EN PHYSIQUE
-    else												--| UN FIL NULL SIGNIFIE UNE ECRITURE PHYSIQUE
-      BLK_NUM := POSITIVE( CD.PAG( CP ).FLB );								--| LE BLOC PHYSIQUE EST DIRECTEMENT DISPONIBLE
-    end if;
-
-    DISK_BLOC_OUTPUT ( VCB( CD.VOL ).HVOL.all.all.E.PERIPH, BLK_NUM, CD.PAG(CP).BLK );
+    DISK_BLOC_OUTPUT ( VCB( CD.VOL ).HVOL.all.all.E.PERIPH, POSITIVE( CD.PAG( CP ).BLOC_DISQUE ), CD.PAG( CP ).BLK );	--| LOT 6H : LA PAGE PORTE SON BLOC DU DISQUE
 
   end	WRITEBACK;
 
@@ -192,22 +192,19 @@ separate( KALINDA.FILES.IMPL )
   begin
     if N /= CD.RECENT then										--| LA QUEUE PASSE EN TETE (PREMIER ENTRE, PREMIER SORTI). LE
       CD.OLD                  := CACHE_PAGE( CD.PAG( N ).IPREC );						--| CHAINAGE N'ETAIT TENU QUE D'UN COTE : APRES 126 PAGES
-      CD.PAG( CD.OLD ).INEXT  := 0;									--| NEUVES, LA QUEUE ATTEIGNAIT LA PAGE 1, DE PRECEDENT 0, ET
+      CD.PAG( CD.OLD ).INEXT	:= 0;									--| NEUVES, LA QUEUE ATTEIGNAIT LA PAGE 1, DE PRECEDENT 0 :
       CD.PAG( N ).IPREC       := 0;									--| CACHE_PAGE( 0 ) LEVAIT CONSTRAINT_ERROR
       CD.PAG( N ).INEXT       := PAGE_INDEX( CD.RECENT );
       CD.PAG( CD.RECENT ).IPREC := PAGE_INDEX( N );
       CD.RECENT               := N;
     end if;
 
-    if CD.PAG( N ).INVALID then
-      CD.PAG( N ).INVALID := FALSE;									--| VALIDER LA PAGE SI ELLE NE L'ETAIT PAS
-    else												--| SI ELLE ETAIT VALIDE
-      if CD.PAG( N ).MODIFIED then
-        WRITEBACK( C, N );
-        CD.PAG( N ).MODIFIED := FALSE;
-      end if;
+    if not CD.PAG( N ).INVALID and then CD.PAG( N ).MODIFIED then						--| LA PAGE CHASSEE EST ECRITE SI ELLE EST MODIFIEE
+      WRITEBACK( C, N );
     end if;
-
+    CD.PAG( N ).INVALID  := TRUE;									--| LOT 6H : RENDUE INVALIDE ; C'EST A L'APPELANT DE LA VALIDER
+    CD.PAG( N ).MODIFIED := FALSE;									--| UNE FOIS REMPLIE (VALIDEE ICI AVEC SON ANCIENNE IDENTITE,
+												--| ELLE POUVAIT ETRE PRISE POUR LE BLOC DEMANDE)
     return N;
 
   end	GETNEWPAGE;
@@ -216,14 +213,13 @@ separate( KALINDA.FILES.IMPL )
 
 
 	function			CHERCHE				( C   :BLOC_CACHE;
-								  FIL :FILE_TYPE;
-								  B   :FLOB )
+                                                                                  B :LOB )
 								return PAGE_INDEX
-  is												--| PAGE VALIDE QUI PORTE LE BLOC B DU FICHIER FIL, 0 SINON
+  is												--| PAGE VALIDE QUI PORTE LE BLOC B DU DISQUE, 0 S'IL N'Y EN A PAS
     CD		: CACHE_DESC		renames C.all.O;
   begin
     for N in CD.PAG'range loop
-      if not CD.PAG( N ).INVALID and then CD.PAG( N ).FIL = FIL and then CD.PAG( N ).FLB = B then
+      if not CD.PAG( N ).INVALID and then CD.PAG( N ).BLOC_DISQUE = B then
         return PAGE_INDEX( N );
       end if;
     end loop;
@@ -235,51 +231,39 @@ separate( KALINDA.FILES.IMPL )
 
 
 	function			GETPAGE				( C   :BLOC_CACHE;
-								  FIL :FILE_TYPE;
-								  B   :FLOB )
+                                                                                  B :LOB )
 								return CACHE_PAGE
-  is												--| LA TRADUCTION DU NUMERO DE BLOC ET LE RECYCLAGE D'UNE PAGE
-    CD		: CACHE_DESC		renames C.all.O;						--| (QUI PEUT ECRIRE LA PAGE CHASSEE) PEUVENT LIRE L'ARBRE DES
-    P		: PAGE_INDEX		:= CHERCHE( C, FIL, B );					--| EXTENSIONS, DONC REVENIR DANS GETPAGE : LE BLOC DEMANDE
-  begin												--| PEUT AVOIR ETE CHARGE ENTRE-TEMPS, IL EST ALORS REPRIS
-    if P /= 0 then											--| (SINON DEUX PAGES PORTAIENT LE MEME BLOC)
+  is												--| LOT 6H : LA PAGE DU BLOC B DU DISQUE, LU S'IL N'Y EST PAS.
+    CD		: CACHE_DESC		renames C.all.O;						--| LA TRADUCTION DU BLOC DE FICHIER EST FAITE AVANT, PAR
+    P		: constant PAGE_INDEX	:= CHERCHE( C, B );						--| L'APPELANT : PLUS D'APPEL IMBRIQUE ICI
+    function DISK_BLOC_INPUT is new DEVICES.INPUT ( TYPES.DISK_BLOC );
+  begin
+    if P /= 0 then
       return CACHE_PAGE( P );
     end if;
-
-	READPAGE:
     declare
-      function DISK_BLOC_INPUT is new DEVICES.INPUT ( TYPES.DISK_BLOC );
-      BLK_NUM	: constant LOB		:= FLOB_TO_LOB( FIL, B );					--| TRADUIRE D'ABORD
-      N		: constant CACHE_PAGE	:= GETNEWPAGE( C );						--| PUIS PRENDRE UNE PAGE
+      N		: constant CACHE_PAGE	:= GETNEWPAGE( C );
     begin
-      P := CHERCHE( C, FIL, B );
-      if P /= 0 then										--| CHARGE PAR UN APPEL IMBRIQUE : RENDRE LA PAGE PRISE
-        CD.PAG( N ).INVALID := TRUE;
-        return CACHE_PAGE( P );
-      end if;
-      CD.PAG( N ).FIL      := FIL;
-      CD.PAG( N ).FLB      := B;
+      CD.PAG( N ).BLK	:= DISK_BLOC_INPUT( VCB( CD.VOL ).HVOL.all.all.E.PERIPH, POSITIVE( B ) );
+      CD.PAG( N ).BLOC_DISQUE := B;
       CD.PAG( N ).MODIFIED := FALSE;
-      CD.PAG( N ).BLK      := DISK_BLOC_INPUT( VCB( CD.VOL ).HVOL.all.all.E.PERIPH, POSITIVE( BLK_NUM ) );
       CD.PAG( N ).INVALID  := FALSE;
       return N;
-
-    end READPAGE;
+    end;
 
   end	GETPAGE;
 										pragma PAGE;
 
 
 
-	procedure			FLUSH				( CACHE :BLOC_CACHE;
-								  FIL   :FILE_TYPE := (0,1) )
+          procedure			FLUSH				( CACHE :BLOC_CACHE )
   is
     CD		: CACHE_DESC		renames CACHE.all.O;
   begin
     for N in CD.PAG'range loop
-      if CD.PAG( N ).MODIFIED and then ( FIL = (0,1) or else CD.PAG( N ).FIL = FIL ) then				--| TOUTES LES PAGES MODIFIEES, OU CELLES DU FICHIER FIL
+      if not CD.PAG( N ).INVALID and then CD.PAG( N ).MODIFIED then						--| TOUTES LES PAGES MODIFIEES
         WRITEBACK( CACHE, N );
-        CD.PAG( N ).MODIFIED := FALSE;									--| ECRITE : PLUS A ECRIRE (ELLE ETAIT RE-ECRITE A CHAQUE FLUSH)
+        CD.PAG( N ).MODIFIED := FALSE;									--| ECRITE : PLUS A ECRIRE
       end if;
     end loop;
 
@@ -288,19 +272,6 @@ separate( KALINDA.FILES.IMPL )
 
 
 
-	procedure			OUBLIE				( CACHE :BLOC_CACHE;
-								  FIL   :FILE_TYPE )
-  is												--| INVALIDER LES PAGES D'UN FICHIER FERME (APRES FLUSH) : LES
-    CD		: CACHE_DESC		renames CACHE.all.O;					--| PAGES SONT REPEREES PAR LE FCB, QU'UN AUTRE FICHIER
-  begin												--| REPRENDRA ; IL LIRAIT ALORS LES BLOCS DU PREMIER
-    for N in CD.PAG'range loop
-      if CD.PAG( N ).FIL = FIL then
-        CD.PAG( N ).INVALID  := TRUE;
-        CD.PAG( N ).MODIFIED := FALSE;
-      end if;
-    end loop;
-
-  end	OUBLIE;
 
 
 
@@ -310,10 +281,11 @@ separate( KALINDA.FILES.IMPL )
 								return BLOC
   is
     CACHE		: BLOC_CACHE	:= VCB( FIL.VOL ).HVOL.all.all.E.CACHE;
-    CP		: CACHE_PAGE;
+    B		: constant LOB	:= FLOB_TO_LOB( FIL, POS );						--| LOT 6H : LE BLOC DU DISQUE D'ABORD (CETTE TRADUCTION PEUT
+    CP		: CACHE_PAGE;									--| LIRE L'ARBRE DES EXTENSIONS PAR CE MEME CACHE)
     function TOBLOC is new UNCHECKED_CONVERSION( TYPES.DISK_BLOC, BLOC );					--| DANGEREUX !! A VOIR
   begin
-    CP := GETPAGE( CACHE, FIL, POS );
+    CP := GETPAGE( CACHE, B );
     return TOBLOC( CACHE.all.O.PAG( CP ).BLK );
 
   end	INPUT;
@@ -327,23 +299,15 @@ separate( KALINDA.FILES.IMPL )
   is
     CACHE		: BLOC_CACHE	 := VCB( FIL.VOL ).HVOL.all.all.E.CACHE;
     CD		: CACHE_DESC	renames CACHE.all.O;
-    CP		: CACHE_PAGE;
+    LB		: constant LOB	:= FLOB_TO_LOB( FIL, POS );						--| LOT 6H : LE BLOC DU DISQUE
+    P		: PAGE_INDEX	:= CHERCHE( CACHE, LB );
     function TO_DISK_BLOC is new UNCHECKED_CONVERSION( BLOC, TYPES.DISK_BLOC );
-
-    P			: PAGE_INDEX		:= CHERCHE( CACHE, FIL, POS );			--| LE BLOC DE CE FICHIER (LA RECHERCHE NE COMPARAIT QUE LE
-  begin												--| NUMERO DE BLOC : ECRIRE LE BLOC 1 D'UN ARBRE ECRASAIT LA
-    if P = 0 then											--| PAGE DU BLOC 1 DE L'AUTRE, SANS L'ECRIRE)
-      CP := GETNEWPAGE( CACHE );									--| PAGE NEUVE ; UN APPEL IMBRIQUE A PU CHARGER LE BLOC
-      P  := CHERCHE( CACHE, FIL, POS );
-      if P = 0 then
-        P := PAGE_INDEX( CP );
-      else
-        CD.PAG( CP ).INVALID := TRUE;
-      end if;
+  begin
+    if P = 0 then
+      P := PAGE_INDEX( GETNEWPAGE( CACHE ) );
     end if;
     CD.PAG( CACHE_PAGE( P ) ).BLK      := TO_DISK_BLOC( B );
-    CD.PAG( CACHE_PAGE( P ) ).FIL      := FIL;
-    CD.PAG( CACHE_PAGE( P ) ).FLB      := POS;
+    CD.PAG( CACHE_PAGE( P ) ).BLOC_DISQUE := LB;
     CD.PAG( CACHE_PAGE( P ) ).INVALID  := FALSE;
     CD.PAG( CACHE_PAGE( P ) ).MODIFIED := TRUE;
 

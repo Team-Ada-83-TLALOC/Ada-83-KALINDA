@@ -691,7 +691,11 @@ fi
 	echo "DATE         $(date '+%d/%m/%Y %H:%M:%S')"
 	echo "EXECUTABLE   $(stat -c '%y' "$EXE")"
 	if vivant; then echo "KALINDA      VIVANT EN FIN DE SCENARIO"
-	else wait $KPID 2>/dev/null; echo "KALINDA      TERMINE, CODE DE SORTIE $?"; fi
+	else wait $KPID 2>/dev/null; CODE=$?; echo "KALINDA      TERMINE, CODE DE SORTIE $CODE"
+		if [ $CODE = 0 ] && command -v python3 >/dev/null; then			#| LOT 6H : UN ARRET PROPRE DOIT LAISSER UN VOLUME COHERENT
+			echo "VOLUME       $(python3 "$RACINE/scripts/verifie_volume.py" "$TRAVAIL/FA" | tail -1 | sed "s|$TRAVAIL/||")"
+		fi
+	fi
 	[ -n "$ETAT" ]          && echo "ETAT         $ETAT"
 	[ -n "${CPU_REPOS:-}" ] && echo "CPU AU REPOS ${CPU_REPOS} %"
 	echo "CAPTURES     $NCAPT"

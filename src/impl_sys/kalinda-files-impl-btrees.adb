@@ -47,6 +47,9 @@ separate ( KALINDA.FILES.IMPL )
     VH			: VOL_HDR			renames VO.E;
     FC			: FCB			renames VO.T( IDX );
   begin
+    if NODE'SIZE > TYPES.DISK_BLOC'SIZE then								--| LOT 6H : UN NOEUD DOIT TENIR DANS UN BLOC (CELUI DE L'ARBRE
+      raise INTERNALEXCEPTION;									--| DES EXTENSIONS FAISAIT 678 OCTETS : SA FIN N'ETAIT PAS ECRITE)
+    end if;
     T.FIL:= (VOL, IDX);										--| FILETYPE DU FICHIER ARBRE
     FC := (											--| ALLOUER ET REMPLIR LE FCB
 	NEXT		=> VH.OPENFILES,								--| POUR LE CHAINAGE
@@ -54,7 +57,7 @@ separate ( KALINDA.FILES.IMPL )
 	DATAFORK		=> TRUE,									--| NATURE DATA OU RESOURCE
 	IOWNER		=> 0,									--| ID DU PARENT
 		IFIL		=> ID_FICHIER,							--| ID DU FICHIER ARBRE (3 EXTENSIONS, 4 CATALOGUE)
-	FLAGS		=> (others=> FALSE),							--| PAS DE CARACTERE SPECIAL
+          FLAGS		=> ( OPENED => TRUE, others => FALSE ),						--| OUVERT (LOT 6H : UN BLOC DE CONTROLE EN SERVICE LE DIT)
 	NAM		=> (0, (others=>' ')),							--| LE NOM SIMPLE
 	LEOF		=> LONG( T.NBUSEDBLOCS ) * TYPES.DISK_BLOC'LENGTH,				--| FIN LOGIQUE AU NB DE BLOCS UTILISES
 	PEOF		=> LONG( T.NBBLOCS )     * TYPES.DISK_BLOC'LENGTH,				--| FIN PHYSIQUE AU NB DE BLOCS DISPONIBLES
@@ -79,7 +82,7 @@ separate ( KALINDA.FILES.IMPL )
     VH			: VOL_HDR			renames VR.HVOL.all.all.E;
     C			: CACHES.BLOC_CACHE		:= VH.CACHE;
   begin
-    CACHES.FLUSH( CACHE => C, FIL => T.FIL );
+    CACHES.FLUSH( CACHE => C );									--| LOT 6H : TOUTES LES PAGES (ELLES NE SONT PLUS A UN FICHIER)
     DSK_VOL_INFO_OUTPUT( VH.PERIPH, 3, VR.DSK_INFO );
 
   end	BTFLUSH;
@@ -90,7 +93,7 @@ separate ( KALINDA.FILES.IMPL )
   is
   begin
     BTFLUSH( T );
-    DEQUEUE_FREE_FCB( T.FIL );
+    LIBERE_FCB( T.FIL );										--| LOT 6H : LE BLOC DE CONTROLE EST RENDU
 
   end	BTCLOSE;
 
@@ -134,6 +137,42 @@ separate ( KALINDA.FILES.IMPL )
 
 
 
+
+          procedure			BTRESERVE			( T	   :in out TREE;
+                                                                        INSERTIONS :POSITIVE )
+  is												--| LOT 6H : ASSEZ DE NOEUDS POUR TANT D'INSERTIONS (CHACUNE
+    BLOC		: constant LONG	:= TYPES.DISK_BLOC'SIZE / STORAGE_UNIT;					--| PEUT SCINDER UN NOEUD PAR NIVEAU ET HAUSSER LA RACINE), EN
+    N		: NODE		:= NODE_INPUT( T.FIL, FLOB( T.BTROOT ) );				--| AGRANDISSANT LE FICHIER DE L'ARBRE AU BESOIN. SI LE VOLUME EST
+    HAUTEUR	: NATURAL		:= 1;								--| PLEIN, USE_ERROR, ET L'ARBRE N'A PAS CHANGE : UNE INSERTION
+    BESOIN, LIBRES	: FLOB_SIZ;									--| QUI MANQUAIT DE PLACE APRES AVOIR SCINDE UNE FEUILLE LAISSAIT
+  begin												--| CELLE-CI HORS DE L'ARBRE
+    while N.KIND = STEM and then N.NUMELT > 0 loop
+      HAUTEUR := HAUTEUR + 1;
+      N	    := NODE_INPUT( T.FIL, FLOB( N.PTR( 1 ).DAT ) );
+    end loop;
+    BESOIN := FLOB_SIZ( INSERTIONS * ( HAUTEUR + 1 ) );
+    LIBRES := T.NBBLOCS - T.NBUSEDBLOCS;								--| LES BLOCS PAS ENCORE UTILISES,
+    if LIBRES < BESOIN then										--| PUIS LES NOEUDS LIBERES
+      for I in 1 .. T.NBUSEDBLOCS loop
+        N := NODE_INPUT( T.FIL, FLOB( I ) );
+        if N.KIND = FREE then
+          LIBRES := LIBRES + 1;
+          exit when LIBRES >= BESOIN;
+        end if;
+      end loop;
+    end if;
+    if LIBRES < BESOIN then
+      declare
+        FC	: FCB		renames VCB( T.FIL.VOL ).HVOL.all.all.T( T.FIL.IDX );
+        DEMANDE	: POSITIVE	:= POSITIVE( LONG( BESOIN - LIBRES ) * BLOC );
+      begin
+        SYNC_ALLOCATE( T.FIL, DEMANDE );
+        T.NBBLOCS := FLOB_OFS( FC.PEOF / BLOC );
+        T.XTT     := FC.EXT;
+      end;
+    end if;
+
+  end	BTRESERVE;
 
 	procedure			LIBERE_NOEUD		( TR	:in out TREE;
 							  NN	:NODENUM )

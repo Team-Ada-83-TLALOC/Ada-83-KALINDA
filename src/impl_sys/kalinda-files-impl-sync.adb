@@ -34,18 +34,34 @@ is												--| AJOUTER SIZE OCTETS AU FICHIER, PAR GROUPES DE FC.ALLOC BLOCS
     if DANS_FCB then
       FC.EXT := TRIPLET;
     elsif NOUVEAU then
-      XTTREES.BTADD   ( DVI.XTTREE, CLE, TRIPLET );
+      if TRIPLET( IXT'FIRST ).SIZE > 0 then								--| LOT 6H : PAS DE TRIPLET VIDE DANS L'ARBRE
+        XTTREES.BTADD ( DVI.XTTREE, CLE, TRIPLET );
+      end if;
       NOUVEAU := FALSE;
     else
       XTTREES.BTMODIFY( DVI.XTTREE, CLE, TRIPLET );
     end if;
   end RANGE_TRIPLET;
 
+  procedure ABANDON is										--| LOT 6H : PLUS DE PLACE EN COURS DE ROUTE (L'ARBRE DES
+  begin												--| EXTENSIONS A PRIS LES DERNIERS BLOCS, OU NE PEUT PLUS
+    FC.PEOF := FC.PEOF + ALLOUES * OCTETS_ALB;								--| GRANDIR) : CE QUI EST ALLOUE RESTE AU FICHIER, TOUT EST
+    if ALLOUES > 0 then										--| COHERENT, ET USE_ERROR (dskFulErr)
+      FC.FLAGS( FILECHANGED ) := TRUE;
+      PARTAGE( FILE );
+    end if;
+    raise IO_EXCEPTIONS.USE_ERROR;
+  end ABANDON;
+
 begin
-  if FILE.VOL = 0 then raise IO_EXCEPTIONS.STATUS_ERROR;
-  end if;
   if FC.ALLOC > 1 then										--| ARRONDIR AU GROUPE
     REQUIS := ( REQUIS + LONG( FC.ALLOC ) - 1 ) / LONG( FC.ALLOC ) * LONG( FC.ALLOC );
+  end if;
+  if REQUIS > LONG( DVI.INFO.NBOFFREEALB ) then								--| LOT 6H : PAS ASSEZ DE BLOCS LIBRES POUR DES GROUPES ENTIERS :
+    REQUIS := ( LONG( SIZE ) + OCTETS_ALB - 1 ) / OCTETS_ALB;						--| LE STRICT NECESSAIRE ; PAS ASSEZ POUR LUI : USE_ERROR SANS
+    if REQUIS > LONG( DVI.INFO.NBOFFREEALB ) then								--| RIEN ALLOUER (L'ALLOCATION S'ARRETAIT EN ROUTE, LES BLOCS
+      raise IO_EXCEPTIONS.USE_ERROR;									--| PRIS N'ETANT PAS RETIRES DU COMPTE DES BLOCS LIBRES)
+    end if;
   end if;
 
   declare												--| OU EST LA FIN DU FICHIER ?
@@ -71,27 +87,21 @@ begin
       B		: ALB_OFS		:= TRIPLET( IX ).STARTALB + ALB_SIZ( TRIPLET( IX ).SIZE );			--| BLOC QUI SUIT LA DERNIERE EXTENSION
     begin
       if TRIPLET( IX ).SIZE > 0 and then B <= ABM'LAST and then not ABM( B ) then				--| LIBRE : PROLONGER
-        ABM( B ) := TRUE;
         TRIPLET( IX ).SIZE := TRIPLET( IX ).SIZE + 1;
       else											--| SINON NOUVELLE EXTENSION AU PREMIER BLOC LIBRE
-        B := ABM'FIRST;
-        while B <= ABM'LAST and then ABM( B ) loop
-          B := B + 1;
-        end loop;
-        if B > ABM'LAST then
-          RANGE_TRIPLET;
-          FC.PEOF := FC.PEOF + ALLOUES * OCTETS_ALB;
-          raise IO_EXCEPTIONS.USE_ERROR;								--| VOLUME PLEIN (dskFulErr)
-        end if;
-        if TRIPLET( IX ).SIZE > 0 then									--| EMPLACEMENT SUIVANT, LA PREMIERE EXTENSION RESTANT EN PLACE
+        if TRIPLET( IX ).SIZE > 0 then									--| EMPLACEMENT SUIVANT, LA PREMIERE EXTENSION RESTANT EN TETE
           if IX < IXT'LAST then									--| ("STARTALB = 1" PASSAIT POUR UNE ABSENCE : LE CATALOGUE,
             IX := IX + 1;										--| QUI COMMENCE AU BLOC 1, PERDAIT SA PREMIERE EXTENSION)
           else											--| TRIPLET PLEIN : LE RANGER, EN OUVRIR UN DANS L'ARBRE
             RANGE_TRIPLET;
             if FC.IFIL = ID_ARBRE_EXTENSIONS then								--| L'ARBRE DES EXTENSIONS NE PEUT DEPASSER SON TRIPLET :
-              FC.PEOF := FC.PEOF + ALLOUES * OCTETS_ALB;							--| SES BLOCS SUIVANTS SERAIENT DECRITS DANS LUI-MEME
-              raise IO_EXCEPTIONS.USE_ERROR;
+              ABANDON;										--| SES BLOCS SUIVANTS SERAIENT DECRITS DANS LUI-MEME
             end if;
+            begin											--| LOT 6H : LE NOEUD QUE POURRA DEMANDER LE NOUVEAU TRIPLET EST
+              XTTREES.BTRESERVE( DVI.XTTREE, 1 );								--| RESERVE AVANT DE CHOISIR LE BLOC (L'ARBRE PEUT GRANDIR ICI,
+            exception										--| PAS AU MILIEU D'UNE INSERTION)
+              when IO_EXCEPTIONS.USE_ERROR => ABANDON;
+            end;
             CLE      := ( FC.DATAFORK, FC.IFIL, FALB( NB_FALB + FALB_SIZ( ALLOUES ) + 1 ) );
             TRIPLET  := ( others=> ( 1, 0 ) );
             IX       := IXT'FIRST;
@@ -99,44 +109,97 @@ begin
             NOUVEAU  := TRUE;
           end if;
         end if;
-        ABM( B ) := TRUE;										--| LE PREMIER BLOC DE L'EXTENSION EST MARQUE OCCUPE
-        TRIPLET( IX ) := ( B, 1 );									--| (IL NE L'ETAIT PAS : DONNE A PLUSIEURS FICHIERS)
+        B := ABM'FIRST;
+        while B <= ABM'LAST and then ABM( B ) loop
+          B := B + 1;
+        end loop;
+        if B > ABM'LAST then
+          RANGE_TRIPLET;
+          ABANDON;											--| VOLUME PLEIN (dskFulErr)
+        end if;
+        TRIPLET( IX ) := ( B, 1 );
       end if;
-    end;
+      ABM( B ) := TRUE;										--| LE BLOC EST MARQUE OCCUPE ET RETIRE DU COMPTE DES BLOCS
+      DVI.INFO.NBOFFREEALB := DVI.INFO.NBOFFREEALB - 1;							--| LIBRES (LOT 6H : UN A UN, LE COMPTE RESTE JUSTE SI L'ON
+    end;												--| S'ARRETE EN ROUTE)
     ALLOUES := ALLOUES + 1;
   end loop;
 
   RANGE_TRIPLET;
   FC.PEOF := FC.PEOF + ALLOUES * OCTETS_ALB;								--| NOUVELLE FIN PHYSIQUE
-  DVI.INFO.NBOFFREEALB := DVI.INFO.NBOFFREEALB - ALB_SIZ( ALLOUES );						--| BLOCS LIBRES DU VOLUME (N'ETAIT PAS TENU)
+  FC.FLAGS( FILECHANGED ) := TRUE;									--| LOT 6H : A REPORTER AU CATALOGUE, ET CONNU DES AUTRES CHEMINS
+  PARTAGE( FILE );											--| D'ACCES DU FICHIER
   SIZE := POSITIVE( ALLOUES * OCTETS_ALB );
 
 end	SYNC_ALLOCATE;
 	-------------
 
 
+                                        --------------------
+          procedure			REPORTE_AU_CATALOGUE		( FILE :FILE_TYPE )
+is												--| LOT 6H : LES FINS ET LES EXTENSIONS D'UN FICHIER OUVERT ET
+  VT			: VOLS.TABLE_ELEMENTS	renames VCB( FILE.VOL ).HVOL.all.all.T;			--| MODIFIE PASSENT A SON ENREGISTREMENT FICHIER, ET SA DATE DE
+  FC			: FCB			renames VT( FILE.IDX );				--| MODIFICATION A SON ENREGISTREMENT BUREAU. C'ETAIT LE SEUL
+  DVI			: DSK_VOL_INFO		renames VCB( FILE.VOL ).DSK_INFO;			--| FAIT DE CLOSE : UN ARRET AVEC UN FICHIER OUVERT PERDAIT SES
+  CLE			: constant KTKEY	:= ( FILE_REC, FC.IOWNER, FC.IFIL );				--| BLOCS, MARQUES OCCUPES ET ABSENTS DU CATALOGUE
+  KTL			: KTLEAF;
+  CLETROUVEE		: KTKEY;
+  F			: OFILE_NUMBER	:= VCB( FILE.VOL ).HVOL.all.all.E.OPENFILES;
+begin
+  if not FC.FLAGS( FILECHANGED ) then
+    return;
+  end if;
+  CATTREES.BTFIND( DVI.CATTREE, CLE, CLETROUVEE, KTL );
+  if FC.DATAFORK then
+    KTL.DAT_LEOF := FC.LEOF; KTL.DAT_PEOF := FC.PEOF; KTL.DAT_XTT := FC.EXT;
+  else
+    KTL.RES_LEOF := FC.LEOF; KTL.RES_PEOF := FC.PEOF; KTL.RES_XTT := FC.EXT;
+  end if;
+  KTL.ALLOC := FC.ALLOC;
+  CATTREES.BTMODIFY( DVI.CATTREE, CLE, KTL );
+  declare
+    CLE_BUREAU		: constant KTKEY	:= ( DESK_REC, FC.IOWNER, FC.NAM );
+    BUREAU		: KTLEAF;
+  begin
+    CATTREES.BTFIND( DVI.CATTREE, CLE_BUREAU, CLETROUVEE, BUREAU );
+    BUREAU.DINFO.MODIF_DATE := CALENDAR.CLOCK;
+    CATTREES.BTMODIFY( DVI.CATTREE, CLE_BUREAU, BUREAU );
+  end;
+  DVI.INFO.MODIF_DATE := CALENDAR.CLOCK;
+  while F /= 0 loop											--| REPORTE POUR TOUS SES CHEMINS D'ACCES
+    if VT( F ).IFIL = FC.IFIL then
+      VT( F ).FLAGS( FILECHANGED ) := FALSE;
+    end if;
+    F := VT( F ).NEXT;
+  end loop;
+exception
+  when CATTREES.LEAFNOTFOUND =>									--| LE FICHIER OUVERT N'EST PLUS AU CATALOGUE
+    raise IO_EXCEPTIONS.DEVICE_ERROR;
+
+end	REPORTE_AU_CATALOGUE;
+          --------------------
 				----------
 	procedure			SYNC_FLUSH			( VOL :VOLUME )
 
-is
-  subtype BKM		is BLOKMAP( 1 .. VCB( VOL ).DSK_INFO.INFO.NBOFALB );
-  procedure BLOKMAP_OUTPUT	is new DEVICES.OUTPUT( BKM );
+is												--| LOT 6H : D'ABORD LE CATALOGUE DES FICHIERS OUVERTS, PUIS
+  subtype BKM		is BLOKMAP( 1 .. VCB( VOL ).DSK_INFO.INFO.NBOFALB );				--| TOUTES LES PAGES MODIFIEES (CELLES DES FICHIERS OUVERTS
+  procedure BLOKMAP_OUTPUT	is new DEVICES.OUTPUT( BKM );							--| N'ETAIENT PAS ECRITES), L'ENREGISTREMENT DE VOLUME ET LA
+  VO			: VOLS.OBJET		renames VCB( VOL ).HVOL.all.all;			--| CARTE : LE DISQUE EST ALORS COHERENT
+  F			: OFILE_NUMBER		:= VO.E.OPENFILES;
 begin
-  CATTREES.BTFLUSH( VCB( VOL ).DSK_INFO.CATTREE );
-  XTTREES.BTFLUSH ( VCB( VOL ).DSK_INFO.XTTREE );
-
-declare
-  ABM	: BKM; for ABM use at VCB(VOL).HVOL.all.all.E.AMAP;
-begin
-put_line( "SYNC_FLUSH nbofalb " & ALB_OFS'image( VCB( VOL ).DSK_INFO.INFO.NBOFALB ) );
-put_line( "SYNC_FLUSH blokmap size " & natural'image( ABM'size ) );
-put_line( "SYNC_FLUSH blokmap first " & ALB_OFS'image( ABM'first ) );
-put_line( "SYNC_FLUSH blokmap last " & ALB_OFS'image( ABM'last ) );
-
---  BLOKMAP_OUTPUT  ( VCB( VOL ).HVOL.all.all.E.PERIPH, 4, VCB(VOL).HVOL.all.all.E.AMAP.all );
-  BLOKMAP_OUTPUT  ( VCB( VOL ).HVOL.all.all.E.PERIPH, 4, ABM );
-
-end;
+  while F /= 0 loop
+    if VO.T( F ).IFIL > ID_ARBRE_CATALOGUE then								--| PAS LES DEUX ARBRES, DONT L'EMPLACEMENT EST AVEC LE VOLUME
+      REPORTE_AU_CATALOGUE( ( VOL, F ) );
+    end if;
+    F := VO.T( F ).NEXT;
+  end loop;
+  CACHES.FLUSH( VO.E.CACHE );
+  DSK_VOL_INFO_OUTPUT( VO.E.PERIPH, 3, VCB( VOL ).DSK_INFO );
+  declare
+    ABM	: BKM; for ABM use at VO.E.AMAP;
+  begin
+    BLOKMAP_OUTPUT( VO.E.PERIPH, 4, ABM );
+  end;
 
 end	SYNC_FLUSH;
 	--------------------------------------------------------------------------------------------------------------
@@ -199,6 +262,9 @@ begin
   if not VCB(VOL).HVOL.all.all.E.FLAGS( IS_OFFLINE ) then							--| LA MISE HORS LIGNE N'EST FAITE QU'UNE FOIS
     OFFLINEBODY( VOL );
   end if;
+  CACHES.DESTROY( VCB( VOL ).HVOL.all.all.E.CACHE );							--| LOT 6H : LE CACHE (67 KO) ET LA TABLE DES BLOCS DE CONTROLE
+  VOLS.DISPOS_HANDLE( VCB( VOL ).HVOL );								--| SONT RENDUS (ILS RESTAIENT ALLOUES A CHAQUE DEMONTAGE) ; LA
+  VCB( VOL ).HVOL := null;										--| POIGNEE NULLE DIT LE NUMERO DE VOLUME LIBRE
   VCB(VOL).NEXT := FREE_VCB;
   FREE_VCB      := VOL;
 
@@ -270,10 +336,16 @@ begin
   begin
 
 
---put_line( "SYNC_CREATE nbofalb " & ALB_OFS'image( VCB( FOLD.VOL ).DSK_INFO.INFO.NBOFALB ) );
---put_line( "SYNC_CREATE blokmap size " & natural'image( VCB(FOLD.VOL).HVOL.all.all.E.AMAP.all'size ) );
---put_line( "SYNC_CREATE blokmap first " & ALB_OFS'image( VCB(FOLD.VOL).HVOL.all.all.E.AMAP.all'first ) );
---put_line( "SYNC_CREATE blokmap last " & ALB_OFS'image( VCB(FOLD.VOL).HVOL.all.all.E.AMAP.all'last ) );
+    declare											--| LOT 6H : LE DOSSIER PARENT EXISTE-T-IL ENCORE ? (UNE
+      LIEN	: KTLEAF;										--| REFERENCE GARDEE APRES SA DESTRUCTION FAISAIT UN ELEMENT
+      CLETROUVEE	: KTKEY;										--| ORPHELIN, PUIS LEAFNOTFOUND)
+    begin
+      CATTREES.BTFIND( DVI.CATTREE, (KEY_TYPE=> UP_LNK, IOWNER=> FOLD.ID), CLETROUVEE, LIEN );
+    exception
+      when CATTREES.LEAFNOTFOUND => raise IO_EXCEPTIONS.NAME_ERROR;
+    end;
+    CATTREES.BTRESERVE( DVI.CATTREE, 2 );								--| LOT 6H : DEUX INSERTIONS VONT SUIVRE ; SI LE VOLUME EST PLEIN,
+												--| USE_ERROR ICI, AVANT D'AVOIR RIEN CHANGE
 
     case ELT_TYPE is
     when FOLDER_ELT =>										--| CREATION D'UN DOSSIER
@@ -379,12 +451,14 @@ end	SYNC_CREATE;
 	procedure			SYNC_RENAME			( FOLD	 :FOLDER;
 							  NAM	 :FILNAM;
 							  NOUVEAU :FILNAM )
-is												--| LA CLE DE L'ENREGISTREMENT BUREAU CHANGE : SUPPRESSION PUIS AJOUT
-  DVI		: DSK_VOL_INFO		renames VCB( FOLD.VOL ).DSK_INFO;
+is												--| LA CLE DE L'ENREGISTREMENT BUREAU CHANGE : SUPPRESSION PUIS
+  DVI		: DSK_VOL_INFO		renames VCB( FOLD.VOL ).DSK_INFO;				--| INSERTION
   ANCIENNE	: constant KTKEY	:= (KEY_TYPE=> DESK_REC, IOWNER=> FOLD.ID, NAM=> NAM);
   NOUVELLE	: constant KTKEY	:= (KEY_TYPE=> DESK_REC, IOWNER=> FOLD.ID, NAM=> NOUVEAU);
   BUREAU	: KTLEAF;
   CLETROUVEE	: KTKEY;
+  PRIS		: FILNAM		:= NOUVEAU;
+  TROUVE		: BOOLEAN;
 begin
   if NOUVELLE = ANCIENNE then										--| NOM INCHANGE
     return;
@@ -394,14 +468,14 @@ begin
   exception
     when CATTREES.LEAFNOTFOUND => raise IO_EXCEPTIONS.NAME_ERROR;
   end;
-  declare
-    AUTRE	: KTLEAF;
-  begin
-    CATTREES.BTFIND( DVI.CATTREE, NOUVELLE, CLETROUVEE, AUTRE );						--| LE NOUVEAU NOM EST-IL DEJA PRIS ?
-    raise IO_EXCEPTIONS.USE_ERROR;
-  exception
-    when CATTREES.LEAFNOTFOUND => null;
-  end;
+  if BUREAU.DINFO.ELTYP = FILE_ELT and then ( NAM.S( 1 ) = '#' ) /= ( NOUVEAU.S( 1 ) = '#' ) then			--| LOT 6H : LE "#" DE TETE DIT QUELLE PARTIE (DONNEES OU
+    raise IO_EXCEPTIONS.NAME_ERROR;									--| RESSOURCES) PORTE LE CONTENU : LE POSER OU L'OTER FAISAIT
+  end if;												--| PARAITRE LE FICHIER VIDE
+  CHERCHE_NOM( FOLD, PRIS, TROUVE );									--| LE NOUVEAU NOM EST-IL DEJA PRIS ? (LOT 6H : A LA CASSE PRES ;
+  if TROUVE and then not MEME_NOM( PRIS, NAM ) then							--| S'IL N'EST PRIS QUE PAR L'ELEMENT LUI-MEME, C'EST SA CASSE
+    raise IO_EXCEPTIONS.USE_ERROR;									--| QUE L'ON CHANGE)
+  end if;
+  CATTREES.BTRESERVE( DVI.CATTREE, 1 );									--| LOT 6H : L'INSERTION AURA SES NOEUDS
   CATTREES.BTDELETE( DVI.CATTREE, ANCIENNE );
   CATTREES.BTADD   ( DVI.CATTREE, NOUVELLE, BUREAU );							--| MEME ENREGISTREMENT BUREAU SOUS LA NOUVELLE CLE
   if BUREAU.DINFO.ELTYP = FOLDER_ELT then								--| LE LIEN REMONTANT D'UN DOSSIER PORTE SON NOM
@@ -410,6 +484,18 @@ begin
     if BUREAU.DINFO.IFOL = 1 then									--| RACINE : C'EST AUSSI LE NOM DU VOLUME
       DVI.NOM := NOUVEAU;
     end if;
+  else												--| LOT 6H : UN FICHIER OUVERT SUIT SON NOM (LE BLOC DE CONTROLE
+    declare											--| GARDAIT L'ANCIEN : DELETE NE TROUVAIT PLUS LE FICHIER)
+      VT		: VOLS.TABLE_ELEMENTS	renames VCB( FOLD.VOL ).HVOL.all.all.T;
+      F		: OFILE_NUMBER		:= VCB( FOLD.VOL ).HVOL.all.all.E.OPENFILES;
+    begin
+      while F /= 0 loop
+        if VT( F ).IFIL = BUREAU.DINFO.IFIL then
+          VT( F ).NAM := NOUVEAU;
+        end if;
+        F := VT( F ).NEXT;
+      end loop;
+    end;
   end if;
   DVI.INFO.MODIF_DATE := CALENDAR.CLOCK;								--| MAJ DE LA DATE DE MODIFICATION DU VOLUME
   SYNC_FLUSH( FOLD.VOL );										--| MAJ DU VOLUME
@@ -437,13 +523,20 @@ begin
   exception
     when CATTREES.LEAFNOTFOUND | CATTREES.KEYNOTFOUND => raise IO_EXCEPTIONS.NAME_ERROR;
   end;
-  declare
-    AUTRE	: KTLEAF;
+  declare												--| LE NOM EST-IL DEJA PRIS DANS LA DESTINATION ? (LOT 6H : A LA
+    PRIS	: FILNAM	:= NAM;										--| CASSE PRES)
+    TROUVE	: BOOLEAN;
+    LIEN	: KTLEAF;
   begin
-    CATTREES.BTFIND( DVI.CATTREE, NOUVELLE, CLETROUVEE, AUTRE );						--| LE NOM EST-IL DEJA PRIS DANS LA DESTINATION ?
-    raise IO_EXCEPTIONS.USE_ERROR;
-  exception
-    when CATTREES.LEAFNOTFOUND | CATTREES.KEYNOTFOUND => null;
+    CHERCHE_NOM( VERS, PRIS, TROUVE );
+    if TROUVE then
+      raise IO_EXCEPTIONS.USE_ERROR;
+    end if;
+    begin												--| LOT 6H : LA DESTINATION EXISTE-T-ELLE ENCORE ? (SINON
+      CATTREES.BTFIND( DVI.CATTREE, (KEY_TYPE=> UP_LNK, IOWNER=> VERS.ID), CLETROUVEE, LIEN );			--| L'ELEMENT PARTAIT DANS UN DOSSIER DETRUIT)
+    exception
+      when CATTREES.LEAFNOTFOUND => raise IO_EXCEPTIONS.NAME_ERROR;
+    end;
   end;
 
   if BUREAU.DINFO.ELTYP = FOLDER_ELT then								--| DOSSIER : NI LA RACINE NI LA CORBEILLE, ET PAS DANS SA
@@ -463,6 +556,7 @@ begin
         CATTREES.BTFIND( DVI.CATTREE, (KEY_TYPE=> UP_LNK, IOWNER=> ID), CLETROUVEE, LIEN );
         ID := LIEN.IUP_OWNER;
       end loop;
+      CATTREES.BTRESERVE( DVI.CATTREE, 1 );								--| LOT 6H
       CATTREES.BTDELETE( DVI.CATTREE, ANCIENNE );
       CATTREES.BTADD   ( DVI.CATTREE, NOUVELLE, BUREAU );
       CATTREES.BTMODIFY( DVI.CATTREE, (KEY_TYPE=> UP_LNK, IOWNER=> IFOL),					--| LE LIEN REMONTANT DESIGNE LE NOUVEAU PARENT
@@ -482,6 +576,7 @@ begin
         F := VT( F ).NEXT;
       end loop;
       CATTREES.BTFIND  ( DVI.CATTREE, (KEY_TYPE=> FILE_REC, IOWNER=> FOLD.ID, IFIL=> IFIL), CLETROUVEE, FICHIER );
+      CATTREES.BTRESERVE( DVI.CATTREE, 2 );								--| LOT 6H
       CATTREES.BTDELETE( DVI.CATTREE, (KEY_TYPE=> FILE_REC, IOWNER=> FOLD.ID, IFIL=> IFIL) );
       CATTREES.BTADD   ( DVI.CATTREE, (KEY_TYPE=> FILE_REC, IOWNER=> VERS.ID, IFIL=> IFIL), FICHIER );
       CATTREES.BTDELETE( DVI.CATTREE, ANCIENNE );
@@ -506,80 +601,105 @@ end	SYNC_CAT_MOVE;
 								  FOLD	 :FOLDER;
 								  NAM	 :FILNAM;
 								  ELT_TYPE :CAT_ELTTYPE )
-is
+is												--| LOT 6H : L'ORDRE EST REFAIT. LE FICHIER EST CHERCHE D'ABORD,
+  VR			: VCB_REC		renames VCB( FOLD.VOL );					--| SANS RIEN PRENDRE (LE BLOC DE CONTROLE PRIS EN PREMIER RESTAIT
+  DATAFORK		: constant BOOLEAN	:= not ( NAM.LEN > 0 and then NAM.S( 1 ) = '#' );			--| PERDU POUR LE VOLUME SUR UN REFUS) ; LES DEUX
+  CLETROUVEE		: KTKEY;									--| CHAINES SONT ALLOUEES AVANT DE TOUCHER A LA TABLE DES BLOCS
+  KTL			: KTLEAF;									--| DE CONTROLE, QU'UNE ALLOCATION PEUT DEPLACER, ET DANS LA
+  IFIL			: FIL_ID;									--| ZONE DU SYSTEME (ELLES VIVENT AUTANT QUE LE FICHIER OUVERT)
+  LEOF, PEOF		: LONG;
+  XT			: XTTRIPLE;
+  ALLOC			: ALB_SIZ		:= VR.DSK_INFO.INFO.ALLOCATION;				--| LE CLUMP DU VOLUME
+  CHANGE			: BOOLEAN		:= FALSE;
+  JUMEAU			: OFILE_NUMBER	:= VR.HVOL.all.all.E.OPENFILES;
+  HN, HF			: TOOL_UTILS.STRING_HDL;
+  F			: FILE_TYPE;
 begin
-  FILE := ALLOCENQUEUEFCB ( FOLD.VOL );
-         
-  declare
-    VR			: VCB_REC	renames VCB(FOLD.VOL);
-    CLETROUVEE		: KTKEY;
-    KTL			: KTLEAF;
-    IFIL			: FIL_ID;
   begin
-         
-    begin
-      CATTREES.BTFIND(	T	=> VR.DSK_INFO.CATTREE,
+    CATTREES.BTFIND(	T	=> VR.DSK_INFO.CATTREE,
 			KEY	=> (KEY_TYPE=> DESK_REC, IOWNER=> FOLD.ID, NAM=> NAM),
 			TROUVEE	=> CLETROUVEE,
 			DATA	=> KTL
 	         );
-    exception
-      when CATTREES.LEAFNOTFOUND | CATTREES.KEYNOTFOUND =>							--| ELEMENT ABSENT : RENDRE LE FCB PRIS PLUS HAUT (IL RESTAIT
-        DEQUEUE_FREE_FCB( FILE );									--| OCCUPE A CHAQUE OUVERTURE MANQUEE)
-        raise IO_EXCEPTIONS.NAME_ERROR;
-    end;                  
-
-    if KTL.DINFO.ELTYP /= FILE_ELT then									--| VERIFIER QUE LE NOM DESIGNE BIEN UN FICHIER SINON ERREUR
-      DEQUEUE_FREE_FCB( FILE );
+  exception
+    when CATTREES.LEAFNOTFOUND | CATTREES.KEYNOTFOUND =>							--| ELEMENT ABSENT
       raise IO_EXCEPTIONS.NAME_ERROR;
-    end if;
-            
-    IFIL := KTL.DINFO.IFIL;
-         
-    CATTREES.BTFIND(	T	=> VR.DSK_INFO.CATTREE,						--| PUIS CHERCHER LE FILE REC
-                        	KEY	=> (FILE_REC, FOLD.ID, IFIL),
-                        	TROUVEE	=> CLETROUVEE,
-                        	DATA	=> KTL
-	         );
-               
-    declare
-      DATAFORK		: BOOLEAN		:= not (NAM.S( 1 ) = '#');
-      LEOF, PEOF		: LONG;
-      XT			: XTTRIPLE;
-      VO			: VOLS.OBJET	renames VR.HVOL.all.all;
-      FC			: FCB		renames VO.T(FILE.IDX);
+  end;
+  if KTL.DINFO.ELTYP /= FILE_ELT then									--| VERIFIER QUE LE NOM DESIGNE BIEN UN FICHIER SINON ERREUR
+    raise IO_EXCEPTIONS.NAME_ERROR;
+  end if;
+  IFIL := KTL.DINFO.IFIL;
+
+  while JUMEAU /= 0 loop										--| LE FICHIER EST-IL DEJA OUVERT ?
+    exit when VR.HVOL.all.all.T( JUMEAU ).IFIL = IFIL;
+    JUMEAU := VR.HVOL.all.all.T( JUMEAU ).NEXT;
+  end loop;
+  if JUMEAU /= 0 then										--| OUI : SON ETAT EST CELUI DU CHEMIN DEJA OUVERT (LE CATALOGUE
+    LEOF	 := VR.HVOL.all.all.T( JUMEAU ).LEOF;								--| N'EST PEUT-ETRE PAS A JOUR)
+    PEOF	 := VR.HVOL.all.all.T( JUMEAU ).PEOF;
+    XT	 := VR.HVOL.all.all.T( JUMEAU ).EXT;
+    ALLOC	 := VR.HVOL.all.all.T( JUMEAU ).ALLOC;
+    CHANGE := VR.HVOL.all.all.T( JUMEAU ).FLAGS( FILECHANGED );
+  else
     begin
-      if DATAFORK then										--| PARTIE DATA
-        LEOF := KTL.DAT_LEOF;										--| PRENDRE LES FINS LOGIQUE, PHYSIQUE ET TRIPLET EXTENSIONS
-        PEOF := KTL.DAT_PEOF;
-        XT   := KTL.DAT_XTT;
-      else											--| PARTIE RESOURCE
-        LEOF := KTL.RES_LEOF;										--| PRENDRE LES FINS LOGIQUE, PHYSIQUE ET TRIPLET EXTENSIONS
-        PEOF := KTL.RES_PEOF;
-        XT   := KTL.RES_XTT;
-      end if;
-            
-      FC := (											--| ALLOUER ET REMPLIR LE FCB
-                        NEXT		=> VO.E.OPENFILES,							--| POUR LE CHAINAGE
-                        VOL		=> FILE.VOL,							--| VOLUME SUPPORT
+      CATTREES.BTFIND(	T	=> VR.DSK_INFO.CATTREE,						--| PUIS CHERCHER LE FILE REC
+			KEY	=> (FILE_REC, FOLD.ID, IFIL),
+			TROUVEE	=> CLETROUVEE,
+			DATA	=> KTL
+                     );
+    exception
+      when CATTREES.LEAFNOTFOUND | CATTREES.KEYNOTFOUND =>							--| CATALOGUE INCOHERENT
+        raise IO_EXCEPTIONS.DEVICE_ERROR;
+    end;                  
+    if DATAFORK then										--| PARTIE DATA
+      LEOF := KTL.DAT_LEOF;										--| PRENDRE LES FINS LOGIQUE, PHYSIQUE ET TRIPLET EXTENSION
+      PEOF := KTL.DAT_PEOF;
+      XT	 := KTL.DAT_XTT;
+    else												--| PARTIE RESOURCE
+      LEOF := KTL.RES_LEOF;
+      PEOF := KTL.RES_PEOF;
+      XT	 := KTL.RES_XTT;
+    end if;
+  end if;
+
+  declare
+    Z			: constant MEMORY.ZONE	:= MEMORY.GET_ZONE;
+  begin
+    MEMORY.SET_ZONE( MEMORY.SYSTEM_ZONE );
+    begin
+      HN := TOOL_UTILS.NEW_STRING( NAME );								--| NOM DE FICHIER COMPLET AVEC CHEMIN
+      HF := TOOL_UTILS.NEW_STRING( FORM );								--| OPTIONS EVENTUELLES
+      F  := ALLOCENQUEUEFCB( FOLD.VOL );								--| USE_ERROR S'IL Y A TROP DE FICHIERS OUVERTS
+    exception
+      when others =>
+        if not TOOL_UTILS.STRS."="( HN, null ) then TOOL_UTILS.STRS.DISPOS_HANDLE( HN ); end if;
+        if not TOOL_UTILS.STRS."="( HF, null ) then TOOL_UTILS.STRS.DISPOS_HANDLE( HF ); end if;
+        MEMORY.SET_ZONE( Z );
+        raise;
+    end;
+    MEMORY.SET_ZONE( Z );
+  end;
+
+  VR.HVOL.all.all.T( F.IDX ) := (									--| REMPLIR LE FCB
+                        NEXT		=> VR.HVOL.all.all.E.OPENFILES,					--| POUR LE CHAINAGE
+                        VOL		=> F.VOL,								--| VOLUME SUPPORT
                         DATAFORK	=> DATAFORK,							--| NATURE DATA OU RESOURCE
                         IOWNER	=> FOLD.ID,							--| ID DU PARENT
                         IFIL		=> IFIL,								--| ID DE FICHIER
-                        FLAGS		=> (others=> FALSE),						--| PAS DE CARACTERE SPECIAL
+                        FLAGS		=> ( OPENED => TRUE, FILECHANGED => CHANGE, others => FALSE ),		--| OUVERT (LOT 6H : CONTROLE_FICHIER S'Y FIE)
                         NAM		=> NAM,								--| LE NOM SIMPLE
                         LEOF		=> LEOF,								--| FIN LOGIQUE
                         PEOF		=> PEOF,								--| FIN PHYSIQUE
                         MARK		=> 0,								--| MARQUE AU DEBUT
-                        ALLOC		=> VR.DSK_INFO.INFO.ALLOCATION,					--| REPORTER AU FICHIER LE CLUMP DU VOLUME
+                        ALLOC		=> ALLOC,								--| NOMBRE DE BLOCS PRIS A CHAQUE ALLOCATION
                         EXT		=> XT,								--| LE TRIPLET INITIAL D'EXTENSIONS
                         SHARED_STATUS	=> NO,
                         MODE		=> MODE,								--| MODE D'OUVERTURE ADA
-                        NAME		=> TOOL_UTILS.NEW_STRING( NAME ),					--| NOM DE FICHIER COMPLET AVEC CHEMIN
-                        FORM		=> TOOL_UTILS.NEW_STRING( FORM )					--| OPTIONS EVENTUELLES
+                        NAME		=> HN,
+                        FORM		=> HF
                         );
-      VO.E.OPENFILES := FILE.IDX;
-    end;
-  end;
+  VR.HVOL.all.all.E.OPENFILES := F.IDX;
+  FILE := F;											--| FILE N'EST CHANGE QUE SI L'OUVERTURE A REUSSI
 
 end	SYNC_OPEN;
 	---------
@@ -587,9 +707,9 @@ end	SYNC_OPEN;
 
 				----------
 	procedure			SYNC_FLUSH			( FILE :FILE_TYPE )
-is
-begin
-  CACHES.FLUSH( VCB( FILE.VOL ).HVOL.all.all.E.CACHE, FILE );
+is												--| LOT 6H : LES PAGES NE SONT PLUS REPEREES PAR LEUR FICHIER ;
+begin												--| ECRIRE UN FICHIER, C'EST ECRIRE LE VOLUME, QUI RESTE AINSI
+  SYNC_FLUSH( FILE.VOL );										--| COHERENT SUR LE DISQUE (CATALOGUE ET CARTE COMPRIS)
 
 end	SYNC_FLUSH;
 	----------
@@ -598,61 +718,16 @@ end	SYNC_FLUSH;
 				----------
 	procedure			SYNC_CLOSE			( FILE :in out FILE_TYPE )
 
-is
-begin
-  if FILE.VOL = 0 then raise IO_EXCEPTIONS.STATUS_ERROR;
+is												--| LOT 6H : UN FICHIER MODIFIE EST REPORTE AU CATALOGUE ET LE
+  HN			: TOOL_UTILS.STRING_HDL	:= VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX ).NAME;	--| VOLUME ECRIT (SYNC_FLUSH) ; UN FICHIER SEULEMENT LU NE FAIT
+  HF			: TOOL_UTILS.STRING_HDL	:= VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX ).FORM;	--| RIEN ECRIRE. LE BLOC DE CONTROLE EST RENDU (IL NE L'ETAIT
+begin												--| PAS), SES DEUX CHAINES AUSSI (ELLES RESTAIENT ALLOUEES)
+  if VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX ).FLAGS( FILECHANGED ) then
+    SYNC_FLUSH( FILE.VOL );
   end if;
-         
-  declare
-    FC		: FCB		renames VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX );
-  begin
-    SYNC_FLUSH( FILE );
-    CACHES.OUBLIE( VCB( FILE.VOL ).HVOL.all.all.E.CACHE, FILE );						--| SES PAGES NE DOIVENT PAS SERVIR AU PROCHAIN FICHIER DE CE FCB
-
-    declare
-      KTL			: KTLEAF;
-      CLETROUVEE		: KTKEY;
-    begin
-      CATTREES.BTFIND(	T	=> VCB( FILE.VOL ).DSK_INFO.CATTREE,					--| CHERCHER LE FILE REC
-                        	KEY	=> ( FILE_REC, FC.IOWNER, FC.IFIL ),
-                        	TROUVEE	=> CLETROUVEE,
-                        	DATA	=> KTL
-	         );
-
-      if FC.DATAFORK then
-        KTL.DAT_LEOF := FC.LEOF; KTL.DAT_PEOF := FC.PEOF; KTL.DAT_XTT := FC.EXT;
-      else
-        KTL.RES_LEOF := FC.LEOF; KTL.RES_PEOF := FC.PEOF; KTL.RES_XTT := FC.EXT;
-      end if;
-      KTL.ALLOC := FC.ALLOC;
-
-      CATTREES.BTMODIFY(	T	=> VCB( FILE.VOL ).DSK_INFO.CATTREE,
-			KEY	=> ( FILE_REC, FC.IOWNER, FC.IFIL ),
-			DATA	=> KTL
-		);
-    end;
-       
-    declare
-      VH		: VOL_HDR			renames VCB( FILE.VOL ).HVOL.all.all.E;
-      VT		: VOLS.TABLE_ELEMENTS	renames VCB( FILE.VOL ).HVOL.all.all.T;
-      F		: OFILE_NUMBER		:= VCB( FILE.VOL ).HVOL.all.all.E.OPENFILES;
-      P		: OFILE_NUMBER		:= 0;
-    begin
-            
-      while F /= 0 loop
-        exit when F = FILE.IDX;
-        P := F;
-        F := VT( F ).NEXT;
-      end loop;
-               
-      if P /= 0 then
-        VT( P ).NEXT := VT( F ).NEXT;
-      else
-        VH.OPENFILES := VT( F ).NEXT;
-      end if;
-      DEQUEUE_FREE_FCB( FILE );
-    end;
-  end;
+  LIBERE_FCB( FILE );
+  if not TOOL_UTILS.STRS."="( HN, null ) then TOOL_UTILS.STRS.DISPOS_HANDLE( HN ); end if;
+  if not TOOL_UTILS.STRS."="( HF, null ) then TOOL_UTILS.STRS.DISPOS_HANDLE( HF ); end if;
   FILE.VOL := 0;
 
 end	SYNC_CLOSE;
@@ -792,42 +867,113 @@ end	SYNC_DELETE;
 				-----------
 	procedure			SYNC_DELETE			( FILE :in out FILE_TYPE )
 is												--| DETRUIRE UN FICHIER OUVERT : LE FERMER PUIS LE DETRUIRE
+  VT			: VOLS.TABLE_ELEMENTS	renames VCB( FILE.VOL ).HVOL.all.all.T;
+  FOLD		: constant FOLDER	:= ( FILE.VOL, VT( FILE.IDX ).IOWNER );					--| RELEVES AVANT LA FERMETURE, QUI REND LE FCB
+  NAM			: constant FILNAM	:= VT( FILE.IDX ).NAM;					--| LOT 6H : LE NOM DE L'ELEMENT OUVERT, TEL QUEL ("#NOM" PERDAIT
+  IFIL			: constant FIL_ID	:= VT( FILE.IDX ).IFIL;					--| SON "#" : C'EST UN AUTRE ELEMENT, "NOM", QUI ETAIT DETRUIT)
+  F			: OFILE_NUMBER	:= VCB( FILE.VOL ).HVOL.all.all.E.OPENFILES;
 begin
-  if FILE.VOL = 0 then raise IO_EXCEPTIONS.STATUS_ERROR;
-  end if;
-  declare
-    FC			: FCB			renames VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX );
-    FOLD		: constant FOLDER	:= ( FILE.VOL, FC.IOWNER );						--| RELEVES AVANT LA FERMETURE, QUI REND LE FCB
-    NAM			: FILNAM		:= FC.NAM;
-  begin
-    if NAM.LEN > 0 and then NAM.S( 1 ) = '#' then								--| PARTIE RESSOURCE OUVERTE SOUS "#NOM" : LE FICHIER EST NOM
-      NAM.S( 1 .. 30 ) := NAM.S( 2 .. 31 );
-      NAM.S( 31 )      := ' ';
-      NAM.LEN          := NAM.LEN - 1;
+  while F /= 0 loop											--| LOT 6H : UN AUTRE CHEMIN D'ACCES L'OUVRE : REFUS (fBsyErr)
+    if F /= FILE.IDX and then VT( F ).IFIL = IFIL then							--| AVANT DE FERMER (LE FICHIER ETAIT FERME, PUIS LE REFUS
+      raise IO_EXCEPTIONS.USE_ERROR;									--| VENAIT)
     end if;
-    SYNC_CLOSE ( FILE );										--| SANS REPRENDRE LE VERROU DU VOLUME (CLOSE LE REPRENAIT :
-    SYNC_DELETE( FOLD, NAM, FILE_ELT );									--| BLOCAGE ; LE FCB ETAIT LU APRES SA LIBERATION)
-  end;
+    F := VT( F ).NEXT;
+  end loop;
+  SYNC_CLOSE ( FILE );										--| SANS REPRENDRE LE VERROU DU VOLUME (CLOSE LE REPRENAIT :
+  SYNC_DELETE( FOLD, NAM, FILE_ELT );									--| BLOCAGE ; LE FCB ETAIT LU APRES SA LIBERATION)
 
 end	SYNC_DELETE;
 	-----------
 
 
+                                        -------
+          procedure			ALLONGE				( FILE :FILE_TYPE;
+                                                                                  LEOF :LONG )
+is												--| LOT 6H : PORTER LA FIN LOGIQUE A LEOF, EN ALLOUANT CE QUI
+  FC			: FCB		renames VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX );		--| MANQUE A LA FIN PHYSIQUE ; USE_ERROR, RIEN DE CHANGE, SI LE
+begin												--| VOLUME EST PLEIN
+  if LEOF > FC.PEOF then
+    declare
+      PLUS		: POSITIVE	:= POSITIVE( LEOF - FC.PEOF );
+    begin
+      SYNC_ALLOCATE( FILE, PLUS, CONTIGUS=> TRUE );
+    end;
+  end if;
+  FC.LEOF := LEOF;
+  FC.FLAGS( FILECHANGED ) := TRUE;
+  PARTAGE( FILE );
+
+end	ALLONGE;
+          -------
+
+                                        ----------
+          procedure			RACCOURCIT			( FILE :FILE_TYPE;
+                                                                                  LEOF :LONG )
+is												--| LOT 6H : RENDRE AU VOLUME LES BLOCS AU-DELA DE LEOF, ARRONDI
+  FC			: FCB		renames VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX );		--| AU GROUPE D'ALLOCATION (COMME SetEOF ; SET_SIZE NE RENDAIT
+  DVI			: DSK_VOL_INFO	renames VCB( FILE.VOL ).DSK_INFO;				--| RIEN). LES TRIPLETS DE L'ARBRE DES EXTENSIONS SONT PRIS DU
+  OCTETS_ALB		: constant LONG	:= LONG( DVI.INFO.LOB_IN_ALB ) * LONG( TYPES.DISK_BLOC'LENGTH );	--| DERNIER AU PREMIER, PUIS LE TRIPLET DU FCB
+  GARDE			: LONG		:= ( LEOF + OCTETS_ALB - 1 ) / OCTETS_ALB;			--| BLOCS D'ALLOCATION GARDES
+
+  procedure COUPE ( XTT :in out XTTRIPLE; DEBUT :LONG ) is							--| LE TRIPLET XTT COMMENCE APRES DEBUT BLOCS DU FICHIER :
+    CUMUL			: LONG		:= DEBUT;							--| RENDRE CE QUI DEPASSE GARDE
+    TAILLE		: LONG;
+  begin
+    for I in IXT loop
+      TAILLE := LONG( XTT( I ).SIZE );
+      if TAILLE > 0 then
+        if CUMUL >= GARDE then									--| EXTENSION ENTIERE
+          LIBERE_EXTENSION( FILE.VOL, XTT( I ) );
+          XTT( I ) := ( 1, 0 );
+        elsif CUMUL + TAILLE > GARDE then								--| SA FIN
+          LIBERE_EXTENSION( FILE.VOL, ( XTT( I ).STARTALB + ALB_SIZ( GARDE - CUMUL ), FALB_SIZ( CUMUL + TAILLE - GARDE ) ) );
+          XTT( I ).SIZE := FALB_SIZ( GARDE - CUMUL );
+        end if;
+        CUMUL := CUMUL + TAILLE;
+      end if;
+    end loop;
+  end COUPE;
+
+begin
+  if FC.ALLOC > 1 then
+    GARDE := ( GARDE + LONG( FC.ALLOC ) - 1 ) / LONG( FC.ALLOC ) * LONG( FC.ALLOC );
+  end if;
+  if GARDE * OCTETS_ALB >= FC.PEOF then									--| RIEN A RENDRE
+    return;
+  end if;
+  loop												--| LE DERNIER TRIPLET DU FICHIER DANS L'ARBRE, S'IL EN A
+    declare
+      TROUVEE		: XTKEY;
+      XTT			: XTTRIPLE;
+      DEBUT		: LONG;
+    begin
+      XTTREES.BTFIND( DVI.XTTREE, ( FC.DATAFORK, FC.IFIL, FALB'LAST ), TROUVEE, XTT );
+      exit when TROUVEE.DATAFORK /= FC.DATAFORK or TROUVEE.IFIL /= FC.IFIL;
+      DEBUT := LONG( TROUVEE.XT0_STARTALBF ) - 1;
+      COUPE( XTT, DEBUT );
+      if DEBUT >= GARDE then										--| TOUT ENTIER AU-DELA : LE TRIPLET QUITTE L'ARBRE
+        XTTREES.BTDELETE( DVI.XTTREE, TROUVEE );
+      else											--| IL PORTE LA NOUVELLE FIN : LES PRECEDENTS SONT GARDES
+        XTTREES.BTMODIFY( DVI.XTTREE, TROUVEE, XTT );
+        exit;
+      end if;
+    exception
+      when XTTREES.LEAFNOTFOUND => exit;
+    end;
+  end loop;
+  COUPE( FC.EXT, 0 );
+  FC.PEOF := GARDE * OCTETS_ALB;
+  FC.FLAGS( FILECHANGED ) := TRUE;
+
+end	RACCOURCIT;
+          ----------
 				--------------
 	procedure			SYNC_SET_INDEX			( FILE :FILE_TYPE;
-								  TO :POSITIVE )
-is
-begin
-  if FILE.VOL = 0 then raise IO_EXCEPTIONS.STATUS_ERROR;
-  end if;
-               
-  declare  
-    FC	: FCB	renames VCB(FILE.VOL).HVOL.all.all.T( FILE.IDX );
-    SIZE	: POSITIVE;
-  begin
-    if LONG( TO ) > FC.LEOF then SIZE := POSITIVE( LONG( TO ) - FC.LEOF ); SYNC_ALLOCATE( FILE, SIZE ); end if;
-    FC.MARK := LONG( TO );
-  end;
+                                                                                  TO :NATURAL )
+is												--| LOT 6H : LA MARQUE EST POSEE, SANS PLUS. AU-DELA DE LA FIN,
+begin												--| SET_INDEX ALLOUAIT ( TO - FIN ) OCTETS A CHAQUE APPEL, SANS
+  VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX ).MARK := LONG( TO );						--| REGARDER LA FIN PHYSIQUE : L'ECRITURE QUI SUIT ALLOUE CE
+												--| QU'IL FAUT
 end	SYNC_SET_INDEX;
 	--------------
 
@@ -899,8 +1045,10 @@ is
   A_COPIER		: NATURAL;
   NEW_MARK		: NATURAL		:= NATURAL( FC.MARK ) + NB_BYTES;
 begin
-  if NEW_MARK > NATURAL( FC.LEOF ) then SYNC_SET_SIZE( FILE, NEW_MARK );
-  end if;
+  if NEW_MARK > NATURAL( FC.LEOF ) then									--| LOT 6H : ALLONGER D'ABORD ; SI LE VOLUME EST PLEIN, USE_ERROR
+    ALLONGE( FILE, LONG( NEW_MARK ) );									--| SANS AVOIR RIEN ECRIT (SET_SIZE RAMENERAIT ICI LES MARQUES
+  end if;												--| DES AUTRES CHEMINS D'ACCES)
+  FC.FLAGS( FILECHANGED ) := TRUE;
                   
   while NB_BYTES > 0 loop										--| TANT QU'IL Y A DES OCTETS A COPIER
     A_COPIER := TYPES.STD_BLK_SIZE - OFFSET;								--| RESTE A COPIER COMPTE TENU DU DECALAGE EN DEBUT DE BLOC
@@ -926,23 +1074,20 @@ end	SYNC_OUTPUT;
 				-------------
 	procedure			SYNC_SET_SIZE			( FILE :FILE_TYPE;
 								  LEOF :NATURAL )
-is
+is												--| LOT 6H : ALLONGER ALLOUE CE QUI MANQUE ; RACCOURCIR REND LES
+  VT			: VOLS.TABLE_ELEMENTS	renames VCB( FILE.VOL ).HVOL.all.all.T;			--| BLOCS AU VOLUME ; LES MARQUES DE TOUS LES CHEMINS D'ACCES DU
+  F			: OFILE_NUMBER	:= VCB( FILE.VOL ).HVOL.all.all.E.OPENFILES;			--| FICHIER QUI DEPASSENT LA NOUVELLE FIN Y SONT RAMENEES
 begin
-  if FILE.VOL = 0 then raise IO_EXCEPTIONS.STATUS_ERROR;
+  if LONG( LEOF ) < VT( FILE.IDX ).LEOF then
+    RACCOURCIT( FILE, LONG( LEOF ) );
   end if;
-            
-  declare  
-    FC			: FCB		renames VCB(FILE.VOL).HVOL.all.all.T( FILE.IDX );
-    PASTEND		: INTEGER		:= LEOF - INTEGER( FC.PEOF );
-  begin
-    if PASTEND > 0 then										--| ACCROISSEMENT
-      if LEOF > NATURAL( FC.PEOF ) then									--| SI LA FIN LOGIQUE PASSE LA FIN PHYSIQUE, AGRANDISSEMENT DU FICHIER
-        SYNC_ALLOCATE( FILE, PASTEND, CONTIGUS=> TRUE );							--| ALLOUER POUR LE SUPPLEMENT
-      end if;
+  ALLONGE( FILE, LONG( LEOF ) );									--| POSE LA FIN LOGIQUE ET LA FAIT CONNAITRE AUX AUTRES CHEMINS
+  while F /= 0 loop
+    if VT( F ).IFIL = VT( FILE.IDX ).IFIL and then VT( F ).MARK > LONG( LEOF ) then
+      VT( F ).MARK := LONG( LEOF );
     end if;
-            
-    FC.LEOF:= LONG( LEOF );										--| CHANGER LA FIN LOGIQUE
-  end;
+    F := VT( F ).NEXT;
+  end loop;
 
 end	SYNC_SET_SIZE;
 	-------------
@@ -1041,48 +1186,29 @@ end	SYNC_GET_CAT_INFO;
 								  NAM	 :FILNAM;
 								  ELT_TYPE :CAT_ELTTYPE;
 								  CI	 :CATINFO )
-is
-  CL_1		: KTLEAF;
-  CLETROUVEE	: KTKEY;
+is												--| LOT 6H : SEULS LES INDICATEURS SONT ECRITS. LES LONGUEURS,
+  DVI		: DSK_VOL_INFO	renames VCB( FOLD.VOL ).DSK_INFO;					--| LA VALENCE ET LES IDENTIFICATEURS SONT TENUS PAR FILES (LES
+  CLE		: constant KTKEY	:= ( DESK_REC, FOLD.ID, NAM );					--| ECRIRE DEFAISAIT LE CATALOGUE). POUR UN DOSSIER, LA CLE
+  CL_1		: KTLEAF;										--| ETAIT CELLE D'UN ENREGISTREMENT FICHIER, AVEC L'IDENTIFICATEUR
+  CLETROUVEE	: KTKEY;										--| DE FICHIER D'UN DOSSIER : CONSTRAINT_ERROR
 begin
-  CATTREES.BTFIND(	T	=> VCB(FOLD.VOL).DSK_INFO.CATTREE,
-		KEY	=> (DESK_REC, FOLD.ID, NAM),
-		TROUVEE	=> CLETROUVEE,
-		DATA	=> CL_1
-	);
-                  
+  CATTREES.BTFIND( DVI.CATTREE, CLE, CLETROUVEE, CL_1 );
   if CI.ELTTYPE = FILE_ELT then
-    declare
-      CL_2	: KTLEAF;
-    begin
-      CATTREES.BTFIND (	T	=> VCB( FOLD.VOL ).DSK_INFO.CATTREE,
-			KEY	=> (FILE_REC, FOLD.ID, CL_1.DINFO.IFIL),
-			TROUVEE	=> CLETROUVEE,
-			DATA	=> CL_2
-	);
-      CL_2.DAT_LEOF := CI.DAT_LOGLEN;
-      CL_2.DAT_PEOF := CI.DAT_PHYLEN;	
-      CL_2.RES_LEOF := CI.RES_LOGLEN;
-      CL_2.RES_PEOF := CI.RES_PHYLEN;	
-      CL_2.ALLOC    := CI.ALLOC;	
-                        
-      CATTREES.BTMODIFY (     T	=> VCB(FOLD.VOL).DSK_INFO.CATTREE,
-                              KEY	=> (FILE_REC, FOLD.ID, CL_1.DINFO.IFIL),
-                              DATA	=> CL_2
-                              );
-    end;
-                     
-  else												--| SET_CAT_INFO POUR UN DOSSIER
-    CL_1.DINFO.IFOL    := CI.IFOL;
+    if CL_1.DINFO.ELTYP /= FILE_ELT then
+      raise IO_EXCEPTIONS.USE_ERROR;
+    end if;
+    CL_1.DINFO.FLAGS := CI.FIL_ATTRIBS;
+  else
+    if CL_1.DINFO.ELTYP /= FOLDER_ELT then
+      raise IO_EXCEPTIONS.USE_ERROR;
+    end if;
     CL_1.DINFO.FLAGS   := CI.FOL_ATTRIBS;
-    CL_1.DINFO.VALENCE := CI.VALENCE;
-                     
-    CATTREES.BTMODIFY(	T	=> VCB(FOLD.VOL).DSK_INFO.CATTREE,
-			KEY	=> (FILE_REC, FOLD.ID, CL_1.DINFO.IFIL),
-			DATA	=> CL_1
-		 );
   end if;
-                  
+  CATTREES.BTMODIFY( DVI.CATTREE, CLE, CL_1 );
+exception
+  when CATTREES.LEAFNOTFOUND =>									--| ELEMENT ABSENT : NAME_ERROR, COMME GET_CAT_INFO
+    raise IO_EXCEPTIONS.NAME_ERROR;
+
 end	SYNC_SET_CAT_INFO;
 	-----------------
 

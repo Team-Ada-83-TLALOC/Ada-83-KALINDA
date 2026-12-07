@@ -45,8 +45,8 @@ separate( KALINDA.FILES )
   procedure CLOSE			( FILE :in out FILE_TYPE );						--| (18)
   procedure CAT_DELETE		( PATH_NAME :STRING; FROM_FOLDER :in out FOLDER );			--| (19)
   procedure DELETE			( FILE :in out FILE_TYPE );						--| (20)
-  function  INDEX			( FILE :FILE_TYPE )					return POSITIVE;	--| (21)
-  procedure SET_INDEX		( FILE :FILE_TYPE; TO :POSITIVE );					--| (22)
+  function  INDEX			( FILE :FILE_TYPE )					return NATURAL;	--| (21)
+  procedure SET_INDEX		( FILE :FILE_TYPE; TO :NATURAL );					--| (22)
   function  SIZE			( FILE :FILE_TYPE )					return NATURAL;	--| (23)
   procedure SET_SIZE		( FILE :FILE_TYPE; LEOF :NATURAL );					--| (24)
   function  MODE			( FILE :in FILE_TYPE )				return FILE_MODE;	--| (25)
@@ -242,8 +242,8 @@ separate( KALINDA.FILES )
       type BLOC is limited private;
     procedure OUTPUT		( FIL :FILE_TYPE; POS :FLOB; B :BLOC );
 
-    procedure FLUSH			( CACHE :BLOC_CACHE; FIL :FILE_TYPE := (0,1) );				--| ECRITURE DE TOUTES LES PAGES MODIFIEES
-    procedure OUBLIE		( CACHE :BLOC_CACHE; FIL :FILE_TYPE );					--| INVALIDATION DES PAGES D'UN FICHIER FERME
+    procedure FLUSH			( CACHE :BLOC_CACHE );						--| ECRITURE DE TOUTES LES PAGES MODIFIEES (LOT 6H : LES PAGES
+												--| SONT REPEREES PAR LEUR BLOC DU DISQUE, PLUS PAR UN FICHIER)
     procedure DESTROY		( CACHE :in out BLOC_CACHE );
 
   --|-------------------------------------------------------------------------------------------------------------------
@@ -258,8 +258,7 @@ separate( KALINDA.FILES )
 			  INEXT		: PAGE_INDEX;
 			  INVALID		: BOOLEAN;
 			  MODIFIED	: BOOLEAN;
-			  FIL		: FILE_TYPE;			--| FICHIER DU BLOC CACHE
-			  FLB		: FLOB;				--| NUMERO DE BLOC LOGIQUE CACHE
+                                BLOC_DISQUE	: LOB;							--| LOT 6H : LE BLOC LOGIQUE DU DISQUE QUE PORTE LA PAGE
 			  BLK		: TYPES.DISK_BLOC;			--| LE BLOC CACHE
 			end record;
 
@@ -399,7 +398,7 @@ separate( KALINDA.FILES )
     procedure SYNC_DELETE		( FILE :in out FILE_TYPE );
     procedure SYNC_RENAME	( FOLD :FOLDER; NAM :FILNAM; NOUVEAU :FILNAM );					--| CHANGE LE NOM D'UN ELEMENT DU DOSSIER FOLD
     procedure SYNC_CAT_MOVE	( FOLD :FOLDER; NAM :FILNAM; VERS :FOLDER );					--| DEPLACE L'ELEMENT NAM DE FOLD DANS LE DOSSIER VERS
-    procedure SYNC_SET_INDEX		( FILE :FILE_TYPE; TO :POSITIVE );
+    procedure SYNC_SET_INDEX		( FILE :FILE_TYPE; TO :NATURAL );
     procedure SYNC_INPUT		( FILE :FILE_TYPE; SIZE :POSITIVE; A :ADDRESS );
     procedure SYNC_OUTPUT		( FILE :FILE_TYPE; SIZE :POSITIVE; A :ADDRESS );
     procedure SYNC_SET_SIZE		( FILE :FILE_TYPE; LEOF :NATURAL );
@@ -436,6 +435,8 @@ separate( KALINDA.FILES )
     procedure BTFIND	( T :TREE; KEY :KEY_TYPE; TROUVEE :out KEY_TYPE; DATA :out NODEDATA );
     procedure BTNEXT	( T :TREE; KEY :KEY_TYPE; TROUVEE :out KEY_TYPE; DATA :out NODEDATA );		--| PLUS PETITE CLE STRICTEMENT SUPERIEURE A KEY
     procedure BTDELETE	( T :in out TREE; KEY :KEY_TYPE );
+    procedure BTRESERVE	( T :in out TREE; INSERTIONS :POSITIVE );					--| LOT 6H : ASSEZ DE NOEUDS POUR TANT D'INSERTIONS, SINON USE_ERROR
+												--| SANS AVOIR RIEN CHANGE A L'ARBRE
 
     LEAFNOTFOUND,
     DUPLICATEKEY,											--| LES CLES DOIVENT ETRE UNIQUES DANS L'ARBRE
@@ -455,7 +456,11 @@ separate( KALINDA.FILES )
 			DAT	: NODEDATA;							--| ENREGISTREMENT REPERE
 		end record;		pragma PACK( LEAFELT );
 
-    subtype STEMELTCOUNT	is ELTCOUNT range 0 .. (512 - 8 ) / ( STEMELT'SIZE/STORAGE_UNIT );
+    type PAIRE_DE_TIGES	is array ( 1 .. 2 ) of STEMELT;						--| LOT 6H : LA PLACE D'UNE TIGE DANS LA TABLE EST CELLE D'UN
+												--| COMPOSANT, ALIGNEMENT COMPRIS (16 OCTETS POUR L'ARBRE DES
+												--| EXTENSIONS, QUAND STEMELT'SIZE EN DIT 12 : LA TABLE DE 42
+												--| TIGES FAISAIT 672 OCTETS, PLUS QUE LE BLOC)
+    subtype STEMELTCOUNT	is ELTCOUNT range 0 .. (512 - 8 ) / ( PAIRE_DE_TIGES'SIZE / 2 / STORAGE_UNIT );
     subtype STEMELTNUM	is STEMELTCOUNT range 1..STEMELTCOUNT'LAST;
 
     subtype LEAFELTCOUNT	is ELTCOUNT range 0 .. (512 - 12) / ( LEAFELT'SIZE/STORAGE_UNIT );
@@ -496,27 +501,25 @@ separate( KALINDA.FILES )
 										return FILE_TYPE
 
 is
-  VO		: VOLS.OBJET		renames VCB( VOL ).HVOL.all.all;
-  VH		: VOL_HDR			renames VO.E;						--| PAR COMMODITE
-  VT		: VOLS.TABLE_ELEMENTS	renames VO.T;
   IDX		: OFILE;
 begin
-  if VH.FREE_FCB_IDX /= 0 then									--| IL EXISTE UN BLOC DEJA ALLOUE ET DISPONIBLE
-    declare
-      VT		: VOLS.TABLE_ELEMENTS	renames VO.T;
-    begin
-      IDX := VH.FREE_FCB_IDX;
-      VH.FREE_FCB_IDX := VT( IDX ).NEXT;
-    end;
+  if VCB( VOL ).HVOL.all.all.E.FREE_FCB_IDX /= 0 then							--| IL EXISTE UN BLOC DEJA ALLOUE ET DISPONIBLE
+    IDX := VCB( VOL ).HVOL.all.all.E.FREE_FCB_IDX;
+    VCB( VOL ).HVOL.all.all.E.FREE_FCB_IDX := VCB( VOL ).HVOL.all.all.T( IDX ).NEXT;
 
   else												--| IL FAUT RESERVER DE LA PLACE POUR UN NOUVEAU BLOC
     declare
       TVOL	: NATURAL			:= VOLS.GET_HANDLE_SIZE( VCB( VOL ).HVOL ) + 1;			--| PRENDRE LA TAILLE PLUS 1
     begin
+      if TVOL > MAX_OFILES then									--| LOT 6H : TROP DE FICHIERS OUVERTS (tmfoErr), ET NON
+        raise IO_EXCEPTIONS.USE_ERROR;									--| CONSTRAINT_ERROR
+      end if;
       IDX := OFILE( TVOL );										--| CONSERVER L'INDEX DU NOUVEAU BLOC FCB
-      VOLS.SET_HANDLE_SIZE( VCB( VOL ).HVOL, TVOL );							--| AGRANDIR LA TABLE DES FCB
-    end;
+      VOLS.SET_HANDLE_SIZE( VCB( VOL ).HVOL, TVOL );							--| AGRANDIR LA TABLE DES FCB (ELLE PEUT CHANGER DE PLACE : PAS
+    end;												--| DE RENOMMAGE A TRAVERS CET APPEL)
   end if;
+  VCB( VOL ).HVOL.all.all.T( IDX ).NEXT	 := 0;
+  VCB( VOL ).HVOL.all.all.T( IDX ).FLAGS := ( others => FALSE );
   return ( VOL, IDX );
 
 end	ALLOCENQUEUEFCB;
@@ -524,31 +527,32 @@ end	ALLOCENQUEUEFCB;
 
 
 					----------------
-	procedure				DEQUEUE_FREE_FCB			( F :in out FILE_TYPE )
+          procedure				LIBERE_FCB			( F :FILE_TYPE )
 
-is
-  VO		: VOLS.OBJET		renames VCB( F.VOL ).HVOL.all.all;
-  VH		: VOL_HDR			renames VO.E;
-  VT		: VOLS.TABLE_ELEMENTS	renames VO.T;
-  I		: OFILE_NUMBER		:= VH.OPENFILES;
+is												--| LOT 6H : LE BLOC QUITTE LA LISTE DES FICHIERS OUVERTS ET
+  VO		: VOLS.OBJET		renames VCB( F.VOL ).HVOL.all.all;				--| REJOINT CELLE DES BLOCS LIBRES, OU ALLOCENQUEUEFCB LE
+  VH		: VOL_HDR			renames VO.E;						--| REPRENDRA (DEQUEUE_FREE_FCB LE SORTAIT SEULEMENT DE LA
+  VT		: VOLS.TABLE_ELEMENTS	renames VO.T;						--| PREMIERE : LA TABLE GRANDISSAIT A CHAQUE OUVERTURE, JUSQU'A
+  I		: OFILE_NUMBER		:= VH.OPENFILES;						--| CONSTRAINT_ERROR A LA 256E)
   P		: OFILE_NUMBER		:= 0;
 begin
   while I /= 0 loop
-    if I /= F.IDX then
-      P := I;
-      I := VT(I).NEXT;
-    else
+    if I = F.IDX then
       if P = 0 then
-        VH.OPENFILES := VT(F.IDX).NEXT;
+        VH.OPENFILES := VT( I ).NEXT;
       else
-        VT(P).NEXT:= VT(F.IDX).NEXT;
+        VT( P ).NEXT := VT( I ).NEXT;
       end if;
-      return;
+      exit;
     end if;
+    P := I;
+    I := VT( I ).NEXT;
   end loop;
---  RAISE INTERNALEXCEPTION;
+  VT( F.IDX ).FLAGS := ( others => FALSE );								--| PLUS OUVERT : CONTROLE_FICHIER REFUSERA UNE COPIE DE F
+  VT( F.IDX ).NEXT	:= VH.FREE_FCB_IDX;
+  VH.FREE_FCB_IDX	:= F.IDX;
 
-end	DEQUEUE_FREE_FCB;
+end	LIBERE_FCB;
 	--------------------------------------------------------------------------------------------------------------
 
 
@@ -696,6 +700,120 @@ end	"=";
  								);
 
 
+                                                  ---------
+          function				MAJUSCULE				( C :CHARACTER )
+                                                                                          return CHARACTER
+is												--| LOT 6H : LA MAJUSCULE D'UNE LETTRE, LETTRES ACCENTUEES DU
+  K		: constant NATURAL		:= CHARACTER'POS( C );					--| LATIN-1 COMPRISES, POUR COMPARER DEUX NOMS SANS LA CASSE
+begin
+  if ( K >= 97 and K <= 122 ) or ( K >= 224 and K <= 254 and K /= 247 ) then
+    return CHARACTER'VAL( K - 32 );
+  end if;
+  return C;
+
+end	MAJUSCULE;
+          --------------------------------------------------------------------------------------------------------------
+
+                                                  --------
+          function				MEME_NOM				( A, B :FILNAM )
+                                                                                          return BOOLEAN
+is												--| LOT 6H : DEUX NOMS EGAUX A LA CASSE PRES (HFS NE LA
+begin												--| DISTINGUAIT PAS)
+  if A.LEN /= B.LEN then
+    return FALSE;
+  end if;
+  for IC in 1 .. NATURAL( A.LEN ) loop
+    if MAJUSCULE( A.S( IC ) ) /= MAJUSCULE( B.S( IC ) ) then
+      return FALSE;
+    end if;
+  end loop;
+  return TRUE;
+
+end	MEME_NOM;
+          --------------------------------------------------------------------------------------------------------------
+
+                                                  -----------
+          procedure				CHERCHE_NOM			( FOLD   :FOLDER;
+                                                                                            NOM    :in out FILNAM;
+                                                                                            TROUVE :out BOOLEAN )
+is												--| LOT 6H : L'ELEMENT DE CE NOM DANS LE DOSSIER FOLD, A LA
+  CLE		: KTKEY			:= ( KEY_TYPE => DESK_REC, IOWNER => FOLD.ID, NAM => NOM );		--| CASSE PRES ; NOM REVIENT TEL QUE LE CATALOGUE L'ECRIT. LA
+  TROUVEE		: KTKEY;										--| CLE EXACTE EST ESSAYEE D'ABORD ; A DEFAUT LE DOSSIER EST
+  KTL		: KTLEAF;										--| PARCOURU (L'ORDRE DES CLES RESTE CELUI DES CODES : LES
+begin												--| VOLUMES EXISTANTS NE CHANGENT PAS)
+  TROUVE := FALSE;
+  begin
+    CATTREES.BTFIND( VCB( FOLD.VOL ).DSK_INFO.CATTREE, CLE, TROUVEE, KTL );
+    TROUVE := TRUE;
+    return;
+  exception
+    when CATTREES.LEAFNOTFOUND => null;
+  end;
+  CLE := ( KEY_TYPE => DESK_REC, IOWNER => FOLD.ID, NAM => ( 0, ( others => ' ' ) ) );				--| NOM VIDE : AVANT TOUT ELEMENT DU DOSSIER
+  loop
+    CATTREES.BTNEXT( VCB( FOLD.VOL ).DSK_INFO.CATTREE, CLE, TROUVEE, KTL );
+    exit when TROUVEE.KEY_TYPE /= DESK_REC or else TROUVEE.IOWNER /= FOLD.ID;
+    if MEME_NOM( TROUVEE.NAM, NOM ) then
+      NOM	   := TROUVEE.NAM;
+      TROUVE := TRUE;
+      return;
+    end if;
+    CLE := TROUVEE;
+  end loop;
+exception
+  when CATTREES.LEAFNOTFOUND => null;									--| FIN DU CATALOGUE
+
+end	CHERCHE_NOM;
+          --------------------------------------------------------------------------------------------------------------
+
+                                                  ----------------
+          procedure				CONTROLE_FICHIER			( FILE :FILE_TYPE )
+is												--| LOT 6H : STATUS_ERROR SI FILE N'EST PAS UN FICHIER OUVERT
+begin												--| (VOLUME NUL OU DEMONTE, BLOC DE CONTROLE RENDU) ; L'INDICE
+  if FILE.VOL = NO_VOLUME or else VOLS."="( VCB( FILE.VOL ).HVOL, null ) then					--| DU VOLUME NUL LEVAIT CONSTRAINT_ERROR
+    raise IO_EXCEPTIONS.STATUS_ERROR;
+  end if;
+  if NATURAL( FILE.IDX ) > VOLS.GET_HANDLE_SIZE( VCB( FILE.VOL ).HVOL )
+     or else not VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX ).FLAGS( OPENED ) then
+    raise IO_EXCEPTIONS.STATUS_ERROR;
+  end if;
+
+end	CONTROLE_FICHIER;
+          --------------------------------------------------------------------------------------------------------------
+
+                                                  --------
+          procedure				EN_LIGNE				( VOL :VOLUME )
+is												--| LOT 6H : NAME_ERROR SI LE VOLUME N'EST PAS MONTE, VOLOFFLINE
+begin												--| S'IL EST EJECTE : SES ARBRES SONT FERMES ET SA CARTE RENDUE,
+  if VOL = NO_VOLUME or else VOLS."="( VCB( VOL ).HVOL, null ) then						--| TOUT ACCES LIRAIT OU ECRIRAIT LE DISQUE QUI SE TROUVE DANS
+    raise IO_EXCEPTIONS.NAME_ERROR;									--| LE LECTEUR
+  end if;
+  if VCB( VOL ).HVOL.all.all.E.FLAGS( IS_OFFLINE ) then
+    raise VOLOFFLINE;
+  end if;
+
+end	EN_LIGNE;
+          --------------------------------------------------------------------------------------------------------------
+
+                                                  -------
+          procedure				PARTAGE				( FILE :FILE_TYPE )
+is												--| LOT 6H : LES AUTRES CHEMINS D'ACCES OUVERTS SUR LE MEME
+  VT		: VOLS.TABLE_ELEMENTS	renames VCB( FILE.VOL ).HVOL.all.all.T;				--| FICHIER PRENNENT SES FINS, SES EXTENSIONS ET SON ETAT
+  F		: OFILE_NUMBER		:= VCB( FILE.VOL ).HVOL.all.all.E.OPENFILES;			--| MODIFIE (CHACUN GARDAIT LES SIENS : LE DERNIER FERME
+begin												--| ECRASAIT AU CATALOGUE CE QUE L'AUTRE AVAIT ALLOUE)
+  while F /= 0 loop
+    if F /= FILE.IDX and then VT( F ).IFIL = VT( FILE.IDX ).IFIL then
+      VT( F ).LEOF		     := VT( FILE.IDX ).LEOF;
+      VT( F ).PEOF		     := VT( FILE.IDX ).PEOF;
+      VT( F ).EXT		     := VT( FILE.IDX ).EXT;
+      VT( F ).ALLOC		     := VT( FILE.IDX ).ALLOC;
+      VT( F ).FLAGS( FILECHANGED ) := VT( FILE.IDX ).FLAGS( FILECHANGED );
+    end if;
+    F := VT( F ).NEXT;
+  end loop;
+
+end	PARTAGE;
+          --------------------------------------------------------------------------------------------------------------
 					----------						--| POUR LE DEBOGUAGE
 	procedure				PRINTTREES			( V :VOLUME )
 is
@@ -839,7 +957,7 @@ begin
 						ICON_ID		=>  TOOL_UTILS.TRASH_ICON_ID,
 						AWAY_FROM		=> 0,
 						FLAGS		=> (ON_DESK=> TRUE, others=> FALSE),
-						VALENCE		=> 1,
+                                                            VALENCE		=> 0,				--| LOT 6H : VIDE (ETAIT 1 ; MOUNT RECOMPTE)
 						IFOL		=> 2,				--| FOLDER 2
 						WIN		=> NO_WINDOW,
 						WIN_PORT_RECT	=> ( TOP_LEFT=> (H=> 60, V=> 80), BOT_RIGHT=> (H=> 460, V=> 330) ), --| POINT = (H, V)
@@ -882,6 +1000,43 @@ end	FORMAT;
 	--------------------------------------------------------------------------------------------------------------
 
 					-----
+          procedure				RECOMPTE_CORBEILLE			( VOL :VOLUME )
+                                                  ------------------
+is												--| LOT 6H : FORMAT DONNAIT A LA CORBEILLE VIDE UNE VALENCE DE
+  DVI		: DSK_VOL_INFO		renames VCB( VOL ).DSK_INFO;					--| 1, QUE TOUS LES VOLUMES PORTENT : ELLE EST RECOMPTEE AU
+  CLE		: KTKEY			:= ( KEY_TYPE => DESK_REC, IOWNER => 2, NAM => ( 0, ( others => ' ' ) ) );	--| MONTAGE
+  TROUVEE		: KTKEY;
+  LIEN, BUREAU	: KTLEAF;
+  CONTENU		: KTLEAF;
+  N		: NATURAL			:= 0;
+begin
+  begin
+    loop
+      CATTREES.BTNEXT( DVI.CATTREE, CLE, TROUVEE, CONTENU );
+      exit when TROUVEE.KEY_TYPE /= DESK_REC or else TROUVEE.IOWNER /= 2;
+      N	:= N + 1;
+      CLE := TROUVEE;
+    end loop;
+  exception
+    when CATTREES.LEAFNOTFOUND => null;
+  end;
+  if N > 255 then
+    N := 255;
+  end if;
+  CATTREES.BTFIND( DVI.CATTREE, ( KEY_TYPE => UP_LNK, IOWNER => 2 ), TROUVEE, LIEN );				--| LE LIEN REMONTANT DE LA CORBEILLE : SON NOM
+  CLE := ( KEY_TYPE => DESK_REC, IOWNER => LIEN.IUP_OWNER, NAM => LIEN.NAM );
+  CATTREES.BTFIND( DVI.CATTREE, CLE, TROUVEE, BUREAU );
+  if NATURAL( BUREAU.DINFO.VALENCE ) /= N then
+    BUREAU.DINFO.VALENCE := UBYTE( N );
+    CATTREES.BTMODIFY( DVI.CATTREE, CLE, BUREAU );
+  end if;
+exception
+  when CATTREES.LEAFNOTFOUND => null;									--| PAS DE CORBEILLE SUR CE VOLUME
+
+end	RECOMPTE_CORBEILLE;
+          --------------------------------------------------------------------------------------------------------------
+
+                                                  -----
 	function				MOUNT				( PER :PERIPHERAL )
 									return VOLUME
 
@@ -904,8 +1059,8 @@ is
     begin
       MAP := MAP_INPUT( PER, 4 );
     end;
+    XTTREES.BTOPEN ( VCB( V ).DSK_INFO.XTTREE, V );							--| LOT 6H : L'ARBRE DES EXTENSIONS D'ABORD (VOIR PLUS BAS)
     CATTREES.BTOPEN( VCB( V ).DSK_INFO.CATTREE, V );
-    XTTREES.BTOPEN ( VCB( V ).DSK_INFO.XTTREE, V );
     VCB( V ).HVOL.all.all.E.FLAGS( IS_OFFLINE ) := FALSE;
   end REMET_EN_LIGNE;
 begin
@@ -942,19 +1097,22 @@ begin
 
   VCB( VOL ).NEXT := LISTE_DES_VOLUMES;									--| CHAINER SUR LA LISTE DES VOLUMES
   LISTE_DES_VOLUMES := VOL;         
+  if VCB( VOL ).VTSK = null then
+    VCB( VOL ).VTSK := new SEMAPHORE;
+  end if;
 --|	CREER LE SEMAPHORE DE SERIALISATION
     VCB( VOL ) := (   NEXT		=> VCB( VOL ).NEXT,							--| CHAINAGE DU VCB : L'ANCIENNE TETE (ETAIT LISTE_DES_VOLUMES, SOIT VOL LUI-MEME)
 		  DSK_INFO	=> DVI,								--| LIRE LE DSKVOLINFO AU DEBUT DU BLOC 3
 		  HVOL		=> VOLS.NEW_HANDLE( 0 ),
 		  PERIPH		=> PER,
-		  VTSK		=> new SEMAPHORE
+                      VTSK		=> VCB( VOL ).VTSK							--| LOT 6H : LA TACHE DU NUMERO DE VOLUME, GARDEE D'UN MONTAGE
+												--| A L'AUTRE (CHAQUE MONTAGE EN CREAIT UNE, JAMAIS FINIE)
                   	);
 
   declare
     subtype BMAP		is BLOKMAP( 1 .. DVI.INFO.NBOFALB );
   begin
 
-text_io.put_line( "MOUNT DVI.INFO.NBOFALB " & ALB_OFS'IMAGE( DVI.INFO.NBOFALB ) );
 
     VCB( VOL ).HVOL.all.all.E := (
                   		FLAGS		=> (others=> FALSE),
@@ -971,9 +1129,6 @@ text_io.put_line( "MOUNT DVI.INFO.NBOFALB " & ALB_OFS'IMAGE( DVI.INFO.NBOFALB ) 
       function MAP_INPUT is new DEVICES.INPUT( BMAP );
     begin
       MAP := MAP_INPUT( PER, 4 );
-text_io.put_line( "MOUNT amap size " & natural'image( MAP'size ) );
-text_io.put_line( "MOUNT amap first " & ALB_OFS'image( MAP'first ) );
-text_io.put_line( "MOUNT amap last " & ALB_OFS'image( MAP'last ) );
       declare											--| LE COMPTE DES BLOCS LIBRES EST RECALCULE SUR LA CARTE :
         LIBRES	: ALB_SIZ	:= 0;									--| LES VOLUMES ANTERIEURS AU LOT 2D NE LE TENAIENT PAS
       begin
@@ -987,11 +1142,13 @@ text_io.put_line( "MOUNT amap last " & ALB_OFS'image( MAP'last ) );
         end if;
       end;
     end;
-text_io.put_line( "MOUNT amap bmap'size " & INTEGER'IMAGE( BMAP'size ) );
 
   end;
-  CATTREES.BTOPEN( VCB( VOL ).DSK_INFO.CATTREE, VOL );							--| OUVRIR LES ARBRES
-  XTTREES.BTOPEN ( VCB( VOL ).DSK_INFO.XTTREE, VOL );
+  XTTREES.BTOPEN ( VCB( VOL ).DSK_INFO.XTTREE, VOL );							--| OUVRIR LES ARBRES. LOT 6H : CELUI DES EXTENSIONS D'ABORD, LE
+  CATTREES.BTOPEN( VCB( VOL ).DSK_INFO.CATTREE, VOL );							--| CATALOGUE Y CHERCHE SES BLOCS AU-DELA DE SON TRIPLET (DANS
+												--| L'AUTRE ORDRE, UN CATALOGUE DE PLUS DE TROIS EXTENSIONS
+												--| EMPECHAIT DE MONTER LE VOLUME)
+  RECOMPTE_CORBEILLE( VOL );										--| LOT 6H
   return VOL;
 
 end	MOUNT;
@@ -1003,9 +1160,16 @@ end	MOUNT;
 
 is
 begin
-  if VOL = NO_VOLUME then return; end if;
+  if VOL = NO_VOLUME or else VOLS."="( VCB( VOL ).HVOL, null ) then return; end if;				--| LOT 6H : NI NUL NI DEMONTE
   VCB( VOL ).VTSK.ATT;
-  SYNC_FLUSH( VOL );
+  begin
+    if not VCB( VOL ).HVOL.all.all.E.FLAGS( IS_OFFLINE ) then						--| LOT 6H : UN VOLUME EJECTE N'A RIEN A ECRIRE (SA CARTE EST
+      SYNC_FLUSH( VOL );										--| RENDUE : C'EST UNE ZONE LIBEREE QUI PARTAIT SUR LE DISQUE DU
+    end if;											--| LECTEUR)
+  exception
+    when others => VCB( VOL ).VTSK.FIN;									--| LOT 6H : NE JAMAIS GARDER LE VERROU DU VOLUME SUR EXCEPTION
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
 
 end	FLUSH_VOL;
@@ -1017,9 +1181,14 @@ end	FLUSH_VOL;
 
 is
 begin
-  if VOL = NO_VOLUME then return; end if;
+  if VOL = NO_VOLUME or else VOLS."="( VCB( VOL ).HVOL, null ) then return; end if;
   VCB( VOL ).VTSK.ATT;
-  SYNC_UNMOUNT( VOL );
+  begin
+    SYNC_UNMOUNT( VOL );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
   VOL := NO_VOLUME;
 
@@ -1032,9 +1201,14 @@ end	UNMOUNT;
 
 is
 begin
-  if VOL = NO_VOLUME then return; end if;
+  if VOL = NO_VOLUME or else VOLS."="( VCB( VOL ).HVOL, null ) then return; end if;
   VCB( VOL ).VTSK.ATT;
-  SYNC_OFFLINE( VOL );
+  begin
+    SYNC_OFFLINE( VOL );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
 
 end	OFFLINE;
@@ -1046,9 +1220,14 @@ end	OFFLINE;
 
 is
 begin
-  if VOL = NO_VOLUME then return; end if;
+  if VOL = NO_VOLUME or else VOLS."="( VCB( VOL ).HVOL, null ) then return; end if;
   VCB( VOL ).VTSK.ATT;
-  SYNC_EJECT( VOL );
+  begin
+    SYNC_EJECT( VOL );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
 
 end	EJECT;
@@ -1124,7 +1303,7 @@ begin
       FN	: FILNAM;
     begin
       NAME_OF_VOL( VOL, FN );
-      if FN.LEN = NOM'LENGTH and then FN.S( 1 .. NATURAL( FN.LEN ) ) = NOM then
+      if NOM'LENGTH <= 31 and then MEME_NOM( FN, COPY( NOM ) ) then						--| LOT 6H : A LA CASSE PRES, COMME LES NOMS D'ELEMENTS
         return VOL;
       else
         VOL := VCB( VOL ).NEXT;
@@ -1192,7 +1371,7 @@ end	ROOT_FOLDER;
 --|---------------------------------------------------------------------------------------------------------------------
 
 					---------
-	procedure				TRANSLATE				( BASE :FOLDER;
+          procedure				PARCOURT_CHEMIN			( BASE :FOLDER;
 									  PATH_NAME :STRING;
 									  FOLD :out FOLDER;
 									  NAME :out FILNAM;
@@ -1287,6 +1466,7 @@ begin
         if FOLLOW.VOL = NO_VOLUME then									--| SI PAS DE TEL VOLUME
           raise IO_EXCEPTIONS.NAME_ERROR;								--| ERREUR
         end if;
+        EN_LIGNE( FOLLOW.VOL );									--| LOT 6H : PAS UN VOLUME EJECTE
         FOLLOW.ID := 1;										--| ET L'ON DONNE LE REPERTOIRE RACINE DU VOLUME AINSI NOMME
         if REMAINSTART = 0 then									--| CHEMIN "VOL:" SEUL : LE DOSSIER RACINE LUI-MEME,
           declare											--| DESIGNE COMME ":" DEPUIS LA RACINE (NAME ETAIT INDEFINI)
@@ -1376,6 +1556,37 @@ begin
 exception
   when CATTREES.LEAFNOTFOUND =>									--| LOT 5F : LE DOSSIER DE DEPART (OU UN DOSSIER DU
     raise IO_EXCEPTIONS.NAME_ERROR;									--| CHEMIN) N'EXISTE PLUS : SON LIEN REMONTANT EST ABSENT
+
+end	PARCOURT_CHEMIN;
+          --------------------------------------------------------------------------------------------------------------
+
+                                                  ---------
+          procedure				TRANSLATE				( BASE :FOLDER;
+                                                                                            PATH_NAME :STRING;
+                                                                                            FOLD :out FOLDER;
+                                                                                            NAME :out FILNAM;
+                                                                                            ELT_TYPE :out CAT_ELTTYPE )
+is												--| LOT 6H : LE CHEMIN EST PARCOURU PAR PARCOURT_CHEMIN (L'ANCIEN
+  F		: FOLDER;										--| TRANSLATE), PUIS LE NOM EST CHERCHE A LA CASSE PRES ET RENDU
+  N		: FILNAM		:= ( 0, ( others => ' ' ) );						--| COMME LE CATALOGUE L'ECRIT : TOUTES LES OPERATIONS PAR NOM
+  T		: CAT_ELTTYPE;									--| PASSENT ICI. UN CHEMIN OU UN NOM VIDE : NAME_ERROR (CREATE
+  TROUVE		: BOOLEAN;									--| FAISAIT UN ELEMENT SANS NOM) ; UN VOLUME EJECTE : VOLOFFLINE
+begin
+  if PATH_NAME'LENGTH = 0 then
+    raise IO_EXCEPTIONS.NAME_ERROR;
+  end if;
+  if BASE.VOL /= NO_VOLUME then
+    EN_LIGNE( BASE.VOL );
+  end if;
+  PARCOURT_CHEMIN( BASE, PATH_NAME, F, N, T );
+  EN_LIGNE( F.VOL );
+  if N.LEN = 0 then
+    raise IO_EXCEPTIONS.NAME_ERROR;
+  end if;
+  CHERCHE_NOM( F, N, TROUVE );
+  FOLD	 := F;
+  NAME	 := N;
+  ELT_TYPE := T;
 
 end	TRANSLATE;
 	--------------------------------------------------------------------------------------------------------------
@@ -1470,12 +1681,16 @@ end	OPEN;
 is
   VOL	:constant VOLUME		:= FILE.VOL;
 begin
+  CONTROLE_FICHIER( FILE );										--| LOT 6H : STATUS_ERROR (ETAIT CONSTRAINT_ERROR)
+  EN_LIGNE( VOL );
   VCB( VOL ).VTSK.ATT;
-  SYNC_CLOSE( FILE );
+  begin
+    SYNC_CLOSE( FILE );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
-exception
-  when others => VCB( VOL ).VTSK.FIN;
-    raise;
 
 end	CLOSE;
 	--------------------------------------------------------------------------------------------------------------
@@ -1512,13 +1727,17 @@ end	CAT_DELETE;
 is
   VOL	: constant VOLUME	:= FILE.VOL;
 begin
+  CONTROLE_FICHIER( FILE );
+  EN_LIGNE( VOL );
   VCB( VOL ).VTSK.ATT;
-  SYNC_DELETE( FILE );
+  begin
+    SYNC_DELETE( FILE );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
   CATALOGUE_CHANGE;							--| LOT 5E : LE BUREAU RELIRA SES FENETRES
-exception
-  when others => VCB( VOL ).VTSK.FIN;
-    raise;
 
 end	DELETE;
 	--------------------------------------------------------------------------------------------------------------
@@ -1526,34 +1745,32 @@ end	DELETE;
 
 					-----
 	function				INDEX					( FILE :FILE_TYPE )
-										return POSITIVE
+                                                                                                    return NATURAL
 is
 begin
-  if FILE.VOL = 0 then raise IO_EXCEPTIONS.STATUS_ERROR;
-  end if;
-
-  declare  
-    FC	: FCB	renames VCB(FILE.VOL).HVOL.all.all.T( FILE.IDX );
-  begin
-    return POSITIVE( FC.MARK );
-  end;
+  CONTROLE_FICHIER( FILE );
+  return NATURAL( VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX ).MARK );						--| LOT 6H : 0 AU DEBUT DU FICHIER (POSITIVE LEVAIT
+												--| CONSTRAINT_ERROR)
 end	INDEX;
 	--------------------------------------------------------------------------------------------------------------
 
 
 					---------
 	procedure				SET_INDEX					( FILE  :FILE_TYPE;
-										TO :POSITIVE )
+                                                                                                    TO :NATURAL )
 
 is
   VOL	:constant VOLUME	:= FILE.VOL;
 begin
+  CONTROLE_FICHIER( FILE );
   VCB( VOL ).VTSK.ATT;
-  SYNC_SET_INDEX( FILE, TO );
+  begin
+    SYNC_SET_INDEX( FILE, TO );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
-exception
-  when others => VCB( VOL ).VTSK.FIN;
-    raise;
 
 end	SET_INDEX;
 	--------------------------------------------------------------------------------------------------------------
@@ -1564,14 +1781,8 @@ end	SET_INDEX;
 										return NATURAL
 is
 begin
-  if FILE.VOL = 0 then raise IO_EXCEPTIONS.STATUS_ERROR;
-  end if;
-
-  declare  
-    FC	: FCB	renames VCB(FILE.VOL).HVOL.all.all.T( FILE.IDX );
-  begin
-    return NATURAL( FC.LEOF );
-  end;
+  CONTROLE_FICHIER( FILE );
+  return NATURAL( VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX ).LEOF );
 
 end	SIZE;
 	--------------------------------------------------------------------------------------------------------------
@@ -1584,12 +1795,19 @@ end	SIZE;
 is
   VOL	:constant VOLUME	:= FILE.VOL;
 begin
+  CONTROLE_FICHIER( FILE );
+  EN_LIGNE( VOL );
+  if VCB( VOL ).HVOL.all.all.T( FILE.IDX ).MODE = IN_FILE then						--| LOT 6H : UN CHEMIN EN LECTURE NE CHANGE PAS LE FICHIER
+    raise IO_EXCEPTIONS.MODE_ERROR;
+  end if;
   VCB( VOL ).VTSK.ATT;
-  SYNC_SET_SIZE( FILE, LEOF );
+  begin
+    SYNC_SET_SIZE( FILE, LEOF );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
-exception
-  when others => VCB( VOL ).VTSK.FIN;
-    raise;
 
 end	SET_SIZE;
 	--------------------------------------------------------------------------------------------------------------
@@ -1600,14 +1818,8 @@ end	SET_SIZE;
 									return FILE_MODE
 is
 begin
-  if FILE.VOL = 0 then raise IO_EXCEPTIONS.STATUS_ERROR;
-  end if;
-
-  declare  
-    FC	: FCB	renames VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX );
-  begin
-    return FC.MODE;
-  end;
+  CONTROLE_FICHIER( FILE );
+  return VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX ).MODE;
 
 end	MODE;
 	--------------------------------------------------------------------------------------------------------------
@@ -1618,14 +1830,8 @@ end	MODE;
 									return STRING_HDL
 is
 begin
-  if FILE.VOL = 0 then raise IO_EXCEPTIONS.STATUS_ERROR;
-  end if;
-
-  declare  
-    FC	: FCB	renames VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX );
-  begin
-    return FC.NAME;
-  end;
+  CONTROLE_FICHIER( FILE );
+  return VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX ).NAME;
 
 end	NAME;
 	--------------------------------------------------------------------------------------------------------------
@@ -1636,14 +1842,8 @@ end	NAME;
 									return STRING_HDL
 is
 begin
-  if FILE.VOL = 0 then raise IO_EXCEPTIONS.STATUS_ERROR;
-  end if;
-
-  declare  
-    FC	: FCB	renames VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX );
-  begin
-    return FC.FORM;
-  end;
+  CONTROLE_FICHIER( FILE );
+  return VCB( FILE.VOL ).HVOL.all.all.T( FILE.IDX ).FORM;
 
 end	FORM;
 	--------------------------------------------------------------------------------------------------------------
@@ -1667,12 +1867,19 @@ end	IS_OPEN;
 is
   VOL		: constant VOLUME		:= FILE.VOL;
 begin
+  CONTROLE_FICHIER( FILE );
+  EN_LIGNE( VOL );
+  if VCB( VOL ).HVOL.all.all.T( FILE.IDX ).MODE = IN_FILE then
+    raise IO_EXCEPTIONS.MODE_ERROR;
+  end if;
   VCB( VOL ).VTSK.ATT;
-  SYNC_ALLOCATE( FILE, SIZE, CONTIGUS );
+  begin
+    SYNC_ALLOCATE( FILE, SIZE, CONTIGUS );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
-exception
-  when others => VCB( VOL ).VTSK.FIN;
-    raise;
 
 end	ALLOCATE;
 	--------------------------------------------------------------------------------------------------------------
@@ -1683,12 +1890,16 @@ end	ALLOCATE;
 is
   VOL		: constant VOLUME		:= FILE.VOL;
 begin
+  CONTROLE_FICHIER( FILE );
+  EN_LIGNE( VOL );
   VCB( VOL ).VTSK.ATT;
-  SYNC_FLUSH( FILE );
+  begin
+    SYNC_FLUSH( FILE );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
-exception
-  when others => VCB( VOL ).VTSK.FIN;
-    raise;
 
 end FLUSH_FILE;
 	--------------------------------------------------------------------------------------------------------------
@@ -1712,13 +1923,16 @@ end	VOLOF;
 is
   VOL		: constant VOLUME		:= FILE.VOL;
 begin
+  CONTROLE_FICHIER( FILE );
+  EN_LIGNE( VOL );
   VCB( VOL ).VTSK.ATT;
---  SYNC_INPUT( FILE, SIZE, A'ADDRESS );
-  SYNC_INPUT( FILE, SIZE, A );
+  begin
+    SYNC_INPUT( FILE, SIZE, A );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
-exception
-  when others => VCB( VOL ).VTSK.FIN;
-    raise;
 
 end	FILE_INPUT;
 	--------------------------------------------------------------------------------------------------------------
@@ -1731,13 +1945,19 @@ end	FILE_INPUT;
 is
   VOL		: constant VOLUME		:= FILE.VOL;
 begin
+  CONTROLE_FICHIER( FILE );
+  EN_LIGNE( VOL );
+  if VCB( VOL ).HVOL.all.all.T( FILE.IDX ).MODE = IN_FILE then						--| LOT 6H : PAS D'ECRITURE PAR UN CHEMIN EN LECTURE
+    raise IO_EXCEPTIONS.MODE_ERROR;
+  end if;
   VCB( VOL ).VTSK.ATT;
---  SYNC_OUTPUT( FILE, SIZE, A'ADDRESS );
-  SYNC_OUTPUT( FILE, SIZE, A );
+  begin
+    SYNC_OUTPUT( FILE, SIZE, A );
+  exception
+    when others => VCB( VOL ).VTSK.FIN;
+      raise;
+  end;
   VCB( VOL ).VTSK.FIN;
-exception
-  when others => VCB( VOL ).VTSK.FIN;
-    raise;
 
 end	FILE_OUTPUT;
 	--------------------------------------------------------------------------------------------------------------
@@ -1856,7 +2076,9 @@ end	CAT_MOVE;
 is
   INFO	: VOL_INFO	:= VCB( OFVOLUME ).DSK_INFO.INFO;					--| LOT 5E : L'ETAT HORS LIGNE EST CELUI DU VOLUME MONTE
 begin												--| (L'INFORMATION LUE SUR LE DISQUE NE LE PORTAIT PAS :
-  INFO.FLAGS( IS_OFFLINE ) := VCB( OFVOLUME ).HVOL.all.all.E.FLAGS( IS_OFFLINE );		--| UN VOLUME EJECTE PARAISSAIT EN LIGNE)
+  INFO.FLAGS( IS_OFFLINE ) := VOLS."="( VCB( OFVOLUME ).HVOL, null )						--| LOT 6H : UN VOLUME DEMONTE (SA TABLE EST RENDUE) SE DIT HORS
+                              or else VCB( OFVOLUME ).HVOL.all.all.E.FLAGS( IS_OFFLINE );				--| LIGNE : LE BUREAU INTERROGE ENCORE SON VOLUME DE DEMARRAGE
+												--| APRES L'AVOIR JETE
   return INFO;
 
 end	GET_VOL_INFO;
@@ -1915,12 +2137,31 @@ is
   FOLD		: FOLDER;
   NAM		: FILNAM;
   ELT_TYPE	: CAT_ELTTYPE;
+  CLETROUVEE	: KTKEY;
+  ACTUEL		: KTLEAF;
 begin
   TRANSLATE( FROM_FOLDER, PATH_NAME, FOLD, NAM, ELT_TYPE );
-  CATTREES.BTMODIFY (	T	=> VCB( FOLD.VOL ).DSK_INFO.CATTREE,
-			KEY	=> ( DESK_REC, FOLD.ID, NAM ),
-			DATA	=> ( DESK_REC, FI )
+  CATTREES.BTFIND(	T	=> VCB( FOLD.VOL ).DSK_INFO.CATTREE,						--| LOT 6H : L'ENREGISTREMENT ACTUEL. FILES TIENT LE GENRE, LA
+                    KEY	=> ( DESK_REC, FOLD.ID, NAM ),						--| VALENCE ET L'IDENTIFICATEUR : ILS SONT GARDES (L'APPELANT
+                    TROUVEE	=> CLETROUVEE,								--| ECRIVAIT LE FINFO ENTIER : UNE VALENCE LUE AVANT UNE
+                    DATA	=> ACTUEL									--| CREATION, OU UN IDENTIFICATEUR FAUX, PASSAIENT AU CATALOGUE)
 		);
+  if FI.ELTYP /= ACTUEL.DINFO.ELTYP then
+    raise IO_EXCEPTIONS.USE_ERROR;
+  end if;
+  declare
+    NOUVEAU	: KTLEAF		:= ( DESK_REC, FI );
+  begin
+    NOUVEAU.DINFO.VALENCE := ACTUEL.DINFO.VALENCE;
+    case FI.ELTYP is
+      when FILE_ELT	  => NOUVEAU.DINFO.IFIL := ACTUEL.DINFO.IFIL;
+      when FOLDER_ELT => NOUVEAU.DINFO.IFOL := ACTUEL.DINFO.IFOL;
+    end case;
+    CATTREES.BTMODIFY (	T	=> VCB( FOLD.VOL ).DSK_INFO.CATTREE,
+			KEY	=> ( DESK_REC, FOLD.ID, NAM ),
+                              DATA	=> NOUVEAU
+                      );
+  end;
   CATALOGUE_CHANGE;								--| LOT 5E : TYPE, CREATEUR, LIEU : LE BUREAU RELIRA
 exception
   when CATTREES.LEAFNOTFOUND =>									--| LOT 5F : ELEMENT ABSENT : NAME_ERROR (fnfErr), COMME
@@ -1974,6 +2215,7 @@ begin
     VCB( VOL ).VTSK.ATT;
     SYNC_SET_CAT_INFO ( FOLD, NAM, ELT_TYPE, THE_CATINFO );
     VCB( VOL ).VTSK.FIN;
+    CATALOGUE_CHANGE;										--| LOT 6H : UN INDICATEUR A CHANGE, LE BUREAU RELIRA
   exception
     when others => VCB( VOL ).VTSK.FIN;
       raise;

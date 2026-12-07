@@ -184,9 +184,12 @@ separate ( KALINDA.DRAW )
   procedure MAP_RECT		( R :in out RECT; SRC_RECT, DST_RECT :RECT );				--| (113)
   procedure MAP_RGN			( RGN :in out RGN_HDL; SRC_RECT, DST_RECT :RECT );			--| (114)
   procedure MAP_POLY		( POLY :in out POLY_HDL; SRC_RECT, DST_RECT :RECT );			--| (115)
+  function  EQUAL_RECT		( RECT1, RECT2 :RECT )				return BOOLEAN;	--| (116) LOT 6I
+  procedure SET_RAND_SEED		( SEED :LONG );							--| (117) LOT 6I
+  function  GET_RAND_SEED								return LONG;	--| (118) LOT 6I
 
 
-  DRAW_TOC		:constant DISPATCH.TOC ( 0..115 ) := (						--| TABLE DE SAUT
+  DRAW_TOC		:constant DISPATCH.TOC ( 0..118 ) := (						--| TABLE DE SAUT
 
 				--  GRAFPORT ROUTINES						(0 .. 13)
 
@@ -297,7 +300,12 @@ separate ( KALINDA.DRAW )
 		IMPL.RANDOM'ADDRESS,		IMPL.GET_PIXEL'ADDRESS,
 		IMPL.STUFF_HEX'ADDRESS,		IMPL.SCALE_PT'ADDRESS,
 		IMPL.MAP_PT'ADDRESS,		IMPL.MAP_RECT'ADDRESS,
-		IMPL.MAP_RGN'ADDRESS,		IMPL.MAP_POLY'ADDRESS
+                    IMPL.MAP_RGN'ADDRESS,		IMPL.MAP_POLY'ADDRESS,
+
+                                        --  LOT 6I                                                                      (116 .. 118)
+
+                    IMPL.EQUAL_RECT'ADDRESS,		IMPL.SET_RAND_SEED'ADDRESS,
+                    IMPL.GET_RAND_SEED'ADDRESS
 		);
 
 
@@ -1099,6 +1107,13 @@ function EMPTY_RECT ( R :RECT ) return BOOLEAN is
 begin
   return (R.TOP_LEFT.V >= R.BOT_RIGHT.V) or else (R.TOP_LEFT.H >= R.BOT_RIGHT.H);
 end;
+--|#################################################################################################
+--|       FUNCTION EQUAL_RECT
+function EQUAL_RECT ( RECT1, RECT2 :RECT ) return BOOLEAN is						--| LOT 6I : LES QUATRE COTES SONT COMPARES (EqualRect) : DEUX
+begin												--| RECTANGLES VIDES DE COTES DIFFERENTS NE SONT PAS EGAUX
+  return RECT1.TOP_LEFT.V  = RECT2.TOP_LEFT.V  and then RECT1.TOP_LEFT.H  = RECT2.TOP_LEFT.H
+     and then RECT1.BOT_RIGHT.V = RECT2.BOT_RIGHT.V and then RECT1.BOT_RIGHT.H = RECT2.BOT_RIGHT.H;
+end;
 
 --|-------------------------------------------------------------------------------------------------
 --|	OPERATIONS GRAPHIQUES SUR LES RECTANGLES
@@ -1874,6 +1889,21 @@ begin
   if BAS >= 32_768 then BAS := BAS - 65_536; end if;
   if BAS = -32_768 then return 0; end if;
   return SHORT( BAS );
+end;
+--|#################################################################################################
+--|       PROCEDURE SET_RAND_SEED
+procedure SET_RAND_SEED ( SEED :LONG ) is								--| LOT 6I : LA GRAINE DE RANDOM DU PROGRAMME COURANT (randSeed,
+  G			  : constant APROG_TASK_GLOBS	  := GLOBS( NOYAU.GADR( NOYAU.CUR_TSK ) );		--| QU'UNE APPLICATION DU MACINTOSH ECRIVAIT ELLE-MEME). LE
+  S			  : LONG_LONG		  := LONG_LONG( SEED ) mod 2_147_483_647;		--| GENERATEUR DE LEHMER VEUT UNE GRAINE DE 1 A 2**31 - 2 : ELLE
+begin												--| EST PRISE MODULO 2**31 - 1, ET 0 (D'OU RANDOM NE SORTIRAIT
+  if S = 0 then S := 1; end if;									--| PLUS) DEVIENT 1
+  G.all.RAND_SEED := LONG( S );
+end;
+--|#################################################################################################
+--|       FUNCTION GET_RAND_SEED
+function GET_RAND_SEED return LONG is									--| LOT 6I : LA GRAINE COURANTE ; LA REPOSER PAR SET_RAND_SEED
+begin												--| REDONNE LA MEME SUITE
+  return GLOBS( NOYAU.GADR( NOYAU.CUR_TSK ) ).all.RAND_SEED;
 end;
 --|#################################################################################################
 --|	FUNCTION GET_PIXEL

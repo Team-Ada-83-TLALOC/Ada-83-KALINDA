@@ -262,22 +262,22 @@ begin JMP_DELETE ( FILE ); end DELETE;
 pragma INLINE( DELETE );
 --|#################################################################################################
 --|		FUNCTION INDEX			(21)
-function INDEX ( FILE :FILE_TYPE ) return POSITIVE is
+function INDEX ( FILE :FILE_TYPE ) return NATURAL is
 
   JMP_TBL	: FILES_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_FILES );
 
-  function JMP_INDEX ( FILE :FILE_TYPE ) return POSITIVE;
+  function JMP_INDEX ( FILE :FILE_TYPE ) return NATURAL;
   pragma INTERFACE ( ADA, JMP_INDEX ); for JMP_INDEX use at JMP_TBL( 21 );
 
 begin return JMP_INDEX ( FILE ); end INDEX;
 pragma INLINE( INDEX );
 --|#################################################################################################
 --|		PROCEDURE SET_INDEX			(22)
-procedure SET_INDEX ( FILE :FILE_TYPE; TO :POSITIVE ) is
+procedure SET_INDEX ( FILE :FILE_TYPE; TO :NATURAL ) is
 
   JMP_TBL	: FILES_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_FILES );
 
-  procedure JMP_SET_INDEX ( FILE :FILE_TYPE; TO :POSITIVE );
+  procedure JMP_SET_INDEX ( FILE :FILE_TYPE; TO :NATURAL );
   pragma INTERFACE ( ADA, JMP_SET_INDEX ); for JMP_SET_INDEX use at JMP_TBL( 22 );
 
 begin JMP_SET_INDEX ( FILE, TO ); end SET_INDEX;

@@ -32,6 +32,7 @@ for S in 1 2; do
 	[ $S = 1 ] && SESSION=PREMIERE || SESSION=SECONDE
 	( cd "$TRAVAIL" && printf 'I FA\n%s\n' $SESSION | timeout 300 "$RACINE/essai_catalogue_x86_64_X11" ) > "$SORTIE/session$S.txt" 2>&1
 	echo "SESSION $S ($SESSION) : CODE $?" >> "$SORTIE/resume.txt"
+	sed -i 's/DISK (I(nsert) nom > //g' "$SORTIE/session$S.txt"                       # L'INVITE DU LECTEUR PEUT PRECEDER UN "OK" SUR SA LIGNE
 done
 
 grep -h "^ECHEC\|^BILAN\|raised" "$SORTIE"/session*.txt >> "$SORTIE/resume.txt"
