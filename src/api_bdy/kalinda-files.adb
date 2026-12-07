@@ -5,7 +5,7 @@ separate( KALINDA )
 package body FILES is
 --|-------------------------------------------------------------------------------------------------
 
-  subtype FILES_TOC	is DISPATCH.TOC ( 0..43 );			--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE FILES
+  subtype FILES_TOC	is DISPATCH.TOC ( 0..45 );			--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE FILES
 
 --|-------------------------------------------------------------------------------------------------
 --|		CORPS D APPEL DES ROUTINES
@@ -538,6 +538,28 @@ procedure SET_CAT_INFO ( PATH_NAME :STRING; FROM_FOLDER :FOLDER; THE_CATINFO :CA
 
 begin JMP_SET_CAT_INFO ( PATH_NAME, FROM_FOLDER, THE_CATINFO ); end SET_CAT_INFO;
 pragma INLINE( SET_CAT_INFO );
+--|#################################################################################################
+--|                 FUNCTION SAME_FILE                      (44)
+function SAME_FILE ( F1, F2 :FILE_TYPE ) return BOOLEAN is
+
+  JMP_TBL : FILES_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_FILES );
+
+  function JMP_SAME_FILE ( F1, F2 :FILE_TYPE ) return BOOLEAN;
+  pragma INTERFACE ( ADA, JMP_SAME_FILE ); for JMP_SAME_FILE use at JMP_TBL( 44 );
+
+begin return JMP_SAME_FILE ( F1, F2 ); end SAME_FILE;
+pragma INLINE( SAME_FILE );
+--|#################################################################################################
+--|                 PROCEDURE CLOSE_FILES_OF                (45)
+procedure CLOSE_FILES_OF ( OWNER :NOYAU.TSK ) is
+
+  JMP_TBL : FILES_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_FILES );
+
+  procedure JMP_CLOSE_FILES_OF ( OWNER :NOYAU.TSK );
+  pragma INTERFACE ( ADA, JMP_CLOSE_FILES_OF ); for JMP_CLOSE_FILES_OF use at JMP_TBL( 45 );
+
+begin JMP_CLOSE_FILES_OF ( OWNER ); end CLOSE_FILES_OF;
+pragma INLINE( CLOSE_FILES_OF );
 
 
 

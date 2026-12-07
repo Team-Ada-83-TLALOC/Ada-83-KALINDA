@@ -5,7 +5,7 @@
 #         JOUE UN SCENARIO A LA SOURIS (XDOTOOL) ET ENREGISTRE CAPTURES ET TRACES.
 #         LE FICHIER FA DE TRAVAIL N'EST JAMAIS TOUCHE.
 #
-#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus | ouverts | remettre | ferme ]          (DEFAUT : bureau)
+#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus | ouverts | remettre | ferme | lancements ]          (DEFAUT : bureau)
 #         SORTIE      essais/AAAAMMJJ_HHMMSS_SCENARIO/  (*.png, console.txt, resume.txt, piles.txt)
 #         PAQUETS     xvfb xdotool imagemagick xz-utils (gdb facultatif, pour piles.txt)
 #
@@ -33,7 +33,7 @@ xz -dc "$RACINE/FA.xz" > "$TRAVAIL/FA"
 cp "$TRAVAIL/FA" "$TRAVAIL/FB"								#| SECOND DISQUE (LECTEUR FLOPPY_B, "I FB")
 if [ "$SCENARIO" = application ] || [ "$SCENARIO" = liasse ] || [ "$SCENARIO" = multiprogramme ] || [ "$SCENARIO" = barres ] \
    || [ "$SCENARIO" = accessoires ] || [ "$SCENARIO" = fichiers ] || [ "$SCENARIO" = ejecter ] \
-   || [ "$SCENARIO" = liste ] || [ "$SCENARIO" = occupe ] || [ "$SCENARIO" = refus ]; then							#| BONJOUR (ET L'HORLOGE) POSES SUR FA (DEMONSTRATEUR 4, LOTS 4B A 5C)
+   || [ "$SCENARIO" = liste ] || [ "$SCENARIO" = occupe ] || [ "$SCENARIO" = refus ] || [ "$SCENARIO" = lancements ]; then							#| BONJOUR (ET L'HORLOGE) POSES SUR FA (DEMONSTRATEUR 4, LOTS 4B A 5C)
 	{ "$RACINE/make_appli_x86_64_X11.sh" bonjour \
 	  && "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Bonjour "$RACINE/appli_x86_64_X11/libbonjour.so" BJOR 256 \
 	       "$RACINE/src/appli/bonjour.pbm" TEXT "$RACINE/src/appli/bonjour_texte.pbm" \
@@ -619,6 +619,27 @@ case $SCENARIO in
 		dbl_clic 176 452;               attendre 2
 		dbl_clic 110 126;               attendre 2; capture partant_rouvert	#| ROUVERT LA OU ON L'AVAIT MIS
 		;;
+	lancements)									#| LOT 6K : SEPT LANCEMENTS DE SUITE (LE SIXIEME D'UNE SESSION
+		inserer									#| ECHOUAIT : LES BLOCS PROGRAMME N'ETAIENT JAMAIS RENDUS), PUIS
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3				#| LA TAILLE MEMOIRE D'UN PROGRAMME EN COURS, QUI NE CHANGE PAS
+		for N in 1 2 3 4 5 6; do
+			dbl_clic 178 100;       attendre 3				#| BONJOUR
+			clic 163 100;           attendre 2				#| SA CASE DE FERMETURE : EXIT_TO_SHELL
+		done
+		capture six_lancements
+		dbl_clic 178 100;               attendre 3; capture septieme		#| LE SEPTIEME, QUI RESTE EN COURS
+		clic 600 500;                   attendre 2				#| LE BUREAU DEVANT
+		clic 178 100;                   attendre 1
+		menu $X_FILE $Y_INFO info;      attendre 2
+		clic 156 203;                   attendre 1				#| DANS LE CHAMP DE TAILLE, APRES "256"
+		for N in 1 2 3; do xdotool key BackSpace; sleep 0.1; done
+		taper 320;                      capture taille_tapee
+		menu $X_FILE $Y_CLOSE fermer;   attendre 2; capture alerte		#| REFUSEE A LA FERMETURE : LE PROGRAMME EST EN COURS
+		xdotool key Return;             attendre 2				#| L'ALERTE LE DIT
+		clic 178 100;                   attendre 1
+		menu $X_FILE $Y_INFO info2;     attendre 2; capture taille_gardee		#| TOUJOURS 256
+		menu $X_FILE $Y_CLOSE fermer2;  attendre 2
+		;;
 	liste)										#| LOT 5F : STANDARD FILE SUIT LE CATALOGUE CHANGE PAR
 		inserer									#| UN AUTRE PROGRAMME (BONJOUR 258, DOSSIERS 340)
 		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3
@@ -694,6 +715,7 @@ fi
 	else wait $KPID 2>/dev/null; CODE=$?; echo "KALINDA      TERMINE, CODE DE SORTIE $CODE"
 		if [ $CODE = 0 ] && command -v python3 >/dev/null; then			#| LOT 6H : UN ARRET PROPRE DOIT LAISSER UN VOLUME COHERENT
 			echo "VOLUME       $(python3 "$RACINE/scripts/verifie_volume.py" "$TRAVAIL/FA" | tail -1 | sed "s|$TRAVAIL/||")"
+			echo "RESSOURCES   $(python3 "$RACINE/scripts/verifie_ressources.py" "$TRAVAIL/FA" -s | tail -1 | sed "s|$TRAVAIL/||")"	#| LOT 6J : ET DES FICHIERS DE RESSOURCES COHERENTS
 		fi
 	fi
 	[ -n "$ETAT" ]          && echo "ETAT         $ETAT"

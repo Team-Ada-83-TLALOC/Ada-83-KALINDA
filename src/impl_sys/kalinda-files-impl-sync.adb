@@ -696,7 +696,8 @@ begin
                         SHARED_STATUS	=> NO,
                         MODE		=> MODE,								--| MODE D'OUVERTURE ADA
                         NAME		=> HN,
-                        FORM		=> HF
+                        FORM		=> HF,
+                        OUVREUR	=> NOYAU.CUR_TSK							--| LOT 6K
                         );
   VR.HVOL.all.all.E.OPENFILES := F.IDX;
   FILE := F;											--| FILE N'EST CHANGE QUE SI L'OUVERTURE A REUSSI

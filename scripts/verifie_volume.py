@@ -230,7 +230,10 @@ def parcours(a, f, premier, ordre):
     return elements
 
 
-def verifie(chemin, bavard=False, casse=False, liste=False):
+def verifie(chemin, bavard=False, casse=False, liste=False, recolte=None):
+    """recolte (LOT 6J) : UN DICTIONNAIRE QUI RECOIT, POUR CHAQUE PARTIE DE FICHIER, ( DOSSIER, NOM, PARTIE ) -> SON CONTENU
+    (PARTIE 1 : DONNEES, 0 : RESSOURCES) ; LE COMPTE RENDU N'EST ALORS PAS ECRIT (scripts/verifie_ressources.py)"""
+    del erreurs[:], remarques[:]
     image = open(chemin, "rb").read()
     if len(image) < 5 * BLOC:
         print("%s : image trop courte" % chemin)
@@ -411,6 +414,9 @@ def verifie(chemin, bavard=False, casse=False, liste=False):
                 erreur("%s (%s) : fin physique %d pour %d bloc(s)" % (qui, libelle, peof, blocs))
             for debut, taille in ext:
                 prend(debut, taille, "%s (%s)" % (qui, libelle))
+            if recolte is not None and noms:
+                brut = b"".join(image[(premier + b - 2) * BLOC:(premier + b - 2 + t) * BLOC] for b, t in ext)
+                recolte[(dossier, noms[0], partie)] = brut[:max(0, min(leof, len(brut)))]
     for (partie, ident), tr in suites.items():
         erreur("arbre des extensions : %d triplet(s) du fichier %d (%s) sans fichier"
                % (len(tr), ident, "donnees" if partie else "ressources"))
@@ -445,6 +451,8 @@ def verifie(chemin, bavard=False, casse=False, liste=False):
                 f = fiches.get((dossier, s16(d, 32)))
                 tailles = "?" if f is None else "donnees %d/%d, ressources %d/%d" % (s32(f, 0), s32(f, 4), s32(f, 8), s32(f, 12))
                 print("  %5d  %-32s fichier %d, %s" % (dossier, n, s16(d, 32), tailles))
+    if recolte is not None:
+        return 1 if erreurs else 0
     for r in remarques:
         print("REMARQUE  " + r)
     for e in erreurs:

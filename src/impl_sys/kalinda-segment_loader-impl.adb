@@ -18,6 +18,18 @@
 --	ELLE RETIRE SES FENETRES, FERME SA PARTIE RESSOURCES, PASSE LE PREMIER PLAN AU PROGRAMME SUIVANT S'IL L'AVAIT,
 --	MARQUE SA FICHE TERMINEE ET REND LE JETON. LE BUREAU RELEVE ENSUITE LES PROGRAMMES TERMINES (GET_EXITED) : SA
 --	ZONE, SES BLOCS ET SES GLOBALES SONT RENDUS ET SA BIBLIOTHEQUE DECHARGEE, DANS LE CONTEXTE DU BUREAU.
+--
+--        LOT 6K (REVUE) :
+--          - A LA FIN D'UN PROGRAMME, CE QU'IL A LAISSE EST RENDU DANS SA TACHE (FERME_TOUT) : SES FENETRES, SES FICHIERS DE
+--            RESSOURCES (TOUS, MIS A JOUR : RESOURCES.RSRC_ZONE_INIT), PUIS LES CHEMINS D'ACCES QU'IL A OUVERTS
+--            (FILES.CLOSE_FILES_OF). CHAQUE ETAPE EST PROTEGEE A PART ; LA TACHE REND TOUJOURS LE JETON ;
+--          - EXIT_TO_SHELL NOTE LA FIN (FIN_FORCEE) AVANT DE LEVER FIN_DEMANDEE : UN PROGRAMME QUI ARRETE L'EXCEPTION
+--            (WHEN OTHERS) EST ARRETE A SON PROCHAIN GET_NEXT_EVENT ;
+--          - LAUNCH NE LEVE PAS D'EXCEPTION ; S'IL NE LANCE PAS, IL REND CE QU'IL A PRIS (RENONCE : ZONE, BLOCS,
+--            BIBLIOTHEQUE, DOCUMENTS EN ATTENTE) ET LAISSE AU BUREAU SA ZONE COURANTE ;
+--          - LA TAILLE MEMOIRE (LIS_TAILLE, SET_APP_MEMORY_SIZE) EST LUE ET ECRITE SANS CHANGER LE FICHIER DE RESSOURCES
+--            COURANT DE L'APPELANT, NI FERMER UN FICHIER QU'IL A OUVERT LUI-MEME ; ELLE NE CHANGE PAS TANT QUE LE PROGRAMME
+--            EST EN COURS (USE_ERROR).
 
 with TEXT_IO, IO_EXCEPTIONS, UNCHECKED_CONVERSION, UNCHECKED_DEALLOCATION;
 with DISPATCH, GLOBALES, CHARGEUR_HOTE, JETON;
@@ -150,26 +162,55 @@ separate( KALINDA.SEGMENT_LOADER )
 
 --______________________________________________________________________________________________________________________
 
+  procedure FERME_TOUT ( T :TSK ) is									--| LOT 6K : CE QUE LE PROGRAMME LAISSE A SA FIN, RENDU DANS SA
+  begin												--| TACHE (ELLE DETIENT LE JETON, CUR_TSK EST LE PROGRAMME).
+    begin												--| CHAQUE ETAPE A SON BLOC : L'ECHEC DE L'UNE N'EMPECHE PAS LES
+      for K in 1 .. 64 loop										--| SUIVANTES (LE RETRAIT DES FENETRES ET LA FERMETURE DE LA PARTIE
+        exit when FRONT_WINDOW = NO_WINDOW;								--| RESSOURCES ETAIENT DANS LE MEME). SES FENETRES : FRONT_WINDOW NE
+        declare											--| REND QUE CELLES DE LA TACHE COURANTE
+          W			: WINDOW		:= FRONT_WINDOW;
+        begin
+          DISPOSE_WINDOW( W );
+        end;
+      end loop;
+    exception
+      when others => null;
+    end;
+    begin												--| SES FICHIERS DE RESSOURCES, MIS A JOUR ET FERMES : SA PARTIE
+      RESOURCES.RSRC_ZONE_INIT;									--| RESSOURCES ET CEUX QU'IL A OUVERTS (SEULE LA PREMIERE ETAIT
+    exception											--| FERMEE ; LES AUTRES RESTAIENT OUVERTS, LEURS AJOUTS PERDUS)
+      when others => null;
+    end;
+    begin												--| SES AUTRES FICHIERS (ILS RESTAIENT OUVERTS JUSQU'A L'ARRET :
+      FILES.CLOSE_FILES_OF( T );									--| NI SUPPRIMES NI RENOMMES, ET PAS REPORTES AU CATALOGUE)
+    exception
+      when others => null;
+    end;
+  end FERME_TOUT;
+
+
+--______________________________________________________________________________________________________________________
+
   task body PROGRAMME is
-    N				: POSITIVE;
+    N				: NATURAL		:= 0;
     R				: LAUNCH_RESULT		:= NORMAL_EXIT;
     RF_PROG			: FILE_TYPE;							--| SA PARTIE RESSOURCES, OUVERTE POUR LUI
-    RES_OUVERTE			: BOOLEAN		:= FALSE;
+    A_LE_JETON			: BOOLEAN		:= FALSE;
   begin
     accept DEMARRE ( NUMERO :POSITIVE ) do
       N := NUMERO;
     end DEMARRE;
     JETON.PRENDRE( FICHES( N ).T );									--| LE BUREAU LE REND A SON PROCHAIN GET_NEXT_EVENT
+    A_LE_JETON := TRUE;
 
     begin												--| SA PARTIE RESSOURCES DEVIENT SON FICHIER DE
       RESOURCES.OPEN_RES_FILE( RF_PROG,									--| RESSOURCES COURANT (DANS SES GLOBALES ; SA CARTE
                                FICHES( N ).NOM.S( 1 .. NATURAL( FICHES( N ).NOM.LEN ) ),		--| EST DANS SA ZONE)
                                FICHES( N ).DOSSIER );
-      RES_OUVERTE := TRUE;
     exception
-      when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.END_ERROR => null;
-    end;
-
+      when others => null;										--| LOT 6K : PAS DE PARTIE RESSOURCES, OU ILLISIBLE, QUELLE QUE
+    end;												--| SOIT L'EXCEPTION (UNE EXCEPTION NON PREVUE TUAIT LA TACHE AVEC
+												--| LE JETON : PLUS RIEN NE TOURNAIT)
     declare
       procedure INIT;						pragma INTERFACE( ADA, INIT );
 								for INIT use at FICHES( N ).E.INIT;
@@ -196,21 +237,7 @@ separate( KALINDA.SEGMENT_LOADER )
       end;
     end;
 
-    begin												--| SES FENETRES RESTEES OUVERTES : FRONT_WINDOW NE
-      for K in 1 .. 64 loop										--| REND QUE CELLES DE LA TACHE COURANTE ; SA PARTIE
-        exit when FRONT_WINDOW = NO_WINDOW;								--| RESSOURCES, SAUF S'IL L'A FERMEE LUI-MEME
-        declare
-          W			: WINDOW		:= FRONT_WINDOW;
-        begin
-          DISPOSE_WINDOW( W );
-        end;
-      end loop;
-      if RES_OUVERTE and then IS_OPEN( RF_PROG ) then
-        RESOURCES.CLOSE_RES_FILE( RF_PROG );
-      end if;
-    exception
-      when others => null;
-    end;
+    FERME_TOUT( FICHES( N ).T );									--| LOT 6K
 
     begin
       QUITTE( N, R );
@@ -218,27 +245,54 @@ separate( KALINDA.SEGMENT_LOADER )
       when others => null;
     end;
     JETON.RENDRE;											--| LE BUREAU LE RELEVERA (GET_EXITED)
+  exception
+    when others =>											--| LOT 6K : QUOI QU'IL ARRIVE, LE PROGRAMME EST FINI COMME LES
+      if N /= 0 and then FICHES( N ).ETAT = EN_COURS then							--| AUTRES, SA FICHE MARQUEE TERMINEE ET LE JETON RENDU
+        if A_LE_JETON then
+          FERME_TOUT( FICHES( N ).T );
+          begin
+            QUITTE( N, OTHER_EXCEPTION_RAISED );
+          exception
+            when others => null;
+          end;
+        end if;
+        FICHES( N ).RESULTAT := OTHER_EXCEPTION_RAISED;
+        FICHES( N ).ETAT     := TERMINE;
+        GLOBALES.PROGRAMMES( N ).T := NO_TSK;
+      end if;
+      if A_LE_JETON then
+        JETON.RENDRE;
+      end if;
   end PROGRAMME;
 
 
 --______________________________________________________________________________________________________________________
 
-  function CHEMIN_HOTE ( NOM :STRING; DOSSIER :FOLDER ) return STRING is		--| LA PARTIE DONNEES DU FICHIER APPL
+  function CHEMIN_HOTE ( NOM :STRING; DOSSIER :FOLDER ) return STRING is					--| LA PARTIE DONNEES DU FICHIER APPL. LOT 6K : LE FICHIER EST
+    CHEMIN_MAX			: constant		:= 1024;					--| REFERME SI SA LECTURE ECHOUE (IL RESTAIT OUVERT) ; LA CHAINE
     F				: FILE_TYPE;
+    S				: STRING( 1 .. CHEMIN_MAX );						--| EST BORNEE (ELLE AVAIT LA TAILLE DU FICHIER, SUR LA PILE)
+    L				: NATURAL		:= 0;
+    N				: NATURAL;
   begin
     OPEN( F, IN_FILE, ":" & NOM, "", DOSSIER );
-    declare
-      S				: STRING( 1 .. SIZE( F ) );
-      L				: NATURAL		:= 0;
     begin
-      for I in S'RANGE loop
+      N := SIZE( F );
+      if N > CHEMIN_MAX then
+        N := CHEMIN_MAX;
+      end if;
+      for I in 1 .. N loop
         LIS( F, S( I ) );
         exit when S( I ) = ASCII.LF or S( I ) = ASCII.NUL;
         L := I;
       end loop;
-      CLOSE( F );
-      return S( 1 .. L );
+    exception
+      when others =>
+        CLOSE( F );
+        raise;
     end;
+    CLOSE( F );
+    return S( 1 .. L );
   end CHEMIN_HOTE;
 
 
@@ -268,34 +322,74 @@ separate( KALINDA.SEGMENT_LOADER )
 
 --______________________________________________________________________________________________________________________
 
-  procedure LIS_TAILLE ( NAME :STRING; FROM_FOLDER :FOLDER; PREFEREE, MINIMALE :out LONG ) is	--| LA RESSOURCE DE TAILLE DE LA PARTIE RESSOURCES
-    RF				: FILE_TYPE;							--| DU PROGRAMME ; DEFAULT_APP_MEMORY SANS ELLE
-    H				: MEMORY.HDL;
-    P, M			: LONG			:= DEFAULT_APP_MEMORY;
+  function  MEME_NOM ( A, B :STRING ) return BOOLEAN is							--| LOT 6K : DEUX NOMS DE FICHIER, A LA CASSE PRES (LOT 6H)
+    function MAJ ( C :CHARACTER ) return CHARACTER is
+    begin
+      if C in 'a' .. 'z' then
+        return CHARACTER'VAL( CHARACTER'POS( C ) - 32 );
+      end if;
+      return C;
+    end MAJ;
   begin
+    if A'LENGTH /= B'LENGTH then
+      return FALSE;
+    end if;
+    for I in A'RANGE loop
+      if MAJ( A( I ) ) /= MAJ( B( B'FIRST + ( I - A'FIRST ) ) ) then
+        return FALSE;
+      end if;
+    end loop;
+    return TRUE;
+  end MEME_NOM;
+
+
+--______________________________________________________________________________________________________________________
+
+  procedure LIS_TAILLE ( NAME :STRING; FROM_FOLDER :FOLDER; PREFEREE, MINIMALE :out LONG ) is	--| LA RESSOURCE DE TAILLE DE LA PARTIE RESSOURCES
+    AVANT				: constant FILE_TYPE	:= RESOURCES.CUR_RES_FILE;			--| DU PROGRAMME ; DEFAULT_APP_MEMORY SANS ELLE.
+    RF				: FILE_TYPE;							--| LOT 6K : AUCUNE EXCEPTION N'EN SORT ; L'APPELANT
+    OUVERTE			: BOOLEAN		:= FALSE;						--| GARDE SON FICHIER DE RESSOURCES COURANT ; SI
+    DEJA				: BOOLEAN		:= FALSE;						--| C'EST LUI QUI AVAIT OUVERT CETTE PARTIE
+    H				: MEMORY.HDL;							--| RESSOURCES, ELLE LUI RESTE OUVERTE (DEPUIS LE
+    P, M			: LONG			:= DEFAULT_APP_MEMORY;				--| LOT 6J, OPEN_RES_FILE REND ALORS SON FICHIER :
+  begin												--| LE FERMER ICI LE LUI FERMAIT)
     begin
       RESOURCES.OPEN_RES_FILE( RF, NAME, FROM_FOLDER );
+      OUVERTE := TRUE;
+      DEJA    := RESOURCES.CUR_RES_FILE = AVANT;								--| UN FICHIER QUI VIENT D'ETRE OUVERT EST LE COURANT
+      RESOURCES.USE_RES_FILE( RF );
+      H := RESOURCES.GET_RESOURCE( SIZE_RES_TYPE, SIZE_RES_ID );
+      if H /= null and then RESOURCES.HOME_RES_FILE( H ) = RF						--| LA SIENNE (LA RECHERCHE CONTINUE SINON DANS
+         and then GET_HANDLE_SIZE( H ) >= TAILLES.OBJET'SIZE / SYSTEM.STORAGE_UNIT then				--| LES AUTRES FICHIERS OUVERTS), ET ENTIERE
+        declare
+          S		  : constant SIZE_RES := TAILLES.TO_HDL( H ).all.all.O;
+        begin
+          if S.PREFERRED_SIZE > 0 then
+            P := S.PREFERRED_SIZE;
+          end if;
+          if S.MINIMUM_SIZE > 0 and S.MINIMUM_SIZE <= P then
+            M := S.MINIMUM_SIZE;
+          else
+            M := P;
+          end if;
+        end;
+      end if;
     exception
-      when IO_EXCEPTIONS.NAME_ERROR | IO_EXCEPTIONS.USE_ERROR | IO_EXCEPTIONS.END_ERROR =>	--| PAS DE PARTIE RESSOURCES
-        PREFEREE := P; MINIMALE := M;
-        return;
+      when others =>										--| PAS DE PARTIE RESSOURCES, OU ILLISIBLE
+        P := DEFAULT_APP_MEMORY; M := DEFAULT_APP_MEMORY;
     end;
-    H := RESOURCES.GET_RESOURCE( SIZE_RES_TYPE, SIZE_RES_ID );
-    if H /= null and then RESOURCES.HOME_RES_FILE( H ) = RF then				--| LA SIENNE (LA RECHERCHE CONTINUE SINON DANS
-      declare											--| LES AUTRES FICHIERS OUVERTS)
-        S			: constant SIZE_RES	:= TAILLES.TO_HDL( H ).all.all.O;
-      begin
-        if S.PREFERRED_SIZE > 0 then
-          P := S.PREFERRED_SIZE;
-        end if;
-        if S.MINIMUM_SIZE > 0 and S.MINIMUM_SIZE <= P then
-          M := S.MINIMUM_SIZE;
-        else
-          M := P;
-        end if;
-      end;
-    end if;
-    RESOURCES.CLOSE_RES_FILE( RF );
+    begin
+      if OUVERTE and not DEJA then
+        RESOURCES.CLOSE_RES_FILE( RF );
+      end if;
+    exception
+      when others => null;
+    end;
+    begin
+      RESOURCES.USE_RES_FILE( AVANT );
+    exception
+      when others => null;
+    end;
     PREFEREE := P; MINIMALE := M;
   end LIS_TAILLE;
 
@@ -309,27 +403,62 @@ separate( KALINDA.SEGMENT_LOADER )
   LIBRE_AVANT			: constant SBYTES	:= FREE_MEM( ORIG_ZONE );
   N				: NATURAL		:= 0;
   E				: CHARGEUR_HOTE.POINTS_D_ENTREE;
-  Z				: ZONE;
+  Z				: ZONE		:= NO_ZONE;
   G				: GLOBALES.APROG_TASK_GLOBS;
-  P				: PROG;
-  T				: TSK;
+  P				: PROG		:= NO_PROG;
+  T				: TSK		:= NO_TSK;
   PREFEREE, MINIMALE, TAILLE	: LONG;
   NOM				: FILNAM;
   BARRE				: MENUS.MBAR;
   CH				: CHAINE;
+  CHARGEE				: BOOLEAN		:= FALSE;						--| LA BIBLIOTHEQUE EST CHARGEE
+  FICHE_PRISE			: BOOLEAN		:= FALSE;						--| LA FICHE N EST REMPLIE
+  PARTI				: BOOLEAN		:= FALSE;						--| LA TACHE DU PROGRAMME A DEMARRE
 
-  procedure LIBERE_DEMANDE is									--| LANCEMENT REFUSE : LES DOCUMENTS ET LE CHEMIN
-  begin
+  procedure RENONCE is										--| LOT 6K : LANCEMENT ABANDONNE, A QUELQUE ETAPE QUE CE SOIT.
+  begin												--| TOUT CE QUI A ETE PRIS EST RENDU : LA ZONE DU BUREAU REDEVIENT
+    SET_ZONE( ZONE_APPELANTE );									--| COURANTE, LA FICHE EST LIBRE, LES BLOCS DE TACHE ET DE
+    if FICHE_PRISE then										--| PROGRAMME, LA ZONE, LES GLOBALES ET LA BIBLIOTHEQUE SONT
+      if FICHES( N ).TACHE /= null then									--| RENDUS, LES DOCUMENTS DE SET_APP_FILES OUBLIES (ILS ALLAIENT
+        abort FICHES( N ).TACHE.all;									--| AU PROGRAMME LANCE ENSUITE) ET LE CHEMIN LIBERE
+      end if;
+      LIBERE_DOCS( FICHES( N ).DOCS );
+      FICHES( N ).CHEMIN := null;									--| C'EST CH, LIBERE PLUS BAS
+      FICHES( N ).ETAT   := LIBRE;
+      FICHES( N ).T	     := NO_TSK;
+      GLOBALES.PROGRAMMES( N ).T := NO_TSK;
+    end if;
+    DISPOSE_TSK( T );
+    DISPOSE_PROG( P ); P := NO_PROG;
+    if Z /= NO_ZONE then
+      DISPOS_PTR( EN_ADRESSE( Z ) );
+      Z := NO_ZONE;
+    end if;
+    if GLOBALES."/="( G, null ) then
+      LIBERE( G );
+    end if;
+    if CHARGEE then
+      CHARGEE := FALSE;
+      CHARGEUR_HOTE.DECHARGE( E );
+    end if;
     LIBERE_DOCS( DOCS_A_DONNER );
+    MESSAGE_A_DONNER := APP_OPEN;
     LIBERE_CHAINE( CH );
-  end LIBERE_DEMANDE;
+  end RENONCE;
 
 begin
-  CH := new STRING'( CHEMIN_HOTE( NAME, FROM_FOLDER ) );					--| LE FICHIER APPL ILLISIBLE PROPAGE NAME_ERROR,
-  for I in FICHES'RANGE loop									--| USE_ERROR OU END_ERROR
-    if FICHES( I ).ETAT = EN_COURS and then FICHES( I ).CHEMIN.all = CH.all then			--| LOT 5B : UN SEUL EXEMPLAIRE PAR BIBLIOTHEQUE ; LE
-      TEXT_IO.PUT_LINE( "SEGMENT_LOADER : " & NAME & " : "						--| PROGRAMME QUI LA TIENT PASSE DEVANT ET RECOIT
-                        & FICHES( I ).NOM.S( 1 .. NATURAL( FICHES( I ).NOM.LEN ) )			--| LES DOCUMENTS (OPEN_EVENT)
+  begin
+    CH := new STRING'( CHEMIN_HOTE( NAME, FROM_FOLDER ) );							--| LA BIBLIOTHEQUE DU PROGRAMME, SUR L'HOTE
+  exception
+    when others =>											--| LOT 6K : PAS DE FICHIER, OU ILLISIBLE (NAME_ERROR SORTAIT,
+      TEXT_IO.PUT_LINE( "SEGMENT_LOADER : " & NAME & " : FICHIER ABSENT OU ILLISIBLE" );				--| LES DOCUMENTS RESTAIENT EN ATTENTE)
+      RENONCE;
+      return LOAD_FAILED;
+  end;
+  for I in FICHES'RANGE loop										--| DEJA LANCE : IL PASSE DEVANT ET RECOIT LES DOCUMENTS
+    if FICHES( I ).ETAT = EN_COURS and then FICHES( I ).CHEMIN.all = CH.all then				--| (OPEN_EVENT A SON PROCHAIN GET_NEXT_EVENT)
+      TEXT_IO.PUT_LINE( "SEGMENT_LOADER : " & NAME & " : "
+                        & FICHES( I ).NOM.S( 1 .. NATURAL( FICHES( I ).NOM.LEN ) )
                         & " DEJA LANCE, PASSE DEVANT" );
       LIBERE_CHAINE( CH );
       if DOCS_A_DONNER /= null then
@@ -350,9 +479,9 @@ begin
       exit;
     end if;
   end loop;
-  if N = 0 or NAME'LENGTH > NOM.S'LENGTH then								--| PLUS DE FICHE LIBRE
+  if N = 0 or NAME'LENGTH > NOM.S'LENGTH then
     TEXT_IO.PUT_LINE( "SEGMENT_LOADER : " & NAME & " REFUSE, TROP DE PROGRAMMES" );
-    LIBERE_DEMANDE;
+    RENONCE;
     return NOT_ENOUGH_MEMORY;
   end if;
 
@@ -361,15 +490,16 @@ begin
     E := CHARGEUR_HOTE.CHARGE( CH.all, PRINCIPAL_DE( CH.all ), DISPATCH.ADRS_TOC'ADDRESS );
   exception
     when CHARGEUR_HOTE.CHARGEMENT_IMPOSSIBLE =>
-      LIBERE_DEMANDE;
+      RENONCE;
       return LOAD_FAILED;
   end;
+  CHARGEE := TRUE;
 
-  LIS_TAILLE( NAME, FROM_FOLDER, PREFEREE, MINIMALE );						--| LA TAILLE DE SA ZONE
-  SET_ZONE( ORIG_ZONE );									--| LA ZONE DU PROGRAMME, PRISE DANS LA ZONE
-  begin												--| ORIGINE : LA SOUHAITEE, SINON LA MINIMALE ;
-    TAILLE := PREFEREE;										--| NEW_ZONE LA REND COURANTE, LA ZONE DE
-    NEW_ZONE( SBYTES( TAILLE ) );								--| L'APPELANT EST RAMENEE AUSSITOT
+  LIS_TAILLE( NAME, FROM_FOLDER, PREFEREE, MINIMALE );
+  SET_ZONE( ORIG_ZONE );										--| SA ZONE, PRISE DANS LA ZONE ORIGINE
+  begin
+    TAILLE := PREFEREE;
+    NEW_ZONE( SBYTES( TAILLE ) );
   exception
     when others =>
       begin
@@ -377,25 +507,23 @@ begin
         NEW_ZONE( SBYTES( TAILLE ) );
       exception
         when others =>
-          SET_ZONE( ZONE_APPELANTE );
-          CHARGEUR_HOTE.DECHARGE( E );
-          LIBERE_DEMANDE;
+          RENONCE;
           return NOT_ENOUGH_MEMORY;
       end;
   end;
   Z := GET_ZONE;
-  BARRE := MENUS.GET_NEW_M_BAR( 0 );							--| SA BARRE DES MENUS MINIMALE, DANS SA ZONE (LOT 5B)
-  SET_ZONE( ZONE_APPELANTE );
-
+  BARRE := MENUS.GET_NEW_M_BAR( 0 );									--| SA BARRE DES MENUS, DANS SA ZONE (LOT 6K : SI ELLE N'Y TIENT
+  SET_ZONE( ZONE_APPELANTE );										--| PAS, LE TRAITE-EXCEPTIONS DE LA FIN REND TOUT ; L'EXCEPTION
+												--| SORTAIT, LA ZONE DU PROGRAMME RESTAIT CELLE DU BUREAU)
   G := new GLOBALES.PROG_TASK_GLOBS'(								--| SES GLOBALES ; JETON.PRENDRE LUI DONNERA SA ZONE
 	CUR_ZONE		=> Z,
 	MEM_SIZE		=> SBYTES( TAILLE ),
 	STK_SIZE		=> 0,
 	STK_LIMIT		=> SYSTEM.NULL_ADDRESS,
 	ACTIVE_TE_HDL		=> null,
-	CUR_FOLDER		=> FROM_FOLDER,							--| LE DOSSIER DU PROGRAMME EST SON DOSSIER COURANT
-	THE_PORT		=> GET_W_MGR_PORT,						--| COMME APRES INIT_WINDOWS
-	RAND_SEED 	=> 1,							--| LOT 6D : GRAINE DE RANDOM
+          CUR_FOLDER		=> FROM_FOLDER,
+          THE_PORT		=> GET_W_MGR_PORT,
+          RAND_SEED		=> 1,
 	RES_GLOBS		=> RESOURCES.DEFAULT_RES_GLOBS,
 	INFOAPPLITACHE		=> 0,
 	NEXT_INTERACTABLE	=> NO_TSK,
@@ -409,13 +537,12 @@ begin
 	EN_DIALOGUE	=> 0
 	);
   P := NEW_PROG( NAME, Z, G.all'ADDRESS, SBYTES( TAILLE ) );					--| SON BLOC PROGRAMME, SA ZONE DONNEE
-  T := DECLARE_TSK( P, G.all'ADDRESS );							--| SON BLOC DE TACHE
-  if P = NO_PROG or T = NO_TSK then								--| TABLES DU NOYAU PLEINES
-    DISPOSE_TSK( T ); DISPOSE_PROG( P );
-    DISPOS_PTR( EN_ADRESSE( Z ) );
-    LIBERE( G );
-    CHARGEUR_HOTE.DECHARGE( E );
-    LIBERE_DEMANDE;
+  if P /= NO_PROG then										--| LOT 6K : SANS BLOC PROGRAMME, PAS DE BLOC DE TACHE
+    T := DECLARE_TSK( P, G.all'ADDRESS );								--| (DECLARE_TSK( NO_PROG ) LEVAIT CONSTRAINT_ERROR)
+  end if;
+  if P = NO_PROG or T = NO_TSK then
+    TEXT_IO.PUT_LINE( "SEGMENT_LOADER : " & NAME & " REFUSE, PLUS DE BLOC DE PROGRAMME OU DE TACHE" );
+    RENONCE;
     return NOT_ENOUGH_MEMORY;
   end if;
 
@@ -432,19 +559,30 @@ begin
 		   CHEMIN	=> CH,
 		   TAILLE	=> TAILLE,
 		   LIBRE_AVANT	=> LIBRE_AVANT,
-		   DOCS		=> DOCS_A_DONNER,							--| SES DOCUMENTS LUI APPARTIENNENT DESORMAIS
+                       DOCS		=> DOCS_A_DONNER,
 		   MESSAGE	=> MESSAGE_A_DONNER,
 		   TACHE	=> null,
 		   RESULTAT	=> NORMAL_EXIT );
+  FICHE_PRISE      := TRUE;
   DOCS_A_DONNER    := null;
   MESSAGE_A_DONNER := APP_OPEN;
   GLOBALES.PROGRAMMES( N ) := ( T => T, NOM => NOM );
 
-  FICHES( N ).TACHE := new PROGRAMME;
-  FICHES( N ).TACHE.DEMARRE( N );								--| ELLE ATTEND LE JETON
-  SET_FRONT_PROGRAM( T );									--| LE NOUVEAU PROGRAMME PASSE DEVANT, LE BUREAU
-  TEXT_IO.PUT_LINE( "SEGMENT_LOADER : " & NAME & " LANCE, ZONE DE" & LONG'IMAGE( TAILLE / 1024 ) & " KO" );	--| DERRIERE
+  FICHES( N ).TACHE := new PROGRAMME;									--| SA TACHE ADA ; ELLE ATTEND LE JETON
+  FICHES( N ).TACHE.DEMARRE( N );
+  PARTI := TRUE;
+  SET_FRONT_PROGRAM( T );
+  TEXT_IO.PUT_LINE( "SEGMENT_LOADER : " & NAME & " LANCE, ZONE DE" & LONG'IMAGE( TAILLE / 1024 ) & " KO" );
   return NORMAL_EXIT;
+
+exception
+  when others =>											--| LOT 6K : AUCUNE EXCEPTION NE SORT DE LAUNCH. UN PROGRAMME
+    if PARTI then											--| PARTI LE RESTE ; SINON TOUT EST RENDU
+      return NORMAL_EXIT;
+    end if;
+    TEXT_IO.PUT_LINE( "SEGMENT_LOADER : " & NAME & " REFUSE, PAS ASSEZ DE MEMOIRE" );
+    RENONCE;
+    return NOT_ENOUGH_MEMORY;
 
 end	LAUNCH;
 
@@ -453,10 +591,12 @@ end	LAUNCH;
 										--| (1)
 	procedure		EXIT_TO_SHELL		is
 
+  N				: constant NATURAL	:= FICHE_DE( CUR_TSK );
 begin
-  if FICHE_DE( CUR_TSK ) /= 0 then									--| SANS EFFET HORS D'UN PROGRAMME LANCE
-    raise FIN_DEMANDEE;										--| ARRETEE PAR LA TACHE DU PROGRAMME, APRES
-  end if;											--| SES PROPRES TRAITE-EXCEPTIONS EVENTUELS
+  if N /= 0 then											--| SANS EFFET HORS D'UN PROGRAMME LANCE
+    FICHES( N ).G.all.FIN_FORCEE := TRUE;								--| LOT 6K : SI LE PROGRAMME ARRETE L'EXCEPTION (WHEN OTHERS),
+    raise FIN_DEMANDEE;										--| SON PROCHAIN GET_NEXT_EVENT LA RELEVE (EVENTS, FIN_IMPOSEE) :
+  end if;												--| IL CONTINUAIT COMME SI DE RIEN N'ETAIT
 
 end	EXIT_TO_SHELL;
 
@@ -535,38 +675,88 @@ end	APP_MEMORY_SIZE;
 
 --______________________________________________________________________________________________________________________
 										--| (7)
-	procedure		SET_APP_MEMORY_SIZE	( NAME :STRING; FROM_FOLDER :FOLDER; SIZE :LONG ) is	--| LA TAILLE SOUHAITEE, ECRITE DANS LA RESSOURCE DE
-												--| TAILLE (CREEE, AVEC LA PARTIE RESSOURCES, S'IL LE
-  RF				: FILE_TYPE;							--| FAUT) ; LA TAILLE MINIMALE NE LA DEPASSE PAS
-  H				: MEMORY.HDL;							--| (LOT 4C : LIRE LES INFORMATIONS DU BUREAU)
-begin
+          procedure		SET_APP_MEMORY_SIZE ( NAME :STRING; FROM_FOLDER :FOLDER; SIZE :LONG ) is
+
+  AVANT				: constant FILE_TYPE	:= RESOURCES.CUR_RES_FILE;			--| LOT 6K : COMME LIS_TAILLE, L'APPELANT GARDE SON FICHIER DE
+  RF				: FILE_TYPE;							--| RESSOURCES COURANT, ET LA PARTIE RESSOURCES QU'IL AURAIT
+  OUVERTE				: BOOLEAN		:= FALSE;						--| OUVERTE LUI-MEME (ELLE EST ALORS MISE A JOUR, PAS FERMEE)
+  DEJA				: BOOLEAN		:= FALSE;
+  H				: MEMORY.HDL;
+  FI				: FINFO;
+
+  procedure REMET is
   begin
-    RESOURCES.OPEN_RES_FILE( RF, NAME, FROM_FOLDER );
+    RESOURCES.USE_RES_FILE( AVANT );
   exception
-    when IO_EXCEPTIONS.NAME_ERROR =>
-      RESOURCES.CREATE_RES_FILE( NAME, FROM_FOLDER );
+    when others => null;
+  end REMET;
+
+begin
+  for I in FICHES'RANGE loop										--| LOT 6K : LA TAILLE D'UN PROGRAMME EN COURS NE CHANGE PAS
+    if FICHES( I ).ETAT = EN_COURS and then FICHES( I ).DOSSIER = FROM_FOLDER					--| (LE PROGRAMME A SA PARTIE RESSOURCES OUVERTE : IL Y AURAIT
+       and then MEME_NOM( FICHES( I ).NOM.S( 1 .. NATURAL( FICHES( I ).NOM.LEN ) ), NAME ) then			--| DEUX CARTES DU MEME FICHIER, ET LA SIENNE, ECRITE A SA FIN,
+      raise IO_EXCEPTIONS.USE_ERROR;									--| EFFACERAIT LE CHANGEMENT)
+    end if;
+  end loop;
+  GET_F_INFO( ":" & NAME, FROM_FOLDER, FI );								--| NAME_ERROR SI LE FICHIER N'EXISTE PAS (UNE PARTIE RESSOURCES
+												--| ETAIT CREEE POUR UN FICHIER QUI N'EXISTAIT PAS)
+  begin
+    begin
       RESOURCES.OPEN_RES_FILE( RF, NAME, FROM_FOLDER );
-  end;
-  H := RESOURCES.GET_RESOURCE( SIZE_RES_TYPE, SIZE_RES_ID );
-  if H /= null and then RESOURCES.HOME_RES_FILE( H ) = RF then					--| LA SIENNE : MODIFIEE EN PLACE
-    declare
-      T				: constant TAILLES.HDL	:= TAILLES.TO_HDL( H );
-    begin
-      T.all.all.O.PREFERRED_SIZE := SIZE;
-      if T.all.all.O.MINIMUM_SIZE <= 0 or T.all.all.O.MINIMUM_SIZE > SIZE then
-        T.all.all.O.MINIMUM_SIZE := SIZE;
+    exception
+      when IO_EXCEPTIONS.NAME_ERROR =>									--| PAS ENCORE DE PARTIE RESSOURCES
+        RESOURCES.CREATE_RES_FILE( NAME, FROM_FOLDER );
+        RESOURCES.OPEN_RES_FILE( RF, NAME, FROM_FOLDER );
+    end;
+    OUVERTE := TRUE;
+    DEJA	  := RESOURCES.CUR_RES_FILE = AVANT;
+    RESOURCES.USE_RES_FILE( RF );
+    H := RESOURCES.GET_RESOURCE( SIZE_RES_TYPE, SIZE_RES_ID );
+    if H /= null and then RESOURCES.HOME_RES_FILE( H ) = RF
+       and then GET_HANDLE_SIZE( H ) >= TAILLES.OBJET'SIZE / SYSTEM.STORAGE_UNIT then
+      declare
+        T				  : constant TAILLES.HDL	  := TAILLES.TO_HDL( H );
+      begin
+        T.all.all.O.PREFERRED_SIZE := SIZE;
+        if T.all.all.O.MINIMUM_SIZE <= 0 or T.all.all.O.MINIMUM_SIZE > SIZE then
+          T.all.all.O.MINIMUM_SIZE := SIZE;
+        end if;
+      end;
+      RESOURCES.CHANGED_RESOURCE( H );
+    else
+      if H /= null and then RESOURCES.HOME_RES_FILE( H ) = RF then						--| UNE RESSOURCE DE TAILLE TRONQUEE EST REMPLACEE
+        RESOURCES.RMVE_RESOURCE( H );
       end if;
-    end;
-    RESOURCES.CHANGED_RESOURCE( H );
-  else												--| PAS ENCORE DE RESSOURCE DE TAILLE
-    declare
-      T				: constant TAILLES.HDL	:= TAILLES.NEW_HANDLE;
-    begin
-      T.all.all.O := ( FLAGS => 0, PREFERRED_SIZE => SIZE, MINIMUM_SIZE => SIZE );
-      RESOURCES.ADD_RESOURCE( TAILLES.TO_HDL( T ), SIZE_RES_TYPE, SIZE_RES_ID, "" );
-    end;
-  end if;
-  RESOURCES.CLOSE_RES_FILE( RF );								--| ECRIT LA CARTE ET LA RESSOURCE
+      declare
+        T				  : TAILLES.HDL		  := TAILLES.NEW_HANDLE;
+      begin
+        T.all.all.O := ( FLAGS => 0, PREFERRED_SIZE => SIZE, MINIMUM_SIZE => SIZE );
+        RESOURCES.ADD_RESOURCE( TAILLES.TO_HDL( T ), SIZE_RES_TYPE, SIZE_RES_ID, "" );
+      exception
+        when others =>
+          TAILLES.DISPOS_HANDLE( T );
+          raise;
+      end;
+    end if;
+    if DEJA then
+      RESOURCES.UPDATE_RES_FILE( RF );
+    else
+      OUVERTE := FALSE;										--| MEME SI SA MISE A JOUR ECHOUE, LE FICHIER EST FERME
+      RESOURCES.CLOSE_RES_FILE( RF );
+    end if;
+  exception
+    when others =>
+      if OUVERTE and not DEJA then
+        begin
+          RESOURCES.CLOSE_RES_FILE( RF );
+        exception
+          when others => null;
+        end;
+      end if;
+      REMET;
+      raise;
+  end;
+  REMET;
 
 end	SET_APP_MEMORY_SIZE;
 

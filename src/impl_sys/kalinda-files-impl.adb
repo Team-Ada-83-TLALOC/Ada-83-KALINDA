@@ -76,9 +76,11 @@ separate( KALINDA.FILES )
 				  INDEX :NATURAL:= 0 ) 				return CATINFO;
   procedure SET_CAT_INFO		( PATH_NAME :STRING; FROM_FOLDER :FOLDER;				--| (43)
 				  THE_CATINFO :CATINFO );
+  function  SAME_FILE		( F1, F2 :FILE_TYPE )				return BOOLEAN;	--| (44) LOT 6J
+  procedure CLOSE_FILES_OF		( OWNER :NOYAU.TSK );						--| (45) LOT 6K
 
 
-  FILES_TOC		:constant DISPATCH.TOC ( 0..43 ) := (						--| TABLE DE SAUT
+  FILES_TOC		:constant DISPATCH.TOC ( 0..45 ) := (						--| TABLE DE SAUT
 					-- 0  A  7
 			FORMAT'ADDRESS,			FORMAT'ADDRESS,
 --			NULL_ADDRESS,			FORMAT'ADDRESS,
@@ -107,7 +109,9 @@ separate( KALINDA.FILES )
 			SET_VOL_INFO'ADDRESS,		PRINTTREES'ADDRESS,
 					-- 40  A  43
 			GET_F_INFO'ADDRESS,			SET_F_INFO'ADDRESS,
-			GET_CAT_INFO'ADDRESS,		SET_CAT_INFO'ADDRESS
+                              GET_CAT_INFO'ADDRESS,		SET_CAT_INFO'ADDRESS,
+                                                  -- 44 (LOT 6J)
+                              SAME_FILE'ADDRESS,			CLOSE_FILES_OF'ADDRESS			--| 45 (LOT 6K)
 			);
 
 
@@ -323,6 +327,7 @@ separate( KALINDA.FILES )
 			  MODE		: FILE_MODE;						--| MODE D'OUVERTURE ADA
 			  NAME		: TOOL_UTILS.STRING_HDL;					--| NOM DE FICHIER COMPLET AVEC CHEMIN
 			  FORM		: TOOL_UTILS.STRING_HDL;					--| OPTIONS EVENTUELLES
+                                OUVREUR		: NOYAU.TSK;						--| LOT 6K : LA TACHE QUI A OUVERT LE CHEMIN D'ACCES (NO_TSK POUR LES ARBRES DU VOLUME)
 			end record;
 
   package VOLS		is new MEMORY.TABLES( VOL_HDR, FCB, OFILE );
@@ -1913,6 +1918,61 @@ begin
   return FILE.VOL;
 
 end	VOLOF;
+	--------------------------------------------------------------------------------------------------------------
+
+
+                                                  ---------
+          function				SAME_FILE				( F1, F2 :FILE_TYPE )
+                                                                                          return BOOLEAN
+is												--| LOT 6J : DEUX CHEMINS D'ACCES OUVERTS SUR LA MEME PARTIE
+begin												--| (DONNEES OU RESSOURCES) DU MEME FICHIER. FAUX SI L'UN DES
+  if F1.VOL = NO_VOLUME or else F1.VOL /= F2.VOL or else VOLS."="( VCB( F1.VOL ).HVOL, null ) then			--| DEUX N'EST PAS OUVERT. OPEN_RES_FILE S'EN SERT POUR NE PAS
+    return FALSE;											--| OUVRIR DEUX FOIS UN FICHIER DE RESSOURCES
+  end if;
+  if NATURAL( F1.IDX ) > VOLS.GET_HANDLE_SIZE( VCB( F1.VOL ).HVOL )
+     or else NATURAL( F2.IDX ) > VOLS.GET_HANDLE_SIZE( VCB( F1.VOL ).HVOL ) then
+    return FALSE;
+  end if;
+  return VCB( F1.VOL ).HVOL.all.all.T( F1.IDX ).FLAGS( OPENED )
+     and then VCB( F1.VOL ).HVOL.all.all.T( F2.IDX ).FLAGS( OPENED )
+     and then VCB( F1.VOL ).HVOL.all.all.T( F1.IDX ).IFIL = VCB( F1.VOL ).HVOL.all.all.T( F2.IDX ).IFIL
+     and then VCB( F1.VOL ).HVOL.all.all.T( F1.IDX ).DATAFORK = VCB( F1.VOL ).HVOL.all.all.T( F2.IDX ).DATAFORK;
+
+end	SAME_FILE;
+	--------------------------------------------------------------------------------------------------------------
+
+
+                                                  --------------
+          procedure				CLOSE_FILES_OF			( OWNER :NOYAU.TSK )
+is												--| LOT 6K : FERME, SUR TOUS LES VOLUMES, LES CHEMINS D'ACCES
+  V		: VOLUME			:= FIRST_VOLUME;						--| OUVERTS PAR LA TACHE OWNER (FCB.OUVREUR). LE SEGMENT LOADER
+  I		: OFILE_NUMBER;									--| L'APPELLE A LA FIN D'UN PROGRAMME : UN FICHIER LAISSE OUVERT
+  F		: FILE_TYPE;									--| RESTAIT OCCUPE (NI SUPPRIME NI RENOMME) JUSQU'A L'ARRET, ET
+begin												--| CE QU'IL AVAIT RECU N'ETAIT REPORTE AU CATALOGUE QU'ALORS.
+  if NOYAU."="( OWNER, NOYAU.NO_TSK ) then								--| CHAQUE CHEMIN EST ESSAYE UNE FOIS : S'IL NE SE FERME PAS
+    return;											--| (VOLUME EJECTE), IL N'A PLUS DE PROPRIETAIRE ET RESTE
+  end if;												--| COMME AVANT CE LOT
+  while V /= NO_VOLUME loop
+    if not VOLS."="( VCB( V ).HVOL, null ) then
+      loop
+        I := VCB( V ).HVOL.all.all.E.OPENFILES;
+        while I /= 0 and then NOYAU."/="( VCB( V ).HVOL.all.all.T( I ).OUVREUR, OWNER ) loop
+          I := VCB( V ).HVOL.all.all.T( I ).NEXT;
+        end loop;
+        exit when I = 0;
+        VCB( V ).HVOL.all.all.T( I ).OUVREUR := NOYAU.NO_TSK;
+        F := ( V, I );
+        begin
+          CLOSE( F );
+        exception
+          when others => null;
+        end;
+      end loop;
+    end if;
+    V := NEXT_VOL( V );
+  end loop;
+
+end	CLOSE_FILES_OF;
 	--------------------------------------------------------------------------------------------------------------
 
 
