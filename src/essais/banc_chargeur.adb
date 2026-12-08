@@ -27,7 +27,7 @@ use  TYPES, KALINDA;
 
   use FILES, RESOURCES, MEMORY, SEGMENT_LOADER, NOYAU, EVENTS;
 
-NB_SCENES : constant := 18;
+NB_SCENES : constant := 19;
   MOI			  : TSK;
   MES_GLOBALES		  : GLOBALES.PROG_TASK_GLOBS	  := (
                                   CUR_ZONE	    => NO_ZONE,
@@ -48,7 +48,8 @@ NB_SCENES : constant := 18;
                                   DOCUMENTS_DONNES    => FALSE,
                                   BARRE		    => MENUS.NO_MBAR,
                                   VOL_PROGRAMME	    => FILES.NO_VOLUME,
-                                  EN_DIALOGUE	    => 0
+                                  EN_DIALOGUE	    => 0,
+                                  MASQUE_EVENEMENTS => KALINDA.EVENTS."-"( KALINDA.EVENTS.EVERY_EVENT, KALINDA.EVENTS.KEY_UP )	--| LOT 6M
                                   );
   VOL			  : VOLUME;
   RACINE			  : FOLDER;
@@ -819,6 +820,41 @@ NB_SCENES : constant := 18;
                    "LE FICHIER FERME PAR LE BUREAU, L'ID" & INTEGER'IMAGE( POLICE( 3, 10 ) ) & " POUR GENEVA 10" );
           if EXISTE( "POLI_RATE" ) then SUPPRIME( "POLI_RATE" ); end if;
           SUPPRIME( "#P1" );
+        exception
+          when others => ECHEC( "EXCEPTION DANS LA SCENE" );
+        end;
+
+      when 19 =>
+        SCENE( N, "LE MASQUE DES EVENEMENTS EST PROPRE A CHAQUE PROGRAMME (LOT 6M)" );
+        declare
+          E		  : EVENT_RECORD;
+          procedure FRAPPE ( V :LONG; POSTEE :BOOLEAN; OU :STRING ) is					--| POSTER UNE FRAPPE ET VOIR SI ELLE EST
+          begin											--| DANS LA FILE
+            FLUSH_EVENTS( EVERY_EVENT, NONE );
+            POST_EVENT( KEY_DOWN, V, null );
+            OS_EVENT_AVAIL( NONE + KEY_DOWN, E );
+            if POSTEE then
+              VERIFIE( E.WHAT = KEY_DOWN and then E.VALUE = V, OU & " : LA FRAPPE N'EST PAS POSTEE" );
+            else
+              VERIFIE( E.WHAT = NULL_EVENT, OU & " : LA FRAPPE EST POSTEE" );
+            end if;
+            FLUSH_EVENTS( EVERY_EVENT, NONE );
+          end FRAPPE;
+        begin
+          DOC( "ATTE" ); DOC( "MASQ" );									--| L'EPROUVETTE MASQUE LE CLAVIER, PUIS
+          LANCE( A );										--| ATTEND, AU PREMIER PLAN
+          TOURNE( 5 );
+          VERIFIE( GLOBALES.INTERACTIVE_TSK /= MOI, "L'EPROUVETTE N'EST PAS AU PREMIER PLAN" );
+          FRAPPE( 1, FALSE, "L'EPROUVETTE DEVANT, SON MASQUE SANS LE CLAVIER" );
+          SET_EVENT_MASK( EVERY_EVENT );								--| LE MASQUE DU BUREAU NE CHANGE PAS CELUI
+          FRAPPE( 2, FALSE, "L'EPROUVETTE DEVANT, APRES SET_EVENT_MASK( EVERY_EVENT ) DU BUREAU" );			--| DE L'EPROUVETTE
+          SET_FRONT_PROGRAM( MOI );
+          FRAPPE( 3, TRUE, "LE BUREAU DEVANT, SON MASQUE AVEC LE CLAVIER" );					--| NI CELUI DE L'EPROUVETTE LE SIEN
+          SET_EVENT_MASK( EVERY_EVENT - KEY_UP );
+          DOC( "FINI", "N" );
+          LANCE( A );
+          RELEVE( A, NORMAL_EXIT );
+          FRAPPE( 4, TRUE, "APRES LA FIN DE L'EPROUVETTE" );
         exception
           when others => ECHEC( "EXCEPTION DANS LA SCENE" );
         end;

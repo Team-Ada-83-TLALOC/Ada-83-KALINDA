@@ -1,0 +1,4 @@
+--        BANC_EVENEMENTS               BANC DE EVENTS (LOT 6M) : VOIR SON CORPS
+package BANC_EVENEMENTS is
+  procedure GO;
+end BANC_EVENEMENTS;

@@ -112,6 +112,7 @@ menu()    {                                                             #| menu 
 	aller $1 10; xdotool mousedown 1; attendre 0.4
 	aller $1 $2; attendre 0.4; capture "$3"; xdotool mouseup 1; attendre 1
 }
+touche()  { vivant || return; timeout 5 xdotool windowfocus "$WIN" 2>/dev/null; xdotool key "$1"; attendre 1; }	#| LOT 6M : touche alt+n (LA TOUCHE COMMANDE EST ALT)
 taper()   { vivant || return; timeout 5 xdotool windowfocus "$WIN" 2>/dev/null; timeout 20 xdotool type --delay 80 "$1"; attendre 0.5; }
 tirer()   {                                                             #| tirer X1 Y1 X2 Y2 : GLISSER BOUTON ENFONCE
 	vivant || return
@@ -273,6 +274,16 @@ case $SCENARIO in
 		menu $X_CLEANUP $Y_EJECTER eject_a; attendre 2; capture a_ejecte
 		inserer;                        capture a_reinsere
 		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2; capture a_rouvert
+		;;
+	commandes)									#| LOT 6M : LES EQUIVALENTS CLAVIER DES MENUS DU BUREAU
+		inserer									#| (COMMANDE EST ALT) ; AVANT LE LOT, LES
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2;  capture volume_ouvert		#| TOUCHES DE MODIFICATION N'ARRIVAIENT PAS
+		touche alt+n;                   attendre 1;  capture commande_n		#| DANS LES EVENEMENTS : RIEN NE SE PASSAIT
+		clic 400 300;                   attendre 1
+		clic $X_ICONE1 $Y_ICONE1;       attendre 1
+		touche alt+i;                   attendre 2;  capture commande_i
+		touche alt+w;                   attendre 2;  capture commande_w
+		touche alt+a;                   attendre 1;  capture commande_a
 		;;
 	infos)
 		inserer

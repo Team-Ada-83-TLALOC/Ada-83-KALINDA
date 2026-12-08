@@ -112,6 +112,8 @@ use  TYPES, KALINDA;
       exception
         when others => CREATE( ":POLI_RATE", DOSSIER );
       end;
+    elsif C = "MASQ" then										--| LOT 6M : SON MASQUE SANS LE CLAVIER
+      SET_EVENT_MASK( EVERY_EVENT - KEY_DOWN - KEY_UP - AUTO_KEY );
     elsif C = "FENE" then
       FENETRE := WINDOWS.NEW_WINDOW( ( ( 100, 100 ), ( 200, 300 ) ), "Eprouvette" );
     elsif C = "ALLO" then

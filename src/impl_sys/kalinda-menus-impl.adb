@@ -1091,6 +1091,14 @@ SUIVIAPRESDEROULE:
     LAST_MENU	: MENU_ID		:= EBM.LAST_MENU;							--| NUMERO DU DERNIER MENU ACCROCHE
     NOM		: MENU_ID		:= 0;								--| NO DE MENU A RENDRE (INITIALEMENT 0, PAS DE MENU CHOISI)
     NOLI		: LINE_ID		:= 0;								--| NUMERO DE LIGNE DE MENU (INITIALEMENT LIGNE TITRE)	
+												--| LOT 6M :
+    function  CAPITALE ( C :CHAR ) return CHAR is								--| UNE LETTRE, SANS LA CASSE (Commande-n
+    begin												--| EST Commande-N, COMME SUR LE MACINTOSH)
+      if C in 'a' .. 'z' then
+        return CHAR'VAL( CHAR'POS( C ) - 32 );
+      end if;
+      return C;
+    end CAPITALE;
 
 begin
 TRAITEMENU:
@@ -1102,12 +1110,13 @@ TRAITEMENU:
       L		: NATURAL		:= CHAR'POS( M.all.all.T( IC ) );					--| LONGUEUR DE LA CHAINE LIGNE (LONGUEUR DU TITRE INITIALEMENT)
     begin
       IC := IC + L + 1;										--| LONGUEUR DE LA CHAINE TITRE ET PASSER AU DELA
+      NOLI := 0;											--| LOT 6M : LES LIGNES SE COMPTENT DANS CHAQUE MENU (LE COMPTE CONTINUAIT D'UN MENU A L'AUTRE)
 TRAITELIGNES:
       loop
         L := CHAR'POS( M.all.all.T( IC ) ); 
         exit TRAITELIGNES when L = 0;									--| LONGUEUR DE LA CHAINE DE LA LIGNE MENU ; SORTIR SI LIGNE DE LONGUEUR NULLE, ON EST ARRIVE A LA FIN DU MENU	
         NOLI := NOLI + 1;										--| LIGNE SUIVANTE	
-        if M.all.all.T( IC + L + 2 ) = CH then								--| EQUIVALENT CLAVIER CORRESPONDANT AU CARACTERE PASSE
+        if CAPITALE( M.all.all.T( IC + L + 2 ) ) = CAPITALE( CH ) then					--| EQUIVALENT CLAVIER CORRESPONDANT AU CARACTERE PASSE
 EQUIV:
           declare
             RIGHT_SIDE	: SHORT;
@@ -1136,6 +1145,9 @@ EQUIV:
       end loop TRAITELIGNES;										--| REGARDER LA LONGUEUR DE LA CHA"NE D'ITEM
     end;
   end loop TRAITEMENU;
+  if NOM = 0 then											--| LOT 6M : RIEN TROUVE, (0, 0)
+    NOLI := 0;
+  end if;
   MENU_ID_HILITED := NOM;										--| LE MENU EN EXERGUE EST CELUI TROUVE (OU 0)
   return (NOM, NOLI);										--| RENDRE LE NO DE MENU
 

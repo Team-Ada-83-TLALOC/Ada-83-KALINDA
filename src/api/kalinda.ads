@@ -651,7 +651,7 @@ end				FONTS;						pragma PAGE;
 				  MESSAGE	: MEMORY.HDL;
 				  TIME	: CALENDAR.TIME;
 				  WHERE	: DRAW.POINT;
-				  MODIF	: MODIFIERS;
+				  MODIF	: MODIFIERS;						--| LOT 6M : LES TOUCHES AU MOMENT OU L'EVENEMENT EST POSTE ; ACTIVATION : DANS UN ACTIVATE_EVENT SEULEMENT
 				end record;
 
   type KEY_MAP			is array (0..127) of BOOLEAN;
@@ -667,14 +667,14 @@ end				FONTS;						pragma PAGE;
 
 		--  READING THE MOUSE
 
-  function  GET_MOUSE							return DRAW.POINT;
-  function  BUTTON								return BOOLEAN;
-  function  STILL_DOWN							return BOOLEAN;
-  function  WAIT_MOUSE_UP							return BOOLEAN;
+  function  GET_MOUSE							return DRAW.POINT;		--| EN COORDONNEES GLOBALES (LE MACINTOSH REND DES COORDONNEES LOCALES AU PORT)
+  function  BUTTON								return BOOLEAN;		--| LOT 6M : D'APRES LES MOUSE_DOWN ET MOUSE_UP POSTES
+  function  STILL_DOWN							return BOOLEAN;		--| LOT 6M : BOUTON ENFONCE ET AUCUN MOUSE_DOWN NI MOUSE_UP EN ATTENTE
+  function  WAIT_MOUSE_UP							return BOOLEAN;		--| LOT 6M : COMME STILL_DOWN ; SINON RETIRE LE MOUSE_UP EN ATTENTE
 
 		--  READING THE KEYBOARD AND KEYPAD
 
-  procedure GET_KEYS		( THE_KEYS :out KEY_MAP );
+  procedure GET_KEYS		( THE_KEYS :out KEY_MAP );						--| LOT 6M : LES TOUCHES TENUES, PAR LEUR CODE X11 (CELUI DE VALUE / 256)
 
 		--  MISCELLANEOUS ROUTINES
 
@@ -691,11 +691,11 @@ end				FONTS;						pragma PAGE;
 
 		--  OS EVENTS
 
-  procedure POST_EVENT		( T :EVENT_TYPE; VAL :LONG; MESSAGE :MEMORY.HDL );
+  procedure POST_EVENT		( T :EVENT_TYPE; VAL :LONG; MESSAGE :MEMORY.HDL );			--| LOT 6M : SOURIS, CLAVIER, DISK_EVENT, DYN_EVENT ; FILE PLEINE : LE PLUS ANCIEN MOUSE_MOVE OU AUTO_KEY, SINON LE PLUS ANCIEN, EST PERDU
   procedure FLUSH_EVENTS		( FLUSH_MASK, STOP_MASK :EVENT_MASK );
   procedure GET_OS_EVENT		( M :EVENT_MASK; E :out EVENT_RECORD );
   procedure OS_EVENT_AVAIL		( M :EVENT_MASK; E :out EVENT_RECORD );
-  procedure SET_EVENT_MASK		( M :EVENT_MASK );
+  procedure SET_EVENT_MASK		( M :EVENT_MASK );							--| LOT 6M : LE MASQUE DU PROGRAMME QUI APPELLE (SOURIS ET CLAVIER QUAND IL EST DEVANT)
 
 ------------------------------------------------------------------------------------------------------------------------
 										pragma PAGE;

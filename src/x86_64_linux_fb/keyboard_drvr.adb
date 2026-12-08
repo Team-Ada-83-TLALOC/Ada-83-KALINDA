@@ -14,6 +14,7 @@ PACKAGE BODY KEYBOARD_DRVR IS
   PROCEDURE KEYBOARD_OPEN	( PIL :DRIVER ) IS BEGIN NULL; END;
   PROCEDURE KEYBOARD_CLOSE	( PIL :DRIVER ) IS BEGIN NULL; END;
   PROCEDURE KEYBOARD_STATUS	( P :PERIPHERAL; PARAM :SYSTEM.ADDRESS ) IS BEGIN NULL; END;
+  FUNCTION  KEYBOARD_MODIFIERS RETURN EVENTS.MODIFIERS IS BEGIN RETURN ( OTHERS => FALSE ); END;			--| LOT 6M
    
 --|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 END KEYBOARD_DRVR;

@@ -2,7 +2,7 @@ with TEXT_IO; use TEXT_IO;
 
 with UNCHECKED_CONVERSION, CALENDAR;
 with KALINDA;
-with GLOBALES, MOUSE_DRVR, ASM_CODE, JETON;
+with GLOBALES, MOUSE_DRVR, KEYBOARD_DRVR, ASM_CODE, JETON;
 
 separate( KALINDA.EVENTS )
 --======================================================================================================================
@@ -67,11 +67,9 @@ separate( KALINDA.EVENTS )
 			);
 
 
-  TICKS				: CALENDAR.TIME		:= CALENDAR.CLOCK;				--| COMPTE DU NOMBRE DE 100 IEMES DE SECONDE
   DOUBLE_TIME			: DURATION		:= 0.3;
   CARET_INTERVAL			: DURATION		:= 0.3;
   ATTENTE_AU_REPOS			: DURATION		:= 1.0 / 60.0;				--| ATTENTE MAXIMALE DE GET_NEXT_EVENT SUR FILE VIDE (UN TOP DU MAC PLUS)
-  LIEU_DE_LA_SOURIS			: DRAW.POINT		:= (320, 240);
 
 
 
@@ -92,17 +90,17 @@ separate( KALINDA.EVENTS )
   RECENT				: EVT			:= NO_EVT;				--| FIN DE FILE DES EVENEMENTS (LA OÙL'ON AJOUTE LES NOUVEAUX)
   FREE_EVT			: EVT			:= EVT_IDX'LAST;				--| INDICE D'UN ELEMENT EVT LIBRE OU NO_EVT
 
-  BUTTON_WAS_ON, BUTTON_IS_ON		: BOOLEAN	:= FALSE;							--| INDICATEURS DE L'ETAT DU BOUTON DE SOURIS
+  BOUTON_ENFONCE			: BOOLEAN			:= FALSE;					--| LOT 6M : SUIT LES MOUSE_DOWN ET MOUSE_UP
+												--| POSTES, MASQUES OU NON (BUTTON ETAIT
+												--| TOUJOURS FAUX : PERSONNE NE LE TENAIT)
 
-  SYS_EVT_MASK			: EVENT_MASK		:= (MOUSE_DOWN .. KEY_DOWN => TRUE,		--| MASQUE SYSTEME DES EVENEMENTS
-							    KEY_UP => FALSE,
-							    AUTO_KEY .. NULL_EVENT => TRUE);		--| EVENEMENTS PASSES PAR DEFAUT		
-
-  RECYCLABLES			: constant EVENT_MASK:= (MOUSE_MOVE => TRUE,
-						     AUTO_KEY   => TRUE,
-						     MOUSE_DOWN .. MOUSE_UP   => FALSE,
-						     KEY_DOWN   .. KEY_UP     => FALSE,
-						     DISK_EVENT .. NULL_EVENT => FALSE);
+  FILE_PORTABLE			: constant EVENT_MASK	:= ( MOUSE_DOWN .. DISK_EVENT => TRUE,		--| LOT 6M : CE QUE POST_EVENT MET DANS LA
+                                                                           EN_ARRIERE_PLAN .. OPEN_EVENT => FALSE,	--| FILE ; LES AUTRES GENRES SONT FABRIQUES
+                                                                           DYN_EVENT => TRUE,			--| PAR GET_NEXT_EVENT POUR UN PROGRAMME
+                                                                           NULL_EVENT => FALSE );
+  MASQUE_PAR_DEFAUT			: constant EVENT_MASK	:= ( MOUSE_DOWN .. KEY_DOWN => TRUE,		--| TOUT SAUF KEY_UP, COMME LE MACINTOSH
+                                                                           KEY_UP => FALSE,
+                                                                           AUTO_KEY .. NULL_EVENT => TRUE );
 
   task EXCLUSIVITE is										--| VERROU DE LA FILE DES EVENEMENTS ET SIGNAL DE POSTAGE
     entry DEBUT;											--| PRENDRE LE VERROU
@@ -146,6 +144,41 @@ end	CLOCK;
 
 
 				-----------
+          function			ETAT_DES_MODIFICATIONS	return MODIFIERS is				--| LOT 6M : L'ETAT DES TOUCHES DE
+												--| MODIFICATION, DONNE PAR LE PILOTE CLAVIER
+  M	: MODIFIERS;										--| (ACTIVATION N'EST VRAI QUE DANS UN
+begin												--| EVENEMENT D'ACTIVATION)
+  M := KEYBOARD_DRVR.KEYBOARD_MODIFIERS;
+  M( ACTIVATION ) := FALSE;
+  return M;
+exception
+  when others => return ( others => FALSE );
+end	ETAT_DES_MODIFICATIONS;
+
+                                        ----------
+          function			MASQUE_DE			( T :NOYAU.TSK ) return EVENT_MASK is		--| LOT 6M : LE MASQUE DU PROGRAMME T (SES
+												--| GLOBALES ; CELLES DU SYSTEME POUR NO_TSK)
+  A	: constant SYSTEM.ADDRESS	      := NOYAU.GADR( T );
+begin
+  if SYSTEM."="( A, SYSTEM.NULL_ADDRESS ) then
+    return MASQUE_PAR_DEFAUT;
+  end if;
+  return GLOBALES.GLOBS( A ).all.MASQUE_EVENEMENTS;
+end	MASQUE_DE;
+
+                                        -----------
+          function			MASQUE_POUR		( T :EVENT_TYPE ) return EVENT_MASK is		--| LOT 6M : LE MASQUE QUI FILTRE UN
+begin												--| EVENEMENT POSTE : CELUI DU PROGRAMME AU
+  if T in MOUSE_DOWN .. AUTO_KEY then									--| PREMIER PLAN POUR LA SOURIS ET LE
+    return MASQUE_DE( GLOBALES.INTERACTIVE_TSK );								--| CLAVIER, CELUI DU BUREAU POUR LES
+  elsif T = DISK_EVENT then										--| DISQUES, CELUI DU PROGRAMME QUI POSTE
+    return MASQUE_DE( GLOBALES.FINDER_TSK );								--| POUR DYN_EVENT (IL ETAIT COMMUN A TOUS)
+  else
+    return MASQUE_DE( NOYAU.CUR_TSK );
+  end if;
+end	MASQUE_POUR;
+
+                                        -----------
 	procedure			FREE_OLDEST		is
 
   TMP	: EVT	:= OLDEST;									--| POINTER LA TETE DE FILE (PLUS ANCIEN)
@@ -175,7 +208,7 @@ end	FREE_NOT_OLDEST;
 
   PREC		: EVT			:= NO_EVT;	
   E		: EVT			:= OLDEST;						--| PRENDRE UN ELEMENT EN DEBUT DE FILE
-  NIL_EVENT	: constant EVENT_RECORD	:= (NULL_EVENT, 0, null, CALENDAR.CLOCK, GET_MOUSE, GLOBALES.CUR_MODIFIERS);
+  NIL_EVENT	: constant EVENT_RECORD	:= (NULL_EVENT, 0, null, CALENDAR.CLOCK, GET_MOUSE, ETAT_DES_MODIFICATIONS);
 begin
   EXCLUSIVITE.DEBUT;
 
@@ -222,78 +255,71 @@ end	RETIRE_OU_DISPO_SYSTEME;
 												--| (11)
 	procedure			POST_EVENT	( T :EVENT_TYPE; VAL :LONG; MESSAGE :MEMORY.HDL ) is
 
-begin
-  if T / SYS_EVT_MASK then										--| SI EVENEMENT PRIS EN COMPTE
-    EXCLUSIVITE.DEBUT;
-    declare
-      ME		: EVT	  := FREE_EVT;								--| PRENDRE UN ELEMENT DECRIT SUPPOSE LIBRE	
-    begin
-
-      if ME /= NO_EVT then										--| S'IL EN RESTE, C'EST BON
-        FREE_EVT := EVB( FREE_EVT ).NEXT;								--| LE PROCHAIN LIBRE EST DERRIERE
-		-------
-      else	RECYCLE:
-
-        declare
-          PREC	: EVT	:= NO_EVT;
-        begin
-          ME := OLDEST;										--| POINTER LE PLUS ANCIEN COMME RECYCLABLE POTENTIEL DANS LE STOCK
-          while ME /= NO_EVT loop
-
-            if EVB( ME ).EV.WHAT = MOUSE_MOVE or else EVB( ME ).EV.WHAT = AUTO_KEY then				--| SI LE RECYCLABLE POTENTIEL EST UN MOUVEMENT
-              if PREC /= NO_EVT then									--| ON RECYCLE AU MILIEU DE LA LISTE
-                EVB( PREC ).NEXT := EVB( ME ).NEXT;							--| CONTOURNER LE RECYCLE POUR LE RETIRER DE LA FILE
-              else											--| RETRAIT DE LA TETE DE FILE
-                OLDEST := EVB( OLDEST ).NEXT;								--| LE PLUS ANCIEN EST MAINTENANT LE SUIVANT
-              end if;
-
-              if RECENT = ME then									--| SI L'ON A PRIS LE PLUS RECENT
-                RECENT := PREC;									--| SON PRECEDENT LE DEVIENT
-              end if;
-
-              goto GOT_EVT; 
-            end if;
-
-            PREC := ME;
-            ME := EVB( ME ).NEXT;									--| PASSER AU SUIVANT
-          end loop;
-          goto FIN;											--| PAS DE ME (=NO_EVT), ON NE FAIT RIEN
-        end	RECYCLE;
-		-------
-      end if;
-
-<<GOT_EVT>>
-      if RECENT /= NO_EVT then
-        EVB( RECENT ).NEXT := ME;
-      end if;											--| S'IL Y A UNE FIN DE FILE NON VIDE, CHAINER EN FIN DE FILE
-      RECENT := ME;											--| REPLACER LA FIN DE FILE
-
-      if OLDEST = NO_EVT then										--| SI LA FILE DES EVENEMENTS ETAIT VIDE
-        OLDEST := ME;										--| METTRE LE DEBUT DE FILE ET LA FIN DE FILE SUR LE POSTE
-      end if;
-
-      EVB(ME):= (
-	NEXT	=> NO_EVT,
-	EV	=> (
-	WHAT 	=> T,
-	VALUE	=> VAL,
-	MESSAGE	=> MESSAGE,
-	TIME	=> CALENDAR.CLOCK,
-	WHERE	=> GET_MOUSE,
-	MODIF	=> GLOBALES.CUR_MODIFIERS
-	)
-	);
-
-    end;
-<<FIN>>
-    EXCLUSIVITE.FIN_POSTAGE;										--| RENDRE LE VERROU ET REVEILLER UN GET_NEXT_EVENT EN ATTENTE
+  MODIFS	      : constant MODIFIERS	      := ETAT_DES_MODIFICATIONS;					--| LOT 6M : L'ETAT DES TOUCHES AU MOMENT OU
+  PRIS	      : BOOLEAN		      := FALSE;							--| L'EVENEMENT EST POSTE (IL N'ETAIT JAMAIS
+begin												--| TENU : LES EQUIVALENTS CLAVIER DES MENUS
+  if T = MOUSE_DOWN then										--| NE MARCHAIENT PAS)
+    BOUTON_ENFONCE := TRUE;
+  elsif T = MOUSE_UP then
+    BOUTON_ENFONCE := FALSE;
   end if;
+  GLOBALES.CUR_MODIFIERS := MODIFS;									--| LU PAR DRAG_WINDOW ET TE_KEY
+  if not ( T / FILE_PORTABLE ) or else not ( T / MASQUE_POUR( T ) ) then					--| LOT 6M : UN GENRE QUE LA FILE NE PORTE
+    return;											--| PAS, OU QUE LE MASQUE DU PROGRAMME QUI
+  end if;												--| LE RECEVRA REFUSE, N'EST PAS POSTE
+  EXCLUSIVITE.DEBUT;
+  PRIS := TRUE;
+  declare
+    ME	      : EVT		      := FREE_EVT;							--| PRENDRE UN ELEMENT LIBRE
+  begin
+    if ME /= NO_EVT then
+      FREE_EVT := EVB( FREE_EVT ).NEXT;
+    else												--| LA FILE EST PLEINE : LE PLUS ANCIEN
+      declare											--| MOUSE_MOVE OU AUTO_KEY EST RECYCLE, SINON
+        PREC    : EVT		      := NO_EVT;							--| LE PLUS ANCIEN EVENEMENT (LOT 6M : LE
+      begin											--| NOUVEAU ETAIT PERDU, UN MOUSE_UP AUSSI)
+        ME := OLDEST;
+        while ME /= NO_EVT loop
+          exit when EVB( ME ).EV.WHAT = MOUSE_MOVE or else EVB( ME ).EV.WHAT = AUTO_KEY;
+          PREC := ME;
+          ME := EVB( ME ).NEXT;
+        end loop;
+        if ME = NO_EVT then
+          ME := OLDEST;
+          PREC := NO_EVT;
+        end if;
+        if PREC /= NO_EVT then
+          EVB( PREC ).NEXT := EVB( ME ).NEXT;
+        else
+          OLDEST := EVB( ME ).NEXT;
+        end if;
+        if RECENT = ME then
+          RECENT := PREC;
+        end if;
+      end;
+    end if;
 
+    if RECENT /= NO_EVT then										--| CHAINER EN FIN DE FILE
+      EVB( RECENT ).NEXT := ME;
+    end if;
+    RECENT := ME;
+    if OLDEST = NO_EVT then
+      OLDEST := ME;
+    end if;
+    EVB( ME ) := ( NEXT => NO_EVT,
+                   EV   => ( WHAT    => T,
+                             VALUE   => VAL,
+                             MESSAGE => MESSAGE,
+                             TIME    => CALENDAR.CLOCK,
+                             WHERE   => GET_MOUSE,
+                             MODIF   => MODIFS ) );
+  end;
+  EXCLUSIVITE.FIN_POSTAGE;										--| RENDRE LE VERROU ET REVEILLER UN
+												--| GET_NEXT_EVENT EN ATTENTE
 exception
   when others =>											--| NE JAMAIS GARDER LE VERROU SUR EXCEPTION
-    EXCLUSIVITE.FIN;
+    if PRIS then EXCLUSIVITE.FIN; end if;
     raise;
-
 end	POST_EVENT;
 
 --______________________________________________________________________________________________________________________
@@ -369,10 +395,13 @@ end	OS_EVENT_AVAIL;
 
 --______________________________________________________________________________________________________________________
 
-	procedure			SET_EVENT_MASK		( M :EVENT_MASK ) is
-begin
-  SYS_EVT_MASK := M;
-
+          procedure			SET_EVENT_MASK		( M :EVENT_MASK ) is			--| LOT 6M : LE MASQUE DU PROGRAMME QUI
+												--| APPELLE (IL ETAIT COMMUN A TOUS : CELUI
+  A	: constant SYSTEM.ADDRESS	      := NOYAU.GADR( NOYAU.CUR_TSK );					--| D'UNE APPLICATION VALAIT POUR LE BUREAU,
+begin												--| ET LE BUREAU EFFACAIT CELUI DES AUTRES)
+  if SYSTEM."/="( A, SYSTEM.NULL_ADDRESS ) then
+    GLOBALES.GLOBS( A ).all.MASQUE_EVENEMENTS := M;
+  end if;
 end	SET_EVENT_MASK;
 
 
@@ -391,7 +420,10 @@ end	SET_EVENT_MASK;
   use GLOBALES, NOYAU, WINDOWS;
   PT		: DRAW.POINT		:= GET_MOUSE;						--| FAIRE CELA UNE FOIS
   T		: CALENDAR.TIME		:= TICK_COUNT;
-  NIL_EVENT	: constant EVENT_RECORD	:= (NULL_EVENT, 0, null, CALENDAR.CLOCK, PT, GLOBALES.CUR_MODIFIERS);	--| INITIALISE AVEC UN WHAT = NULL_EVENT
+  MODIFS		: constant MODIFIERS	:= ETAT_DES_MODIFICATIONS;					--| LOT 6M : L'ETAT DES TOUCHES (ACTIVATION
+  ACTIVE		: MODIFIERS		:= MODIFS;						--| N'EST POSE QUE DANS L'EVENEMENT ; IL
+  NIL_EVENT	: constant EVENT_RECORD	:= (NULL_EVENT, 0, null, CALENDAR.CLOCK, PT, MODIFS);		--| RESTAIT DANS LA GLOBALE, ET DANS TOUS
+												--| LES EVENEMENTS SUIVANTS)
 begin
   E := NIL_EVENT;											--| SERA RENDU SI L'ON NE TROUVE RIEN
 
@@ -399,13 +431,13 @@ begin
     G		: constant GLOBALES.APROG_TASK_GLOBS	:= GLOBALES.GLOBS( GADR( NOYAU.CUR_TSK ) );	--| SET_FRONT_PROGRAM (LOT 5A : LES SUSPEND ET RESUME
   begin												--| DE MULTIFINDER)
     if G.all.VERS_ARRIERE_PLAN and then EN_ARRIERE_PLAN / M then
-      E := ( EN_ARRIERE_PLAN, 0, null, T, PT, CUR_MODIFIERS );
+      E := ( EN_ARRIERE_PLAN, 0, null, T, PT, MODIFS );
       if GET then
         G.all.VERS_ARRIERE_PLAN := FALSE;
       end if;
       return;
     elsif G.all.VERS_AVANT_PLAN and then EN_AVANT_PLAN / M then
-      E := ( EN_AVANT_PLAN, 0, null, T, PT, CUR_MODIFIERS );
+      E := ( EN_AVANT_PLAN, 0, null, T, PT, MODIFS );
       if GET then
         G.all.VERS_AVANT_PLAN := FALSE;
       end if;
@@ -413,13 +445,13 @@ begin
 										--| LOT 5F : PAS DANS UN DIALOGUE MODAL, OU ELLE SERAIT PERDUE :
 										--| ELLE ATTEND QU'IL SE TERMINE
     elsif G.all.ARRET_DEMANDE and then G.all.EN_DIALOGUE = 0 and then STOP_EVENT / M then		--| LOT 5B : LA DEMANDE DE FIN (LE "QUIT" QUE
-      E := ( STOP_EVENT, 0, null, T, PT, CUR_MODIFIERS );					--| MULTIFINDER FAISAIT A L'ARRET), ET DES
+      E := ( STOP_EVENT, 0, null, T, PT, MODIFS );					--| MULTIFINDER FAISAIT A L'ARRET), ET DES
       if GET then									--| DOCUMENTS DONNES AU PROGRAMME QUI TOURNE
         G.all.ARRET_DEMANDE := FALSE;							--| DEJA (COUNT_APP_FILES LES REND)
       end if;
       return;
     elsif G.all.DOCUMENTS_DONNES and then OPEN_EVENT / M then
-      E := ( OPEN_EVENT, 0, null, T, PT, CUR_MODIFIERS );
+      E := ( OPEN_EVENT, 0, null, T, PT, MODIFS );
       if GET then
         G.all.DOCUMENTS_DONNES := FALSE;
       end if;
@@ -432,14 +464,14 @@ begin
 --|	DESACTIVATION PRIORITAIRE
 
     if CUR_TSK_DEACTIVE = NOYAU.CUR_TSK then							--| S'IL Y A UNE DESACTIVATION ELLE EST PRIORITAIRE ; ELLE VA A LA TACHE DE LA FENETRE, INTERACTIVE OU NON (LOT 5A)
-      CUR_MODIFIERS( ACTIVATION ) := FALSE;								--| INDIQUER UNE DESACTIVATION
+      ACTIVE( ACTIVATION ) := FALSE;								--| INDIQUER UNE DESACTIVATION
       E := (
 		WHAT	=> ACTIVATE_EVENT,
 		VALUE	=> 0,
 		MESSAGE	=> EN_HDL( WIN_DEACTIVE ),
 		TIME	=> T,
 		WHERE	=> PT,
-		MODIF	=> CUR_MODIFIERS
+		MODIF	=> ACTIVE
 		);
       if GET then											--| PLUS DE FENETRE EN DESACTIVATION NI DE TACHE ASSOCIEE
         CUR_TSK_DEACTIVE := NO_TSK;
@@ -450,14 +482,14 @@ begin
 --|	ACTIVATION SECONDAIREMENT PRIORITAIRE
 
     elsif CUR_TSK_ACTIVATE = NOYAU.CUR_TSK then							--| S'IL Y A UNE ACTIVATION ELLE EST SECONDAIREMENT PRIORITAIRE
-      CUR_MODIFIERS( ACTIVATION ) := TRUE;								--| INDIQUER UNE ACTIVATION
+      ACTIVE( ACTIVATION ) := TRUE;								--| INDIQUER UNE ACTIVATION
       E := (
 		WHAT	=> ACTIVATE_EVENT,
 		VALUE	=> 0,
 		MESSAGE	=> EN_HDL( WIN_ACTIVATE ),
 		TIME	=> T,
 		WHERE	=> PT,
-		MODIF	=> CUR_MODIFIERS
+		MODIF	=> ACTIVE
 		);
       if GET then											--| PLUS DE FENETRE EN ACTIVATION NI DE TACHE ASSOCIEE
         CUR_TSK_ACTIVATE := NO_TSK;
@@ -581,7 +613,7 @@ begin												--| LA SOURIS HORS DE MOUSE_RGN : MOUSE_MOVE
         P	: constant DRAW.POINT	:= GET_MOUSE;
       begin
         if not DRAW.PT_IN_RGN( P, MOUSE_RGN ) then
-          E := ( MOUSE_MOVE, 0, null, CALENDAR.CLOCK, P, GLOBALES.CUR_MODIFIERS );
+          E := ( MOUSE_MOVE, 0, null, CALENDAR.CLOCK, P, ETAT_DES_MODIFICATIONS );
           exit;
         end if;
       end;
@@ -619,37 +651,35 @@ end	GET_MOUSE;
 
 --______________________________________________________________________________________________________________________
 
-	function		BUTTON			return BOOLEAN is
-
-begin 
-  return BUTTON_IS_ON;
+          function		BUTTON			return BOOLEAN is					--| LOT 6M : LE BOUTON, D'APRES LES
+begin												--| MOUSE_DOWN ET MOUSE_UP POSTES
+  return BOUTON_ENFONCE;
 end	BUTTON;
 
 --______________________________________________________________________________________________________________________
 
-	function		STILL_DOWN		return BOOLEAN is
-
-  E	: EVENT_RECORD;
-begin
-  OS_EVENT_AVAIL( NONE+MOUSE_UP, E );									--| EXAMINER S'IL Y A UNE REMONTEE DE BOUTON DE SOURIS
-  return E.WHAT = NULL_EVENT;										--| S'IL N'Y EN A PAS C'EST QUE LE BOUTON EST TOUJOURS ENFONCE
-
+          function		STILL_DOWN		return BOOLEAN is					--| LOT 6M : LE BOUTON EST ENFONCE ET AUCUN
+												--| MOUSE_DOWN NI MOUSE_UP N'ATTEND (INSIDE
+  E	: EVENT_RECORD;										--| MACINTOSH I-259). SEULE L'ABSENCE D'UN
+begin												--| MOUSE_UP ETAIT REGARDEE : PERDU, MASQUE OU
+  if not BOUTON_ENFONCE then										--| PRIS AILLEURS, LE BOUTON RESTAIT
+    return FALSE;											--| "ENFONCE" ET LES BOUCLES DE GLISSEMENT
+  end if;												--| NE FINISSAIENT PAS
+  OS_EVENT_AVAIL( NONE + MOUSE_DOWN + MOUSE_UP, E );
+  return E.WHAT = NULL_EVENT;
 end	STILL_DOWN;
 
 --______________________________________________________________________________________________________________________
 
-	function		WAIT_MOUSE_UP		return BOOLEAN is
-
+          function		WAIT_MOUSE_UP		return BOOLEAN is					--| LOT 6M : COMME STILL_DOWN ; SINON LE
+												--| MOUSE_UP QUI ATTEND EST RETIRE
   E	: EVENT_RECORD;
-  FOUND	: BOOLEAN;
 begin
-  OS_EVENT_AVAIL( NONE+MOUSE_UP, E );									--| EXAMINER S'IL Y A UNE REMONTEE DE BOUTON DE SOURIS
-  FOUND := (E.WHAT /= NULL_EVENT);
-  if FOUND then											--| S'IL Y A UN RELACHE DE BOUTON SOURIS
-    GET_OS_EVENT( NONE+MOUSE_UP, E );									--| LE RETIRER
+  if STILL_DOWN then
+    return TRUE;
   end if;
-  return not FOUND;											--| PAS DE REMONTEE TROUVEE, WAIT_MOUSE_UP TRUE
-
+  GET_OS_EVENT( NONE + MOUSE_UP, E );
+  return FALSE;
 end	WAIT_MOUSE_UP;
 
 
@@ -661,9 +691,14 @@ end	WAIT_MOUSE_UP;
 
 --______________________________________________________________________________________________________________________
 
-	procedure		GET_KEYS			( THE_KEYS :out KEY_MAP ) is
+          procedure		GET_KEYS			( THE_KEYS :out KEY_MAP ) is				--| LOT 6M : LA CARTE TENUE PAR LE PILOTE
+												--| CLAVIER (CODES DE TOUCHE X11 ; ELLE
+  CARTE	: KEY_MAP			      := ( others => FALSE );						--| ETAIT TOUJOURS VIDE)
 begin
-  THE_KEYS := (others => FALSE);									--| DEVRAIT REFLETER L'ETAT DU CLAVIER (TRUE SI TOUCHE ENFONCEE
+  KALINDA.DEVICES.STATUS_DRIVER( KEYBOARD_DRVR.KEYBOARD_PERIPHERAL, CARTE'ADDRESS );
+  THE_KEYS := CARTE;
+exception
+  when others => THE_KEYS := ( others => FALSE );
 end	GET_KEYS;
 
 

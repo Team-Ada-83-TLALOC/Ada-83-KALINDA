@@ -3,7 +3,6 @@
 with SYSTEM, KALINDA, X11_INPUT;
 package body KEYBOARD_DRVR is
   use KALINDA, KALINDA.DEVICES;
-  KEYBOARD_PERIPHERAL : PERIPHERAL := NO_PERIPHERAL;
 
   procedure KEYBOARD_OPEN (PIL : DRIVER) is
     FLGS : DRVR_FLAGS := GET_FLAGS(PIL);
@@ -28,4 +27,9 @@ package body KEYBOARD_DRVR is
   begin
     X11_INPUT.GET_KEYS(KEYS);
   end KEYBOARD_STATUS;
+  -- LOT 6M : l'etat des touches de modification, tenu par la tache LISTEN.
+  function KEYBOARD_MODIFIERS return EVENTS.MODIFIERS is
+  begin
+    return X11_INPUT.CURRENT_MODIFIERS;
+  end KEYBOARD_MODIFIERS;
 end KEYBOARD_DRVR;

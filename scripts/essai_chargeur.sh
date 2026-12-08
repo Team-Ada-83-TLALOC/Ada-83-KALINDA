@@ -18,7 +18,7 @@
 
 set -u
 RACINE=$(cd "$(dirname "$0")/.." && pwd)
-NB_SCENES=18
+NB_SCENES=19
 SCENES=${1:-$(seq -s ' ' 1 $NB_SCENES)}
 ECRAN=${KALINDA_ECRAN:-:75}
 SORTIE=${KALINDA_SORTIE:-/tmp/essai_chargeur.txt}
