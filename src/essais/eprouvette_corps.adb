@@ -114,6 +114,10 @@ use  TYPES, KALINDA;
       end;
     elsif C = "MASQ" then										--| LOT 6M : SON MASQUE SANS LE CLAVIER
       SET_EVENT_MASK( EVERY_EVENT - KEY_DOWN - KEY_UP - AUTO_KEY );
+    elsif C = "CACH" then										--| LOT 6N : DEUX FENETRES CACHEES (L'UNE
+      FENETRE := WINDOWS.NEW_WINDOW( ( ( 100, 100 ), ( 200, 300 ) ), "Cachee", FALSE );				--| CREEE CACHEE, L'AUTRE CACHEE APRES)
+      FENETRE := WINDOWS.NEW_WINDOW( ( ( 120, 120 ), ( 220, 320 ) ), "Visible" );
+      WINDOWS.HIDE_WINDOW( FENETRE );
     elsif C = "FENE" then
       FENETRE := WINDOWS.NEW_WINDOW( ( ( 100, 100 ), ( 200, 300 ) ), "Eprouvette" );
     elsif C = "ALLO" then

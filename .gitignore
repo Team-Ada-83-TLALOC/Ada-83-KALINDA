@@ -20,6 +20,7 @@
 /essai_chargeur_x86_64_X11
 /essai_polices_x86_64_X11
 /essai_evenements_x86_64_X11
+/essai_fenetres_x86_64_X11
 
 #         APPLICATIONS CONSTRUITES PAR make_appli_x86_64_X11.sh (DEMONSTRATEUR 4)
 /appli_x86_64_X11/

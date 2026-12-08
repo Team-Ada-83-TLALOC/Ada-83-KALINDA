@@ -285,6 +285,16 @@ case $SCENARIO in
 		touche alt+w;                   attendre 2;  capture commande_w
 		touche alt+a;                   attendre 1;  capture commande_a
 		;;
+	fenetres)									#| LOT 6N : UN DOSSIER DEJA OUVERT, ROUVERT
+		inserer									#| DEPUIS LA FENETRE DU DISQUE : SA FENETRE
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 2				#| PASSE DEVANT, ALLUMEE (RAYEE), ET CELLE DU
+		touche alt+n;                   attendre 1				#| DISQUE EST ETEINTE (BRING_TO_FRONT LAISSAIT
+		clic 400 300;                   attendre 1				#| LES RAYURES A L'ANCIENNE)
+		dbl_clic $X_ICONE1 $Y_ICONE1;   attendre 2				#| LE DOSSIER S'OUVRE SUR LE DISQUE :
+		tirer 250 70 650 370;           attendre 2;  capture dossier_ouvert	#| ECARTE A DROITE
+		clic 150 250;                   attendre 2;  capture disque_devant
+		dbl_clic $X_ICONE1 $Y_ICONE1;   attendre 2;  capture dossier_rouvert
+		;;
 	infos)
 		inserer
 		clic $X_DISQUE $Y_DISQUE;       attendre 1

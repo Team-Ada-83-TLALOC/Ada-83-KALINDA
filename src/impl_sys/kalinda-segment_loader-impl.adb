@@ -165,14 +165,14 @@ separate( KALINDA.SEGMENT_LOADER )
   procedure FERME_TOUT ( T :TSK ) is									--| LOT 6K : CE QUE LE PROGRAMME LAISSE A SA FIN, RENDU DANS SA
   begin												--| TACHE (ELLE DETIENT LE JETON, CUR_TSK EST LE PROGRAMME).
     begin												--| CHAQUE ETAPE A SON BLOC : L'ECHEC DE L'UNE N'EMPECHE PAS LES
-      for K in 1 .. 64 loop										--| SUIVANTES (LE RETRAIT DES FENETRES ET LA FERMETURE DE LA PARTIE
-        exit when FRONT_WINDOW = NO_WINDOW;								--| RESSOURCES ETAIENT DANS LE MEME). SES FENETRES : FRONT_WINDOW NE
-        declare											--| REND QUE CELLES DE LA TACHE COURANTE
-          W			: WINDOW		:= FRONT_WINDOW;
-        begin
-          DISPOSE_WINDOW( W );
-        end;
-      end loop;
+      declare											--| SUIVANTES (LE RETRAIT DES FENETRES ET LA FERMETURE DE LA PARTIE
+												--| RESSOURCES ETAIENT DANS LE MEME). SES FENETRES, CACHEES
+        JMP_TBL : DISPATCH.TOC( 0 .. 43 ); for JMP_TBL use at DISPATCH.ADRS_TOC( DISPATCH.NUMERO_UNITE_WINDOWS );	--| COMPRISES : LOT 6N, L'ENTREE INTERNE 43 DE
+        procedure DISPOSE_TASK_WINDOWS;									--| WINDOWS (FRONT_WINDOW NE REND PLUS LES
+        pragma INTERFACE( ADA, DISPOSE_TASK_WINDOWS ); for DISPOSE_TASK_WINDOWS use at JMP_TBL( 43 );		--| FENETRES CACHEES)
+      begin
+        DISPOSE_TASK_WINDOWS;
+      end;
     exception
       when others => null;
     end;

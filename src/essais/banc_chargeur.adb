@@ -27,7 +27,7 @@ use  TYPES, KALINDA;
 
   use FILES, RESOURCES, MEMORY, SEGMENT_LOADER, NOYAU, EVENTS;
 
-NB_SCENES : constant := 19;
+NB_SCENES : constant := 20;
   MOI			  : TSK;
   MES_GLOBALES		  : GLOBALES.PROG_TASK_GLOBS	  := (
                                   CUR_ZONE	    => NO_ZONE,
@@ -855,6 +855,24 @@ NB_SCENES : constant := 19;
           LANCE( A );
           RELEVE( A, NORMAL_EXIT );
           FRAPPE( 4, TRUE, "APRES LA FIN DE L'EPROUVETTE" );
+        exception
+          when others => ECHEC( "EXCEPTION DANS LA SCENE" );
+        end;
+
+      when 20 =>
+        SCENE( N, "LES FENETRES CACHEES D'UN PROGRAMME SONT RENDUES A SA FIN (LOT 6N)" );
+        declare
+          W		  : WINDOWS.WINDOW;
+        begin
+          W := WINDOWS.NEW_WINDOW( ( ( 300, 400 ), ( 400, 600 ) ), "Bureau" );					--| UNE FENETRE DU BUREAU
+          DOC( "CACH" ); DOC( "FINI", "N" );								--| LE PROGRAMME LAISSE DEUX FENETRES CACHEES
+          LANCE( A );
+          RELEVE( A, NORMAL_EXIT );
+          WINDOWS.BRING_TO_FRONT( W );									--| EN TETE DE LA LISTE : DERRIERE ELLE, CE QUI
+          VERIFIE( WINDOWS."="( WINDOWS.NEXT_OF( W ), WINDOWS.NO_WINDOW ),					--| ETAIT DEVANT (LES FENETRES DU PROGRAMME)
+                   "UNE FENETRE CACHEE DU PROGRAMME EST RESTEE DANS LA LISTE (SA ZONE EST RENDUE)" );
+          WINDOWS.DISPOSE_WINDOW( W );
+          DRAW.SET_PORT( WINDOWS.GET_W_MGR_PORT );
         exception
           when others => ECHEC( "EXCEPTION DANS LA SCENE" );
         end;

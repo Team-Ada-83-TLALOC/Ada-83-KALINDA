@@ -1704,7 +1704,7 @@ TRAITE_UN_ELEMENT:
               end	TRAITE_FOLDER;
 		-------------
 
-            else BRING_TO_FRONT( DII.WIN );								--| L'ELEMENT EST DEJA OUVERT AMENER LA FENETRE EN PREMIER PLAN
+            else SELECT_WINDOW( DII.WIN );								--| L'ELEMENT EST DEJA OUVERT : SA FENETRE DEVANT, ALLUMEE ET ACTIVEE (LOT 6N)
               LISTS.CUR_LIST := LIST_OF( DII.WIN );							--| SA LISTE DEVIENT LA LISTE COURANTE (COMME DANS CREE_FENETRE)
             end if;
           end if;
