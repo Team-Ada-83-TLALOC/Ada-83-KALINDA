@@ -27,7 +27,7 @@ use  TYPES, KALINDA;
 
   use FILES, RESOURCES, MEMORY, SEGMENT_LOADER, NOYAU, EVENTS;
 
-  NB_SCENES		  : constant		  := 17;
+NB_SCENES : constant := 18;
   MOI			  : TSK;
   MES_GLOBALES		  : GLOBALES.PROG_TASK_GLOBS	  := (
                                   CUR_ZONE	    => NO_ZONE,
@@ -73,6 +73,7 @@ use  TYPES, KALINDA;
   package	  DEMIS		  is new MEMORY.HANDLES( DEMI_SIZE_RES );
   EPRV			  : constant RES_TYPE	  := ( 'E', 'P', 'R', 'V' );
   function  EN_FENETRE	  is new UNCHECKED_CONVERSION( MEMORY.HDL, WINDOWS.WINDOW );
+  function  EN_POIGNEE	  is new UNCHECKED_CONVERSION( FONTS.FONT_HDL, MEMORY.HDL );			--| LOT 6L
   ATTENTE_MAX		  : constant		  := 600;						--| TOURS DE GET_NEXT_EVENT AVANT DE RENONCER
 
 --______________________________________________________________________________________________________________________
@@ -274,6 +275,25 @@ use  TYPES, KALINDA;
   exception
     when others => ECHEC( NOM & " : LE FICHIER DE RESSOURCES NE SE RELIT PAS" );
   end CONTROLE_RESSOURCES;
+
+
+  function  POLICE ( F, S :SHORT ) return INTEGER is							--| LOT 6L : L'ID DE LA POLICE QUE LE BUREAU
+    O			  : FONTS.FM_OUTPUT;							--| OBTIENT POUR (F, S) ; -1 SI CE N'EST PAS
+    ID			  : SHORT;								--| UNE RESSOURCE, -2 SI FM_SWAP_FONT LEVE
+    T			  : RES_TYPE;
+    NOM			  : STRING( 1 .. 1 );
+  begin
+    begin
+      O := FONTS.FM_SWAP_FONT( ( FAMILY => F, SIZE => S, FACE => ( others => FALSE ), NEED_BITS => TRUE,
+                                 DEVICE => 0, NUMER => ( 1, 1 ), DENOM => ( 1, 1 ) ) ).all;
+    exception
+      when others => return -2;
+    end;
+    GET_RES_INFO( EN_POIGNEE( O.FNT_HDL ), ID, T, NOM );
+    return INTEGER( ID );
+  exception
+    when others => return -1;
+  end POLICE;
 
 
   function  MEMOIRE ( APPLI :STRING ) return LONG is							--| APP_MEMORY_SIZE, -1 SUR EXCEPTION
@@ -762,6 +782,43 @@ use  TYPES, KALINDA;
           DOC( "FINI", "N" );										--| IL Y A DE NOUVEAU DE LA PLACE
           LANCE( EPROUVETTE( 'I' ) );
           RELEVE( EPROUVETTE( 'I' ), NORMAL_EXIT );
+        exception
+          when others => ECHEC( "EXCEPTION DANS LA SCENE" );
+        end;
+
+      when 18 =>
+        SCENE( N, "LA POLICE DU FICHIER DE RESSOURCES D'UN PROGRAMME : NI VUE DES AUTRES, NI GARDEE APRES LUI (LOT 6L)" );
+        declare
+          P		  : FILE_TYPE;
+        begin
+          DOC( "ATTE" ); DOC( "POLI", "P1" );								--| LE PROGRAMME A GENEVA 10 DANS SON FICHIER
+          LANCE( A );
+          TOURNE( 5 );
+          VERIFIE( EXISTE( "#P1" ), "LE FICHIER DE POLICES N'A PAS ETE CREE" );
+          VERIFIE( not EXISTE( "POLI_RATE" ), "LE PROGRAMME N'A PAS EU LA POLICE DE SON FICHIER (GENEVA 10)" );
+          VERIFIE( POLICE( 3, 10 ) = 3 * 128 + 9,								--| LE CACHE ETAIT COMMUN : LE BUREAU AVAIT LA
+                   "PENDANT LE PROGRAMME, LE BUREAU A L'ID" & INTEGER'IMAGE( POLICE( 3, 10 ) ) & " POUR GENEVA 10 AU LIEU DE"	--| POLICE DU PROGRAMME
+                   & INTEGER'IMAGE( 3 * 128 + 9 ) & " (GENEVA 9 DE LA ROM)" );
+          VERIFIE( not FONTS.REAL_FONT( 3, 10 ), "PENDANT LE PROGRAMME, REAL_FONT( 3, 10 ) EST VRAI POUR LE BUREAU" );
+          DOC( "FINI", "N" );
+          LANCE( A );
+          RELEVE( A, NORMAL_EXIT );
+          VERIFIE( POLICE( 3, 10 ) = 3 * 128 + 9,								--| PUIS SA POIGNEE, DETRUITE A LA FERMETURE
+                   "APRES LE PROGRAMME, LE BUREAU A L'ID" & INTEGER'IMAGE( POLICE( 3, 10 ) ) & " POUR GENEVA 10" );
+          DRAW.TEXT_FONT( 3 ); DRAW.TEXT_SIZE( 10 );
+          DRAW.MOVE_TO( ( H => 10, V => 30 ) );
+          DRAW.DRAW_STRING( "Geneva 10" );
+          DRAW.TEXT_FONT( 0 ); DRAW.TEXT_SIZE( 0 );
+          OPEN_RES_FILE( P, "P1", RACINE );								--| LE BUREAU OUVRE LE FICHIER : IL VOIT LA
+          VERIFIE( POLICE( 3, 10 ) = 3 * 128 + 10,							--| POLICE (LE CACHE EST INVALIDE A
+                   "LE FICHIER OUVERT PAR LE BUREAU, L'ID" & INTEGER'IMAGE( POLICE( 3, 10 ) ) & " POUR GENEVA 10" );	--| L'OUVERTURE), PUIS NE LA VOIT PLUS A LA
+          VERIFIE( FONTS.REAL_FONT( 3, 10 ), "LE FICHIER OUVERT PAR LE BUREAU, REAL_FONT( 3, 10 ) EST FAUX" );	--| FERMETURE
+          CLOSE_RES_FILE( P );
+          USE_RES_FILE( RES_AVANT );
+          VERIFIE( POLICE( 3, 10 ) = 3 * 128 + 9,
+                   "LE FICHIER FERME PAR LE BUREAU, L'ID" & INTEGER'IMAGE( POLICE( 3, 10 ) ) & " POUR GENEVA 10" );
+          if EXISTE( "POLI_RATE" ) then SUPPRIME( "POLI_RATE" ); end if;
+          SUPPRIME( "#P1" );
         exception
           when others => ECHEC( "EXCEPTION DANS LA SCENE" );
         end;

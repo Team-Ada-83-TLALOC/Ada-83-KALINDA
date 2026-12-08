@@ -874,7 +874,7 @@ use  TYPES, KALINDA;
 
   function  POLICE_DU_BANC ( FAMILLE, TAILLE :SHORT ) return FONTS.FONT_HDL is					--| LA REGLE DE SUBSTITUTION : TAILLE 0 -> 12, APPL_FONT -> GENEVA,
     function TO_FONT_HDL	  is new UNCHECKED_CONVERSION ( MEMORY.HDL, FONTS.FONT_HDL );			--| LA TAILLE LA PLUS PROCHE (LA PLUS PETITE D'ABORD), SINON LE
-    F			  : SHORT			  := FAMILLE;					--| CHICAGO 12
+    F			  : SHORT			  := FAMILLE;					--| GENEVA LA PLUS PROCHE, PUIS CHICAGO 12 (LOT 6L)
     S			  : SHORT			  := TAILLE;
     H			  : MEMORY.HDL		  := null;
     function  LA ( F, S :SHORT ) return MEMORY.HDL is
@@ -883,13 +883,19 @@ use  TYPES, KALINDA;
       return RESOURCES.GET_RESOURCE( ( 'F', 'O', 'N', 'T' ), F * 128 + S );
     end LA;
   begin
-    if S = 0 then S := 12; end if;
+    if S <= 0 then S := 12; elsif S > 127 then S := 127; end if;
     if F = 1 then F := 3; end if;
     for D in SHORT range 0 .. 130 loop
       H := LA( F, S - D );
       exit when MEMORY."/="( H, null );
       H := LA( F, S + D );
       exit when MEMORY."/="( H, null );
+    end loop;
+    for D in SHORT range 0 .. 130 loop									--| LOT 6L : UNE FAMILLE ABSENTE EST
+      exit when MEMORY."/="( H, null );									--| REMPLACEE PAR GENEVA DE LA TAILLE LA PLUS
+      H := LA( 3, S - D );										--| PROCHE (CHICAGO 12 AVANT)
+      exit when MEMORY."/="( H, null );
+      H := LA( 3, S + D );
     end loop;
     if MEMORY."="( H, null ) then H := LA( 0, 12 ); end if;
     return TO_FONT_HDL( H );

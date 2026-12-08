@@ -95,9 +95,9 @@ separate( KALINDA.RESOURCES )
    --|#################################################################################################################
    
   subtype PAT_LIST_5		is TOOL_UTILS.PAT_LIST ( 5 );
-  subtype TFONT_REC_CHICAGO_12	is FONTS.FONT_REC( CHAR'VAL( 0), CHAR'VAL( 252), 645, 15 );
-  subtype TFONT_REC_GENEVA_9		is FONTS.FONT_REC( CHAR'VAL( 0), CHAR'VAL( 252), 460, 12 );
-  subtype TFONT_REC_MONACO_9		is FONTS.FONT_REC( CHAR'VAL( 0), CHAR'VAL( 252), 478, 11 );
+  subtype TFONT_REC_CHICAGO_12	is FONTS.FONT_REC( CHAR'VAL( 0), CHAR'VAL( 253), 645, 15 );			--| LOT 6L : 253 EST LE SYMBOLE MANQUANT (IL ETAIT COLLE AU U TREMA 252)
+  subtype TFONT_REC_GENEVA_9		is FONTS.FONT_REC( CHAR'VAL( 0), CHAR'VAL( 253), 460, 12 );
+  subtype TFONT_REC_MONACO_9		is FONTS.FONT_REC( CHAR'VAL( 0), CHAR'VAL( 253), 478, 11 );
   subtype TDLOG_ST_OK		is DIALOGS.DLOGS.OBJET  ( 1, 2 );					--| DLOG -1 : SIMPLE ALRT (STAT TEXT + OK)
   subtype TDLOG_ST_OK_CANCEL		is DIALOGS.DLOGS.OBJET  ( 1, 3 );					--| DLOG -2 : DLOG (STAT TEXT OK CANCEL)
   subtype TDLOG_ST_ED_IC_OK		is DIALOGS.DLOGS.OBJET  ( 1, 4 );					--| DLOG -3 : DLOG (ICON + STAT TEXT + EDIT + OK)
@@ -982,7 +982,7 @@ separate( KALINDA.RESOURCES )
   T_14	=> ( TFONT_REC_CHICAGO_12'SIZE + SYSTEM.STORAGE_UNIT-1 ) / SYSTEM.STORAGE_UNIT,
       FONT_REC_CHICAGO_12	=> (
       FIRST_CHAR	=> CHAR'VAL( 0 ),
-      LAST_CHAR	=> CHAR'VAL( 252 ),
+      LAST_CHAR	=> CHAR'VAL( 253 ),
       COL		=>  645, 
       F_RECT_HEIGHT	=>  15, 
       FNT_TYPE	=> FONTS.PROPORTIONNELLE,
@@ -1220,7 +1220,7 @@ separate( KALINDA.RESOURCES )
       541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,
       541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,   541,
       541,   547,   547,   553,   553,   553,   553,   563,   569,   575,   581,   587,   593,   593,   593,   597,
-      601,   601,   601,   601,   601,   607,   617,   617,   617,   617,   623,   623,   629
+      601,   601,   601,   601,   601,   607,   617,   617,   617,   617,   623,   623,   629,   636
       ),
       OW_TABLE	=> (
       ( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),(  8,  8),( -1, -1),( -1, -1),( -1, -1),(  0,  0),( -1, -1),( -1, -1),
@@ -1238,13 +1238,13 @@ separate( KALINDA.RESOURCES )
       ( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),
       ( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),
       (  1,  8),( -1, -1),(  1,  8),( -1, -1),( -1, -1),( -1, -1),(  1, 12),(  1,  8),(  1,  8),(  1,  8),(  1,  8),(  1,  8),( -1, -1),( -1, -1),(  1,  6),(  1,  6),
-      ( -1, -1),( -1, -1),( -1, -1),( -1, -1),(  1,  8),(  1, 12),( -1, -1),( -1, -1),( -1, -1),(  1,  8),( -1, -1),(  1,  8),(  1,  8)
+      ( -1, -1),( -1, -1),( -1, -1),( -1, -1),(  1,  8),(  1, 12),( -1, -1),( -1, -1),( -1, -1),(  1,  8),( -1, -1),(  1,  8),(  1,  8),(  1, 10)
       )
       ),
   T_15	=> ( TFONT_REC_GENEVA_9'SIZE + SYSTEM.STORAGE_UNIT-1 ) / SYSTEM.STORAGE_UNIT,
       FONT_REC_GENEVA_9	=> (
       FIRST_CHAR	=> CHAR'VAL( 0 ),
-      LAST_CHAR	=> CHAR'VAL( 252 ),
+      LAST_CHAR	=> CHAR'VAL( 253 ),
       COL		=>  460, 
       F_RECT_HEIGHT	=>  12, 
       FNT_TYPE	=> FONTS.PROPORTIONNELLE,
@@ -1380,7 +1380,7 @@ separate( KALINDA.RESOURCES )
       389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,
       389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,   389,
       389,   393,   393,   397,   397,   397,   397,   404,   408,   412,   416,   420,   424,   424,   424,   427,
-      430,   430,   430,   430,   430,   434,   441,   441,   441,   441,   445,   445,   449
+      430,   430,   430,   430,   430,   434,   441,   441,   441,   441,   445,   445,   449,   453
       ),
       OW_TABLE	=> (
       ( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),
@@ -1398,17 +1398,17 @@ separate( KALINDA.RESOURCES )
       ( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),
       ( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),
       (  0,  5),( -1, -1),(  0,  5),( -1, -1),( -1, -1),( -1, -1),(  1,  9),(  0,  5),(  0,  5),(  0,  5),(  0,  5),(  0,  5),( -1, -1),( -1, -1),(  0,  4),(  0,  4),
-      ( -1, -1),( -1, -1),( -1, -1),( -1, -1),(  0,  5),(  0,  8),( -1, -1),( -1, -1),( -1, -1),(  0,  5),( -1, -1),(  0,  5),(  0,  5)
+      ( -1, -1),( -1, -1),( -1, -1),( -1, -1),(  0,  5),(  0,  8),( -1, -1),( -1, -1),( -1, -1),(  0,  5),( -1, -1),(  0,  5),(  0,  5),(  0,  7)
       )
       ),
       
   T_16	=> ( TFONT_REC_MONACO_9'SIZE + SYSTEM.STORAGE_UNIT-1 ) / SYSTEM.STORAGE_UNIT,
       FONT_REC_MONACO_9	=> (
       FIRST_CHAR	=> CHAR'VAL( 0 ),
-      LAST_CHAR	=> CHAR'VAL( 252 ),
+      LAST_CHAR	=> CHAR'VAL( 253 ),
       COL		=>  478, 
       F_RECT_HEIGHT	=>  11, 
-      FNT_TYPE	=> FONTS.PROPORTIONNELLE,
+      FNT_TYPE	=> FONTS.LARGEURFIXE,
       WID_MAX	=>  6,
       KERN_MAX	=>  0,
       F_RECT_WIDTH	=>  6,
@@ -1533,7 +1533,7 @@ separate( KALINDA.RESOURCES )
       401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,
       401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,   401,
       401,   406,   406,   411,   411,   411,   411,   416,   421,   426,   431,   436,   441,   441,   441,   444,
-      447,   447,   447,   447,   447,   452,   457,   457,   457,   457,   462,   462,   467
+      447,   447,   447,   447,   447,   452,   457,   457,   457,   457,   462,   462,   467,   473
       ),
       OW_TABLE	=> (
       ( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),
@@ -1551,7 +1551,7 @@ separate( KALINDA.RESOURCES )
       ( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),
       ( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),( -1, -1),
       (  0,  6),( -1, -1),(  0,  6),( -1, -1),( -1, -1),( -1, -1),(  0,  6),(  0,  6),(  0,  6),(  0,  6),(  0,  6),(  0,  6),( -1, -1),( -1, -1),(  1,  6),(  1,  6),
-      ( -1, -1),( -1, -1),( -1, -1),( -1, -1),(  0,  6),(  0,  6),( -1, -1),( -1, -1),( -1, -1),(  0,  6),( -1, -1),(  0,  6),(  0,  6)
+      ( -1, -1),( -1, -1),( -1, -1),( -1, -1),(  0,  6),(  0,  6),( -1, -1),( -1, -1),( -1, -1),(  0,  6),( -1, -1),(  0,  6),(  0,  6),(  1,  6)
       )
       ),
   T_17	=> ( TDRVR'SIZE + SYSTEM.STORAGE_UNIT-1 ) / SYSTEM.STORAGE_UNIT,
@@ -2074,6 +2074,15 @@ end	NB_TYPES;
 begin
   return HMAP.all.all.E.RF_ATTRS( ROM_FILE );
 end	EST_ROM;
+--______________________________________________________________________________________________________________________
+          procedure		CHANGEMENT	is							--| LOT 6L : LES RESSOURCES QU'UN PROGRAMME
+begin												--| VOIT VONT PEUT-ETRE CHANGER (FONTS GARDE
+  if GLOBALES.VERSION_RESSOURCES = NATURAL'LAST then							--| SON CACHE TANT QUE LE COMPTE NE BOUGE PAS)
+    GLOBALES.VERSION_RESSOURCES := 0;
+  else
+    GLOBALES.VERSION_RESSOURCES := GLOBALES.VERSION_RESSOURCES + 1;
+  end if;
+end	CHANGEMENT;
 --______________________________________________________________________________________________________________________
           function		OCTETS_CARTE	( N :SHORT ) return NATURAL is				--| TAILLE DANS LE FICHIER D'UNE CARTE DE N ELEMENTS
   subtype VIDE		  is MAPS.OBJET( 2, 1 );
@@ -2652,6 +2661,7 @@ end	VALIDE;
   LA			  : MAPS.HDL		  := HMAP;
   H			  : HDL;
 begin
+  CHANGEMENT;											--| LOT 6L
   H := HMAP.all.all.E.NAMES;										--| LE BLOC DES NOMS
   HMAP.all.all.E.NAMES      := null;
   HMAP.all.all.E.NAMES_SIZE := 0;
@@ -2704,6 +2714,7 @@ end	FERME_CARTE;
   COURANTE		  : constant MAPS.HDL	  := AGLOBS.all.RES_GLOBS.CUR_MAP;
   CHAINEE			  : BOOLEAN		  := FALSE;
 begin
+  CHANGEMENT;											--| LOT 6L
   F_NAME( 1 ) := '#'; F_NAME( 2 .. F_NAME'LAST ) := FILE_NAME;
   FILES.OPEN( F, INOUT_FILE, F_NAME, FROM_FOLDER => IN_FOLDER );
   while HMAP /= null loop										--| DEJA OUVERT ?
@@ -2881,6 +2892,7 @@ end	HOME_RES_FILE;
   AGLOBS			  : constant APROG_TASK_GLOBS	  := GLOBS( GADR( CUR_TSK ) );
   HMAP			  : MAPS.HDL		  := AGLOBS.all.RES_GLOBS.TOP_MAP;
 begin
+  CHANGEMENT;											--| LOT 6L
   while HMAP /= null loop
     if ( EST_ROM( HMAP ) and not FILES.IS_OPEN( FILE ) )
        or else ( not EST_ROM( HMAP ) and then HMAP.all.all.E.R_FILE = FILE ) then
@@ -3048,6 +3060,7 @@ end	LOAD_RESOURCE;
   R			  : SHORT;								--| DETRUITE). SES MODIFICATIONS NON ECRITES SONT PERDUES.
   H			  : HDL			  := THE_RESOURCE;					--| UNE RESSOURCE DE LA "ROM" N'EST PAS LIBEREE : SA
 begin												--| POIGNEE SERT A TOUS LES PROGRAMMES
+  CHANGEMENT;											--| LOT 6L
   CHERCHE_REF( THE_RESOURCE, HMAP, R );
   if HMAP = null then
     raise RES_NOT_FOUND;
@@ -3064,6 +3077,7 @@ end	RELEASE_RESOURCE;
   HMAP			  : MAPS.HDL;								--| PROGRAMME, ET LA RESSOURCE SERA RELUE A LA PROCHAINE
   R			  : SHORT;								--| DEMANDE. REFUSE SI LA RESSOURCE EST MODIFIEE ET PAS
 begin												--| ENCORE ECRITE (DetachResource) : RES_ATTR_ERR
+  CHANGEMENT;											--| LOT 6L
   CHERCHE_REF( THE_RESOURCE, HMAP, R );
   if HMAP = null then
     raise RES_NOT_FOUND;
@@ -3178,6 +3192,7 @@ end	MODIFIABLE;
   ANCIEN, NOUVEAU		  : LONG;									--| N'EST CHANGE. REFUSE (RES_ATTR_ERR) POUR LA "ROM", UN
   MEME			  : BOOLEAN;								--| FICHIER EN LECTURE SEULE, UNE RESSOURCE PROTEGEE
 begin
+  CHANGEMENT;											--| LOT 6L
   CHERCHE_REF( THE_RESOURCE, HMAP, R );
   if HMAP = null then
     raise RES_NOT_FOUND;
@@ -3324,6 +3339,7 @@ end	ADD_REF;
   R			  : SHORT;								--| UPDATE_RES_FILE. REFUSE (ADD_RES_FAILED) : POIGNEE
   OFS, AVANT, TAILLE	  : NATURAL;								--| NULLE, VIDE OU DEJA RESSOURCE, FICHIER COURANT "ROM"
 begin												--| OU EN LECTURE SEULE. UN NOM DE PLUS DE 255 CARACTERES :
+  CHANGEMENT;											--| LOT 6L
   if THE_DATA = null or else THE_DATA.all = NULL_ADDRESS or else IS_RESOURCE( THE_DATA )				--| CONSTRAINT_ERROR
      or else not MODIFIABLE( HMAP ) then
     raise ADD_RES_FAILED;
@@ -3352,6 +3368,7 @@ end	ADD_RESOURCE;
   HMAP			  : MAPS.HDL;								--| N'EST PLUS UNE RESSOURCE (L'APPELANT LA LIBERE) ; LA
   R_INDEX			  : SHORT;								--| PLACE DE LA DONNEE EST RENDUE PAR UPDATE_RES_FILE.
 begin												--| RMV_RES_FAILED POUR LA "ROM", UN FICHIER EN LECTURE
+  CHANGEMENT;											--| LOT 6L
   CHERCHE_REF( THE_RESOURCE, HMAP, R_INDEX );								--| SEULE, UNE RESSOURCE PROTEGEE
   if HMAP = null then
     raise RES_NOT_FOUND;

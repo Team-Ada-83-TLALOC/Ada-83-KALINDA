@@ -1,4 +1,4 @@
-with TYPES, MEMORY, KALINDA, IO_EXCEPTIONS;
+with TYPES, MEMORY, KALINDA, IO_EXCEPTIONS, UNCHECKED_CONVERSION;
 use  TYPES, KALINDA;
 
           package body	EPROUVETTE_CORPS	is
@@ -22,6 +22,8 @@ use  TYPES, KALINDA;
   A_MOI			  : exception;
   ZERO			  : constant OS_TYPE	  := ( others => ASCII.NUL );
   EPRV			  : constant RES_TYPE	  := ( 'E', 'P', 'R', 'V' );
+  FONT_T			  : constant RES_TYPE	  := ( 'F', 'O', 'N', 'T' );				--| LOT 6L
+  function  EN_POIGNEE	  is new UNCHECKED_CONVERSION( FONTS.FONT_HDL, MEMORY.HDL );
 
   function  NOMBRE		  ( S :STRING ) return NATURAL is
     N			  : NATURAL		  := 0;
@@ -69,6 +71,46 @@ use  TYPES, KALINDA;
       begin
         B.all.all.O := ( others => 77 );
         ADD_RESOURCE( BLOCS.TO_HDL( B ), EPRV, UNIQUE_ID( EPRV ), "eprouvette" );
+      end;
+    elsif C = "POLI" then										--| LOT 6L : UN FICHIER DE POLICES OU EST
+      begin											--| GENEVA 10 (COPIE DE GENEVA 9 DE LA ROM) ;
+        OPEN_RES_FILE( F, NOM, D.F_FOLDER );								--| ELLE DOIT ETRE CHOISIE POUR (3, 10), PUIS
+      exception											--| EST VERROUILLEE. SINON LE FICHIER
+        when IO_EXCEPTIONS.NAME_ERROR =>								--| POLI_RATE EST CREE
+          CREATE_RES_FILE( NOM, D.F_FOLDER );
+          OPEN_RES_FILE( F, NOM, D.F_FOLDER );
+      end;
+      USE_RES_FILE( F );
+      if GET_RESOURCE( FONT_T, 3 * 128 + 10 ) = null then
+        declare
+          R		  : constant MEMORY.HDL	  := GET_RESOURCE( FONT_T, 3 * 128 + 9 );
+          N		  : constant NATURAL	  := NATURAL( GET_HANDLE_SIZE( R ) );
+          H		  : constant MEMORY.HDL	  := NEW_HANDLE( LONG( N ) * 8 );
+        begin
+          declare
+            A		  : UBYTE_ARRAY( 1 .. N );	  for A use at R.all;
+            B		  : UBYTE_ARRAY( 1 .. N );	  for B use at H.all;
+          begin
+            B := A;
+          end;
+          ADD_RESOURCE( H, FONT_T, 3 * 128 + 10, "" );
+        end;
+      end if;
+      declare
+        P			  : MEMORY.HDL;
+        ID		  : SHORT;
+        T			  : RES_TYPE;
+        S			  : STRING( 1 .. 1 );
+      begin
+        P := EN_POIGNEE( FONTS.FM_SWAP_FONT( ( FAMILY => 3, SIZE => 10, FACE => ( others => FALSE ), NEED_BITS => TRUE,
+                                               DEVICE => 0, NUMER => ( 1, 1 ), DENOM => ( 1, 1 ) ) ).all.FNT_HDL );
+        GET_RES_INFO( P, ID, T, S );
+        if ID /= 3 * 128 + 10 or else HOME_RES_FILE( P ) /= F then
+          CREATE( ":POLI_RATE", DOSSIER );
+        end if;
+        FONTS.SET_FONT_LOCK( TRUE );
+      exception
+        when others => CREATE( ":POLI_RATE", DOSSIER );
       end;
     elsif C = "FENE" then
       FENETRE := WINDOWS.NEW_WINDOW( ( ( 100, 100 ), ( 200, 300 ) ), "Eprouvette" );
