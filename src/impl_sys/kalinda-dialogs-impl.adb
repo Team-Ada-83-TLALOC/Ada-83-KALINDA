@@ -583,6 +583,7 @@ begin
       declare
         LOCPT	: POINT		:= THE_EVENT.WHERE;
         IT	: ITEM_ID;
+        RIEN	: BOOLEAN		:= FALSE;								--| LOT 6O : LE CONTROLE N'A RENDU AUCUNE PARTIE
       begin
         LOCPT := GLOBAL_TO_LOCAL ( LOCPT );
         IT    := FIND_D_ITEM( LOCPT, THE_DIALOG );
@@ -623,6 +624,7 @@ begin
               begin 
                 if CP = NOTHING then							--| SI HORS DES ZONES DE CONTROLE
                   ITEM_HIT := 0;							--| PAS D'ID D'ITEM 
+                  RIEN := TRUE;
                 else
                   ITEM_HIT := IT;							--| RENDRE L'ID D'ITEM
                 end if;
@@ -630,9 +632,9 @@ begin
             else null;
             end if;
           end;
-	if T( IT ).ENABLED then							--| SI L'ELEMENT RAPPORTE CE QUI LUI ARRIVE
-	  HIT := TRUE;								--| RENDRE L'INDICATEUR DE VALIDITE DU ITEM_HIT
-	end if;
+          if T( IT ).ENABLED and not RIEN then								--| SI L'ELEMENT RAPPORTE CE QUI LUI ARRIVE
+            HIT := TRUE;										--| (LOT 6O : PAS QUAND SON CONTROLE N'A RIEN
+          end if;											--| RENDU : BOUTON INACTIF, RELACHE DEHORS)
         end if;
       end;
     end if;

@@ -33,7 +33,7 @@ xz -dc "$RACINE/FA.xz" > "$TRAVAIL/FA"
 cp "$TRAVAIL/FA" "$TRAVAIL/FB"								#| SECOND DISQUE (LECTEUR FLOPPY_B, "I FB")
 if [ "$SCENARIO" = application ] || [ "$SCENARIO" = liasse ] || [ "$SCENARIO" = multiprogramme ] || [ "$SCENARIO" = barres ] \
    || [ "$SCENARIO" = accessoires ] || [ "$SCENARIO" = fichiers ] || [ "$SCENARIO" = ejecter ] \
-   || [ "$SCENARIO" = liste ] || [ "$SCENARIO" = occupe ] || [ "$SCENARIO" = refus ] || [ "$SCENARIO" = lancements ]; then							#| BONJOUR (ET L'HORLOGE) POSES SUR FA (DEMONSTRATEUR 4, LOTS 4B A 5C)
+   || [ "$SCENARIO" = liste ] || [ "$SCENARIO" = occupe ] || [ "$SCENARIO" = refus ] || [ "$SCENARIO" = lancements ] || [ "$SCENARIO" = controles ]; then							#| BONJOUR (ET L'HORLOGE) POSES SUR FA (DEMONSTRATEUR 4, LOTS 4B A 5C)
 	{ "$RACINE/make_appli_x86_64_X11.sh" bonjour \
 	  && "$RACINE/scripts/pose_appli.sh" "$TRAVAIL/FA" Bonjour "$RACINE/appli_x86_64_X11/libbonjour.so" BJOR 256 \
 	       "$RACINE/src/appli/bonjour.pbm" TEXT "$RACINE/src/appli/bonjour_texte.pbm" \
@@ -294,6 +294,18 @@ case $SCENARIO in
 		tirer 250 70 650 370;           attendre 2;  capture dossier_ouvert	#| ECARTE A DROITE
 		clic 150 250;                   attendre 2;  capture disque_devant
 		dbl_clic $X_ICONE1 $Y_ICONE1;   attendre 2;  capture dossier_rouvert
+		;;
+	controles)									#| LOT 6O : DANS LE DIALOGUE D'OUVERTURE DE BONJOUR, UN
+		inserer									#| BOUTON GRISE NE REPOND PAS (OUVRIR, EJECTER), UN BOUTON
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3				#| ENFONCE PUIS RELACHE DEHORS NON PLUS (ANNULER) ; LE
+		dbl_clic 178 100;               attendre 4				#| DIALOGUE NE SE FERME QU'AU CLIC SUR ANNULER
+		menu 145 30 ouvrir;             attendre 3;  capture dialogue
+		clic 685 374;                   attendre 2;  capture ouvrir_grise
+		clic 685 236;                   attendre 2;  capture ejecter_grise
+		aller 685 406; xdotool mousedown 1; attendre 0.8; capture annuler_tenu
+		aller 560 330;                  attendre 0.8; capture annuler_quitte
+		xdotool mouseup 1;              attendre 2;  capture relache_dehors
+		clic 685 406;                   attendre 2;  capture annule
 		;;
 	infos)
 		inserer
