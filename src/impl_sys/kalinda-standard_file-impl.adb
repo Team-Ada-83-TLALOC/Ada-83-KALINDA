@@ -960,10 +960,24 @@ is
     if ID = 0 then
       if ENREGISTRER then ID := -5; else ID := -4; end if;
     end if;
-    if ENREGISTRER then
-      PARAM_TEXT( PROMPT );
-    end if;
     C.D		 := GET_NEW_DIALOG( ID );						--| LES ITEMS UTILISATEUR SE TRACERONT A LA MISE A JOUR
+    if ENREGISTRER then										--| LOT 6Q : L'INVITE EST ECRITE DANS LE TEXTE FIXE QUI
+      for I in 1 .. ITEM_ID( C.D.all.all.T'LENGTH ) loop							--| VAUT "^0" (PARAM_TEXT VAUT MAINTENANT AU TRACE : UNE
+        declare											--| ALERTE OUVERTE PAR-DESSUS LE DIALOGUE, QUI CHANGE LE
+          TYP	: ITEM_TYPE;									--| PARAMETRE, AURAIT CHANGE L'INVITE)
+          EN	: BOOLEAN;
+          H	: MEMORY.HDL;
+          B	: RECT;
+          S	: STR255;
+        begin
+          GET_D_ITEM( C.D, I, TYP, EN, H, B );
+          if TYP = STATIC_TEXT then
+            GET_I_TEXT( H, S );
+            if S.LEN = 2 and then S.S( 1 .. 2 ) = "^0" then SET_I_TEXT( H, PROMPT ); end if;
+          end if;
+        end;
+      end loop;
+    end if;
     C.ENREGISTRER	  := ENREGISTRER;
     C.NB_TYPES	  := NUM_TYPES;
     C.TYPES_VUS	  := TYPE_LIST;

@@ -1354,122 +1354,147 @@ end				TEXT_EDIT;					pragma PAGE;
   CANCEL				: constant ITEM_ID	:= 2;						--| LE BOUTON ANNULER
 
   type ITEM_TYPE			is ( BUTTON, CHECK, RADIO, USER_CONTROL,
-				     STATIC_TEXT, EDIT_TEXT,
-				     ICON_ITEM, PICT_ITEM, USER_ITEM );
-		  
+                                             STATIC_TEXT, EDIT_TEXT,
+                                             ICON_ITEM, PICT_ITEM, USER_ITEM );
+
   type DIALOG_RECORD		is record
-				  WIN		: WINDOWS.WINDOW;					--| LA FENETRE ASSOCIEE
-				  TEXT_H		: TE_HDL;
-				  EDIT_FIELD	: ITEM_ID;
-				  EDIT_OPEN	: BOOLEAN;
-				  A_DEF_ITEM	: SHORT;
-				end record;
+                                          WIN		: WINDOWS.WINDOW;					--| LA FENETRE ASSOCIEE
+                                          TEXT_H		: TE_HDL;						--| L'EDITEUR DU CHAMP DE SAISIE COURANT (LOT 6Q :
+												--| DE LUI SEUL ; SON TEXTE EST CELUI DE L'ITEM)
+                                          EDIT_FIELD	: ITEM_ID;					--| LE CHAMP DE SAISIE COURANT, 0 : AUCUN
+                                          EDIT_OPEN	: BOOLEAN;					--| SON EDITEUR EST ACTIF (LA FRAPPE Y VA)
+                                          A_DEF_ITEM	: SHORT;						--| LE BOUTON PAR DEFAUT (RETOUR, ENTREE)
+                                          ICONE		: MEMORY.HDL;					--| LOT 6Q : L'ICONE D'UNE ALERTE (NULLE : AUCUNE)
+                                          CONTOUR		: BOOLEAN;					--| LOT 6Q : LE BOUTON PAR DEFAUT EST ENTOURE (ALERTE)
+                                        end record;
 
   type ITEM_RECORD			is record								--| ELEMENT DE DIALOGUE EN MEMOIRE
-				  KIND		: ITEM_TYPE;
-				  ENABLED		: BOOLEAN;
-				  BOUNDS		: RECT;						--| LIMITES DE L'ITEM
-				  H		: MEMORY.HDL;
-				end record;
+                                          KIND		: ITEM_TYPE;
+                                          ENABLED		: BOOLEAN;					--| ACTIF : MODAL_DIALOG REND SON NUMERO
+                                          BOUNDS		: RECT;						--| LIMITES DE L'ITEM (DECALEES DE 16384 S'IL EST CACHE)
+                                          H		: MEMORY.HDL;					--| LE CONTROLE, LE TEXTE (STRING_HDL), L'ICONE, OU
+												--| L'ADRESSE D'UNE VARIABLE QUI PORTE CELLE DE LA
+												--| PROCEDURE D'UN ITEM UTILISATEUR
+                                        end record;
 
   package DIALOGS_HDLS		is new MEMORY.TABLES( DIALOG_RECORD, ITEM_RECORD, ITEM_NUM );
   subtype DIALOG			is DIALOGS_HDLS.HDL;
   function "="			( D1, D2 :DIALOG )				return BOOLEAN
     renames DIALOGS_HDLS."=";
+  NO_DIALOG			: constant DIALOG	:= null;						--| LOT 6Q : LE DIALOGUE NUL (RESSOURCE ABSENTE, ET
+												--| CE QUE REND DISPOSE_DIALOG)
 
   type STAGE_NUM			is range 0..3;				for STAGE_NUM'SIZE use 2;
   type STAGE			is record
-				  BOLD_ITM, BOX_DRWN:BOOLEAN;						--| BOLD_ITM : (TRUE LE 1 = OK FAUX LE 2 = CANCEL)
-				  SOUND		:STAGE_NUM;
-				end record;				pragma PACK (STAGE);
+                                          BOLD_ITM, BOX_DRWN:BOOLEAN;						--| BOLD_ITM : LE BOUTON PAR DEFAUT EST L'ITEM 1 (OK),
+												--| SINON L'ITEM 2 (ANNULER) ; BOX_DRWN : LA BOITE
+												--| EST MONTREE A CE STADE
+                                          SOUND		:STAGE_NUM;					--| LE NUMERO DU SON
+                                        end record;				pragma PACK (STAGE);
   type STAGE_LIST			is array ( STAGE_NUM ) of STAGE;		pragma PACK( STAGE_LIST );
 
   type DIALOG_TEMPLATE		is record
-				  TITLE_IDX	: SHORT;						--| INDICE DE LA CHAINE TITRE DANS LA STR# (SI NEGATIF INDIQUE UN DLOG ALRT
-				  STRS_ID		: SHORT;						--| RES ID DE STR# (TITRE, CONTENU DES BOUTONS...)
-				  BOUNDS		: RECT;
-				  PROC_ID		: SHORT;						--| NORMALEMENT ALERT_FRAME POUR LES MODAUX ET DOCUMENT_NO_GROW POUR LES NON MODAUX
-				  VISIBLE		: BOOLEAN;
-				  GO_AWAY		: BOOLEAN;
-				  STAGES		: STAGE_LIST;					--| UTILISE SI PROC_ID = TITLE_IDX <0 (DIALOGUE ALERT)
-				  REF_CON		: MEMORY.HDL;					--| PLACE LIBRE
-				end record;
+                                          TITLE_IDX	: SHORT;						--| INDICE DE LA CHAINE TITRE DANS LA STR# ; <= 0 :
+												--| PAS DE TITRE, CADRE D'ALERTE
+                                          STRS_ID		: SHORT;						--| RES ID DE STR# (TITRE, CONTENU DES BOUTONS...)
+                                          BOUNDS		: RECT;
+                                          PROC_ID		: SHORT;						--| LE CADRE D'UN DIALOGUE A TITRE
+                                          VISIBLE		: BOOLEAN;
+                                          GO_AWAY		: BOOLEAN;
+                                          STAGES		: STAGE_LIST;					--| LES QUATRE STADES D'UNE ALERTE
+                                          REF_CON		: MEMORY.HDL;					--| PLACE LIBRE
+                                        end record;
 
   type ITEM_TEMPLATE		is record								--| ELEMENT DE DIALOGUE DANS LE MODELE RESSOURCE
-				  KIND		: ITEM_TYPE;
-				  ENABLED		: BOOLEAN;
-				  ID		: SHORT;						--| LE RES_ID OU LE N° DE CHAINE DANS LA CSTR POUR LES BOUTONS, CASES, STAT, ET EDIT
-				  BOUNDS		: RECT;						--| LIMITES DE L'ITEM
-				end record;
+                                          KIND		: ITEM_TYPE;
+                                          ENABLED		: BOOLEAN;
+                                          ID		: SHORT;						--| LE NUMERO DE LA CHAINE DANS LA STR# (BOUTONS,
+												--| CASES, TEXTES), SINON LE RES ID (ICONE, IMAGE)
+                                          BOUNDS		: RECT;						--| LIMITES DE L'ITEM
+                                        end record;
   package DLOGS			is new MEMORY.TABLES ( DIALOG_TEMPLATE, ITEM_TEMPLATE, ITEM_NUM );
 
   type STANDARD_ICON		is ( STOP, NOTE, ATTENTION );
 
-  STD_FILTER_PROC			: ADDRESS;
+  STD_FILTER_PROC			: ADDRESS;							--| LE FILTRE STANDARD (PROFIL DE MY_FILTER, PLUS BAS)
 
-		--  INITIALIZATION
+                    --  INITIALIZATION
 
-  procedure ERROR_SOUND		( SOUND_PROC :ADDRESS );
-  procedure SET_DA_FONT		( FONT_NUM :SHORT );
+  procedure ERROR_SOUND		( SOUND_PROC :ADDRESS );						--| LA PROCEDURE DE SON DU PROGRAMME ; NULLE : LE
+												--| SILENCE (LOT 6Q)
+  procedure SET_DA_FONT		( FONT_NUM :SHORT );						--| LA POLICE DES DIALOGUES CREES ENSUITE
 
-		--  CREATING AND DISPOSING OF DIALOGS
+                    --  CREATING AND DISPOSING OF DIALOGS
 
-  function  NEW_DIALOG		( TEMPLATE :DLOGS.HDL; BEHIND :WINDOW := NO_WINDOW )	return DIALOG;
-  function  GET_NEW_DIALOG		( DIALOG_ID :SHORT; BEHIND :WINDOW := NO_WINDOW )		return DIALOG;
-  procedure DISPOSE_DIALOG		( THE_DIALOG :in out DIALOG );
+  function  NEW_DIALOG		( TEMPLATE :DLOGS.HDL; BEHIND :WINDOW := NO_WINDOW )	return DIALOG;	--| LE PORT DU DIALOGUE DEVIENT COURANT ; LE PREMIER
+												--| CHAMP DE SAISIE EST COURANT, TOUT SELECTIONNE.
+												--| MODELE NUL : NO_DIALOG (LOT 6Q)
+  function  GET_NEW_DIALOG		( DIALOG_ID :SHORT; BEHIND :WINDOW := NO_WINDOW )		return DIALOG;	--| RESSOURCE 'DLOG' ABSENTE : NO_DIALOG (LOT 6Q)
+  procedure DISPOSE_DIALOG		( THE_DIALOG :in out DIALOG );					--| FENETRE, CONTROLES, EDITEUR ET TEXTES RENDUS ;
+												--| L'ARGUMENT REVIENT A NO_DIALOG (LOT 6Q)
   procedure COULD_DIALOG		( DIALOG_ID :SHORT );
   procedure FREE_DIALOG		( DIALOG_ID :SHORT );
 
-		--  HANDLING DIALOG EVENTS
+                    --  HANDLING DIALOG EVENTS
 
-  function  MODAL_DIALOG		( D :DIALOG; FILTER_PROC :ADDRESS := STD_FILTER_PROC )	return ITEM_NUM;
+  function  MODAL_DIALOG		( D :DIALOG; FILTER_PROC :ADDRESS := STD_FILTER_PROC )	return ITEM_ID;	--| L'ITEM ACTIF TOUCHE ; 0 POUR NO_DIALOG. LOT 6Q :
+												--| LA FRAPPE DANS UN CHAMP ACTIF REND LE CHAMP A
+												--| CHAQUE TOUCHE ; TAB PASSE AU CHAMP SUIVANT ; LE
+												--| FILTRE STANDARD REND LE BOUTON PAR DEFAUT POUR
+												--| RETOUR ET ENTREE, L'ITEM 2 POUR ECHAP ET
+												--| COMMANDE-POINT, SI C'EST UN BOUTON ACTIF ; UN
+												--| CLIC HORS DU DIALOGUE FAIT LE SON 1
   function  IS_DIALOG_EVENT		( THE_EVENT :EVENT_RECORD )				return BOOLEAN;
-  function  FIND_D_ITEM		( PT :POINT; DANS :DIALOG )				return ITEM_ID;
-  procedure DIALOG_SELECT		( THE_EVENT :EVENT_RECORD; THE_DIALOG :DIALOG;
- 				  ITEM_HIT :out ITEM_ID; HIT :out BOOLEAN );
+  function  FIND_D_ITEM		( PT :POINT; DANS :DIALOG )				return ITEM_ID;	--| LE PREMIER ITEM QUI CONTIENT PT (LOCAL), 0 SINON
+  procedure DIALOG_SELECT		( THE_EVENT :EVENT_RECORD; THE_DIALOG :DIALOG;				--| HIT : L'ITEM ITEM_HIT EST TOUCHE ET ACTIF. LE
+                                          ITEM_HIT :out ITEM_ID; HIT :out BOOLEAN );				--| PORT COURANT EST RENDU (LOT 6Q)
   procedure DLG_CUT			( THE_DIALOG :DIALOG );
   procedure DLG_COPY		( THE_DIALOG :DIALOG );
   procedure DLG_PASTE		( THE_DIALOG :DIALOG );
   procedure DLG_DELETE		( THE_DIALOG :DIALOG );
-  procedure DRAW_DIALOG		( THE_DIALOG :DIALOG );
-  procedure UPDATE_DIALOG		( THE_DIALOG :DIALOG; RGN_UPDATE : RGN_HDL );
+  procedure DRAW_DIALOG		( THE_DIALOG :DIALOG );						--| LOT 6Q : QUEL QUE SOIT LE PORT COURANT, QUI EST
+												--| RENDU, COMME LA DECOUPE DU PORT DU DIALOGUE
+  procedure UPDATE_DIALOG		( THE_DIALOG :DIALOG; RGN_UPDATE : RGN_HDL );				--| DANS LA REGION SEULEMENT
 
-		--  INVOKING ALERTS
+                    --  INVOKING ALERTS
 
-  function  ALERT			( ALERT_ID :SHORT; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;
-  function  STOP_ALERT		( ALERT_ID :SHORT; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;
-  function  NOTE_ALERT		( ALERT_ID :SHORT; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;
-  function  CAUTION_ALERT		( ALERT_ID :SHORT; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;
+  function  ALERT			( ALERT_ID :SHORT; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;	--| L'ITEM TOUCHE ; 0 SI LE STADE N'A PAS DE BOITE
+  function  STOP_ALERT		( ALERT_ID :SHORT; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;	--| OU SI LA RESSOURCE 'DLOG' MANQUE. LOT 6Q : LE
+  function  NOTE_ALERT		( ALERT_ID :SHORT; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;	--| BOUTON PAR DEFAUT DU STADE EST ENTOURE D'UN TRAIT
+  function  CAUTION_ALERT		( ALERT_ID :SHORT; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;	--| EPAIS ; LE PORT COURANT EST RENDU
   procedure COULD_ALERT		( ALERT_ID :SHORT );
   procedure FREE_ALERT		( ALERT_ID :SHORT );
 
-		--  MANIPULATING ITEMS IN DIALOGS AND ALERTS
+                    --  MANIPULATING ITEMS IN DIALOGS AND ALERTS
 
-  procedure PARAM_TEXT		( PARAM0 :STRING; PARAM1, PARAM2, PARAM3 :STRING := "" );
-  procedure GET_D_ITEM		( THE_DIALOG :DIALOG; ITEM_NO :ITEM_ID;
- 				  ITEM_TYP :out ITEM_TYPE; ENABLED :out BOOLEAN;
- 				  ITEM :out HDL; BOX :out RECT );
-  procedure SET_D_ITEM		( THE_DIALOG :DIALOG; ITEM_NO :ITEM_ID;
- 				  ITEM_TYP :ITEM_TYPE; ENABLED :BOOLEAN; ITEM :HDL; BOX :RECT );
-  procedure HIDE_D_ITEM		( THE_DIALOG: DIALOG; THE_ITEM :ITEM_NUM );
+  procedure PARAM_TEXT		( PARAM0 :STRING; PARAM1, PARAM2, PARAM3 :STRING := "" );			--| LOT 6Q : LES ^0 A ^3 DES TEXTES FIXES SONT
+												--| REMPLACES AU TRACE, TOUTES LES OCCURRENCES ; LES
+												--| TEXTES SONT CEUX DU PROGRAMME
+  procedure GET_D_ITEM		( THE_DIALOG :DIALOG; ITEM_NO :ITEM_ID;					--| HORS DE LA TABLE : UN ITEM UTILISATEUR INACTIF,
+                                          ITEM_TYP :out ITEM_TYPE; ENABLED :out BOOLEAN;				--| SANS POIGNEE, DE BOITE VIDE (LOT 6Q)
+                                          ITEM :out HDL; BOX :out RECT );
+  procedure SET_D_ITEM		( THE_DIALOG :DIALOG; ITEM_NO :ITEM_ID;					--| HORS DE LA TABLE : RIEN (LOT 6Q) ; RIEN N'EST
+                                          ITEM_TYP :ITEM_TYPE; ENABLED :BOOLEAN; ITEM :HDL; BOX :RECT );		--| TRACE
+  procedure HIDE_D_ITEM		( THE_DIALOG: DIALOG; THE_ITEM :ITEM_NUM );				--| LOT 6Q : LE CONTROLE EST CACHE AUSSI
   procedure SHOW_D_ITEM		( THE_DIALOG :DIALOG; THE_ITEM :ITEM_NUM );
-  procedure GET_I_TEXT		( ITEM :HDL; TEXT :in out STR255 );
-  procedure SET_I_TEXT		( ITEM :HDL; TEXT : STRING );
-  procedure SEL_I_TEXT		( THE_DIALOG :DIALOG; ITEM_NO :ITEM_NUM; STRT_SEL, END_SEL :NATURAL );
-  function  GET_ALRT_STAGE								return SHORT;
+  procedure GET_I_TEXT		( ITEM :HDL; TEXT :in out STR255 );					--| LES 255 PREMIERS CARACTERES AU PLUS
+  procedure SET_I_TEXT		( ITEM :HDL; TEXT : STRING );						--| LOT 6Q : L'ITEM EST RETRACE
+  procedure SEL_I_TEXT		( THE_DIALOG :DIALOG; ITEM_NO :ITEM_NUM; STRT_SEL, END_SEL :NATURAL );	--| UN CHAMP DE SAISIE VISIBLE : IL DEVIENT COURANT
+  function  GET_ALRT_STAGE								return SHORT;	--| 0 A 3 ; -1 AVANT LA PREMIERE ALERTE
   procedure RESET_ALRT_STAGE;
 
 -- USER_ITEM PROCEDURE
 
-  -- PROCEDURE MY_ITEM	( THE_WINDOW :WINDOW; ITEM_NO :ITEM_NUM );
-
+  -- PROCEDURE MY_ITEM        ( THE_WINDOW :WINDOW; ITEM_NO :ITEM_NUM );					--| LE PORT DU DIALOGUE EST COURANT, SA DECOUPE
+												--| REDUITE A LA BOITE DE L'ITEM
 -- SOUND PROCEDURE
 
-  -- PROCEDURE MY_SOUND	( SOUND_NO :SHORT );
+  -- PROCEDURE MY_SOUND       ( SOUND_NO :SHORT );							--| 0 A 3
 
--- FILTER_PROC FUNCTION FOR MODAL DIALOGS AND ALERTS
+-- FILTER_PROC FOR MODAL DIALOGS AND ALERTS
 
-  -- PROCEDURE MY_FILTER	( THE_DIALOG :DIALOG THE_EVENT :OUT EVENT_RECORD; ITEM_HIT :OUT SHORT; GOT :OUT BOOLEAN );
+  -- PROCEDURE MY_FILTER      ( THE_DIALOG :DIALOG; THE_EVENT :EVENT_RECORD; ITEM_HIT :out ITEM_ID; GOT :out BOOLEAN );	--| GOT : L'EVENEMENT EST TRAITE ; AVEC UN ITEM, IL
+												--| EST RENDU ; AVEC L'ITEM 0, LA BOUCLE CONTINUE
 
 --======================================================================================================================
 end				DIALOGS;						pragma PAGE;

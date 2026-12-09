@@ -49,6 +49,7 @@ NB_SCENES : constant := 20;
                                   BARRE		    => MENUS.NO_MBAR,
                                   VOL_PROGRAMME	    => FILES.NO_VOLUME,
                                   EN_DIALOGUE	    => 0,
+                                  DIALOGUES		    => null,					--| LOT 6Q
                                   MASQUE_EVENEMENTS => KALINDA.EVENTS."-"( KALINDA.EVENTS.EVERY_EVENT, KALINDA.EVENTS.KEY_UP )	--| LOT 6M
                                   );
   VOL			  : VOLUME;

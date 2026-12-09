@@ -182,6 +182,15 @@ Bonjour s'en sert : « Ouvrir... » (Commande-O) lit un document TEXT, « Enregi
 
 **Dialogues et alertes dans une application.** `MODAL_DIALOG` et les alertes s'appellent sans filtre (`SYSTEM.NULL_ADDRESS`, ou la valeur par défaut) : le filtre standard est pris, comme avec un `filterProc` nul sur le Macintosh. Pendant le dialogue, les mises à jour des autres fenêtres du programme sont différées : elles reviennent à sa fin. Pour les retracer tout de suite, le programme donne son propre filtre, une procédure **de niveau bibliothèque** (elle est appelée par son adresse, sans lien statique : une procédure imbriquée ne verrait pas les variables de son englobant). Sur la mise à jour d'une de ses fenêtres, le filtre la trace (`BEGIN_UPDATE` … `END_UPDATE`) et rend faux : le dialogue continue, et rien n'est retracé une seconde fois à la fin. Un filtre remplace le filtre standard : il traite aussi la touche Retour (OK). C'est ce que fait Bonjour pour sa question d'arrêt (paquetage `BONJOUR_FENETRE`, procédure `FILTRE`) ; la touche F le met hors service, pour comparer.
 
+**Les règles des dialogues (lot 6q).**
+- **Les textes `^0` à `^3`** d'un texte fixe sont remplacés par ceux de `PARAM_TEXT` **au tracé**, à toutes leurs occurrences ; le texte de l'item garde ses `^0`. Les quatre textes sont ceux du programme. Un dialogue resté ouvert sous une alerte qui appelle `PARAM_TEXT` prendrait donc le texte de l'alerte : écrire plutôt son texte dans l'item (`GET_D_ITEM` puis `SET_I_TEXT`, qui retrace l'item).
+- **Le clavier** du filtre standard : Retour et Entrée valent le bouton par défaut (l'item 1), Échap et Commande-point l'item 2, **si c'est un bouton actif** ; sinon la touche est avalée. Tab passe au champ de saisie suivant, dont tout le texte est sélectionné. Une touche tenue se répète dans le champ.
+- **La frappe dans un champ de saisie actif** (`ENABLED`) fait revenir `MODAL_DIALOG` à chaque touche, avec le numéro du champ : l'application peut suivre la saisie. Un champ inactif est édité sans retour.
+- **Le filtre** d'une application (`MY_FILTER( LE_DIALOGUE, L_EVENEMENT, ITEM_HIT, GOT )`) qui rend `GOT` avec un item le fait rendre par `MODAL_DIALOG` ; avec l'item 0, l'événement est traité et le dialogue continue.
+- **`MODAL_DIALOG` rend un `ITEM_ID`**. Une ressource absente donne `NO_DIALOG` (`GET_NEW_DIALOG`) ou 0 (les alertes), sans exception ; `DISPOSE_DIALOG` remet la variable à `NO_DIALOG`.
+- **Les alertes** (`ALERT`, `STOP_ALERT`, `NOTE_ALERT`, `CAUTION_ALERT`) entourent d'un trait épais le bouton par défaut de leur stade et gardent leur icône quand la fenêtre est retracée. Dans un dialogue, ce contour est l'affaire de l'application.
+- `HIDE_D_ITEM` et `SHOW_D_ITEM` cachent et montrent aussi le contrôle de l'item ; `DRAW_DIALOG` trace quel que soit le port courant, et le rend.
+
 ## Limites actuelles
 
 - Huit programmes au plus en même temps, dans la limite de la mémoire (avant le lot 6k, cinq, et cinq lancements par session : les blocs programme n'étaient pas rendus).

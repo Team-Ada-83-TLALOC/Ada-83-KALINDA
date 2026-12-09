@@ -5,7 +5,7 @@
 #         JOUE UN SCENARIO A LA SOURIS (XDOTOOL) ET ENREGISTRE CAPTURES ET TRACES.
 #         LE FICHIER FA DE TRAVAIL N'EST JAMAIS TOUCHE.
 #
-#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus | ouverts | remettre | ferme | lancements | fenetres | controles | choix ]          (DEFAUT : bureau)
+#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus | ouverts | remettre | ferme | lancements | fenetres | controles | choix | dialogues ]          (DEFAUT : bureau)
 #         SORTIE      essais/AAAAMMJJ_HHMMSS_SCENARIO/  (*.png, console.txt, resume.txt, piles.txt)
 #         PAQUETS     xvfb xdotool imagemagick xz-utils (gdb facultatif, pour piles.txt)
 #
@@ -316,6 +316,17 @@ case $SCENARIO in
 		aller 900 10; xdotool mousedown 1; attendre 0.4; xdotool mouseup 1; attendre 1
 		clic 960 705;                   attendre 2;  capture clic_sur_la_corbeille
 		aller 135 10; attendre 1; aller 600 400; attendre 2; capture apres_un_titre
+		;;
+	dialogues)									#| LOT 6Q : DANS LA CONFIRMATION D'INITIALISER, ECHAP VAUT
+		inserer									#| ANNULER ET RETOUR VAUT OK ; DANS LE DIALOGUE DU NOM,
+		inserer_b;                      capture fb_monte			#| COMMANDE-A N'EST PAS FRAPPE, TAB SELECTIONNE TOUT LE
+		menu $X_CLEANUP $Y_INITIALISER initialize; attendre 2; capture confirmation	#| CHAMP (LA FRAPPE LE REMPLACE), RETOUR VAUT OK
+		xdotool key Escape;             attendre 2; capture echap_annule
+		menu $X_CLEANUP $Y_INITIALISER initialize2; attendre 2
+		xdotool key Return;             attendre 2; capture retour_vaut_ok
+		xdotool key alt+a;              attendre 0.5; taper Neuf; capture nom_tape
+		xdotool key Tab;                attendre 0.5; taper Autre; capture tab_puis_frappe
+		xdotool key Return;             attendre 8; capture initialise
 		;;
 	infos)
 		inserer

@@ -106,11 +106,11 @@ pragma INLINE( FREE_DIALOG );
 
 --|#################################################################################################
 --|		FUNCTION MODAL_DIALOG		(7)
-function MODAL_DIALOG ( D :DIALOG; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_NUM is
+function MODAL_DIALOG ( D :DIALOG; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID is
 
   JMP_TBL	: DIALOGS_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_DIALOGS );
 
-  function JMP_MODAL_DIALOG ( D :DIALOG; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_NUM;
+  function JMP_MODAL_DIALOG ( D :DIALOG; FILTER_PROC :ADDRESS := STD_FILTER_PROC ) return ITEM_ID;
   pragma INTERFACE ( ADA, JMP_MODAL_DIALOG ); for JMP_MODAL_DIALOG use at JMP_TBL( 7 );
 
 begin return JMP_MODAL_DIALOG ( D, FILTER_PROC ); end MODAL_DIALOG;
