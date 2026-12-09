@@ -1125,8 +1125,9 @@ end				CONTROLS;						pragma PAGE;
   type MBAR			is private;	 
   NO_MBAR				: constant MBAR;
 
-  type MENU_ID			is new SHORT;							--| NUMERO DE MENU
-  type LINE_ID			is new SHORT;							--| NUMERO DE LIGNE (0 EST LA LIGNE DE LA BARRE)
+  type MENU_ID			is new SHORT;							--| NUMERO DE MENU : CELUI DONNE A NEW_MENU (LOT 6P) ;
+												--| 1 ET 2 SONT LES MENUS DU SYSTEME, 0 : AUCUN
+  type LINE_ID			is new SHORT;							--| NUMERO DE LIGNE (0 : LE MENU ENTIER, SON TITRE)
   type COORD			is record MI :MENU_ID; LI :LINE_ID; end record;
 
   MENU_LINE_HEIGHT			: constant SHORT	:= 18;						--| HAUTEUR DE LA LIGNE DE MENU ITEM	
@@ -1136,37 +1137,45 @@ end				CONTROLS;						pragma PAGE;
 
 		--  INITIALIZATION AND ALLOCATION
 
-  function  NEW_MENU		( NUMBER :MENU_ID; ENTITLED :STRING )			return MENU;
-  function  GET_MENU		( RESOURCE_ID :SHORT )				return MENU;
-  procedure DISPOSE_MENU		( THE_MENU :in out MENU );
+  function  NEW_MENU		( NUMBER :MENU_ID; ENTITLED :STRING )			return MENU;	--| UN MENU SANS LIGNES, HORS DE LA BARRE
+  function  GET_MENU		( RESOURCE_ID :SHORT )				return MENU;	--| PAS FAIT (PAS DE RESSOURCE 'MENU') : NO_MENU
+  procedure DISPOSE_MENU		( THE_MENU :in out MENU );						--| LOT 6P : QUITTE LA BARRE, EST RENDU ; L'ARGUMENT
+												--| REVIENT A NO_MENU
 
 		--  FORMING THE MENUS
 
-  procedure APPEND_MENU		( TO_MENU :in out MENU; DATA :STRING );
-  procedure ADD_RES_NAMES		( THE_MENU :in out MENU; THE_TYPE :RES_TYPE; AFTER_ITEM :LINE_ID );
+  procedure APPEND_MENU		( TO_MENU :in out MENU; DATA :STRING );					--| DES LIGNES, SEPAREES PAR ; OU RETOUR. ^C : ICONE
+												--| (1 A 9) ; !C : MARQUE ; <C : STYLE (B, I, U, O,
+												--| S) ; /C : EQUIVALENT CLAVIER ; ( : LIGNE
+												--| INACTIVE ; UN TEXTE QUI COMMENCE PAR # : UNE
+												--| SEPARATION. 31 LIGNES AU PLUS (LOT 6P)
+  procedure ADD_RES_NAMES		( THE_MENU :in out MENU; THE_TYPE :RES_TYPE; AFTER_ITEM :LINE_ID );		--| PAS FAIT
 
 		--  FORMING THE MENU BAR
 
-  procedure INSERT_MENU		( THE_MENU :MENU; BEFORE :MENU_ID );
-  procedure DRAW_MENU_BAR;
-  procedure DELETE_MENU		( OF_ID :MENU_ID );
-  procedure CLEAR_MENU_BAR;
-  function  GET_NEW_M_BAR		( MENU_BAR_ID :SHORT )				return MBAR;
-  function  GET_MENU_BAR								return MBAR;
-  procedure SET_MENU_BAR		( MB :MBAR );
+  procedure INSERT_MENU		( THE_MENU :MENU; BEFORE :MENU_ID );					--| AVANT LE MENU DE NUMERO BEFORE, SINON A LA FIN ;
+												--| RIEN SI LE NUMERO DU MENU EST 0 OU DEJA DANS LA
+												--| BARRE. L'ECRAN N'EST PAS TOUCHE
+  procedure DRAW_MENU_BAR;										--| LA BARRE DU PROGRAMME AU PREMIER PLAN
+  procedure DELETE_MENU		( OF_ID :MENU_ID );							--| LE MENU DE CE NUMERO QUITTE LA BARRE
+  procedure CLEAR_MENU_BAR;										--| IL NE RESTE QUE LES MENUS DU SYSTEME
+  function  GET_NEW_M_BAR		( MENU_BAR_ID :SHORT )				return MBAR;	--| UNE BARRE NEUVE (LA RESSOURCE N'EST PAS LUE)
+  function  GET_MENU_BAR								return MBAR;	--| LA BARRE DU PROGRAMME ELLE-MEME, PAS UNE COPIE
+  procedure SET_MENU_BAR		( MB :MBAR );							--| MB DEVIENT LA BARRE DU PROGRAMME
 
 		--  CHOOSING FROM A MENU
 
-  function  MENU_SELECT		( START_PT :POINT )					return COORD;
-  function  MENU_KEY		( CH :CHAR )					return COORD;
-  procedure HILITE_MENU		( OF_ID :MENU_ID );
+  function  MENU_SELECT		( START_PT :POINT )					return COORD;	--| LE NUMERO DU MENU ET LA LIGNE CHOISIE, SON TITRE
+												--| RESTANT ALLUME ; SINON (0, 0)
+  function  MENU_KEY		( CH :CHAR )					return COORD;	--| DE MEME, POUR UN EQUIVALENT CLAVIER (SANS LA CASSE)
+  procedure HILITE_MENU		( OF_ID :MENU_ID );							--| ALLUME CE TITRE, ETEINT L'ANCIEN ; 0 : ETEINT
 
 		--  CONTROLLING THE APPEARANCE OF ITEMS
 
-  procedure SET_ITEM		( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :STRING );
+  procedure SET_ITEM		( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :STRING );			--| LE TEXTE D'UNE LIGNE, SANS CARACTERES DE COMMANDE
   procedure GET_ITEM		( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :in out STR255 );
-  procedure DISABLE_ITEM		( IN_MENU :MENU; ITEM :LINE_ID );
-  procedure ENABLE_ITEM		( IN_MENU :MENU; ITEM :LINE_ID );
+  procedure DISABLE_ITEM		( IN_MENU :MENU; ITEM :LINE_ID );					--| LA LIGNE 0 : LE MENU ENTIER (LOT 6P), SON TITRE
+  procedure ENABLE_ITEM		( IN_MENU :MENU; ITEM :LINE_ID );					--| GRISE AU PROCHAIN DRAW_MENU_BAR
   procedure CHECK_ITEM		( IN_MENU :MENU; ITEM :LINE_ID; CHECKED :BOOLEAN );
   procedure SET_ITEM_MARK		( IN_MENU :MENU; ITEM :LINE_ID; MARK_CHAR :CHAR );
   function  GET_ITEM_MARK		( IN_MENU :MENU; ITEM :LINE_ID )			return CHAR;
@@ -1179,8 +1188,9 @@ end				CONTROLS;						pragma PAGE;
 
   procedure CALC_MENU_SIZE		( THE_MENU :MENU );
   function  COUNT_M_ITEM		( THE_MENU :MENU )					return SHORT;
-  function  GET_M_HDL		( M :MENU_ID )					return MENU;
-  procedure FLASH_MENU_BAR		( M :MENU_ID );
+  function  GET_M_HDL		( M :MENU_ID )					return MENU;	--| LE MENU DE CE NUMERO DANS LA BARRE DU PROGRAMME ;
+												--| NO_MENU S'IL N'Y EST PAS, ET POUR CEUX DU SYSTEME
+  procedure FLASH_MENU_BAR		( M :MENU_ID );							--| INVERSE CE TITRE ; TOUTE LA BARRE POUR 0
   procedure SET_MENU_FLASH		( COUNT :SHORT );
 
 		--  MENU DEFINITION PROCEDURE
@@ -1198,12 +1208,13 @@ private
 --......................................................................................................................
 
   MAX_MENUS			: constant MENU_ID	:= 16;						--| NOMBRE MAXIMAL DE MENUS	
-  MAX_LINES			: constant LINE_ID	:= 32;
+  MAX_LINES			: constant LINE_ID	:= 31;						--| LOT 6P : 31 LIGNES, ET LA LIGNE 0 POUR LE MENU
 
-  type ENABLINGS			is array ( 1..MAX_LINES ) of BOOLEAN;
+  type ENABLINGS			is array ( LINE_ID range 0..MAX_LINES ) of BOOLEAN;
 					pragma PACK ( ENABLINGS ); for ENABLINGS'SIZE use 32;
 
   type MENU_INFO			is record								--| TYPE POUR L'ENTETE DU MENU
+                                          ID	: MENU_ID;						--| LOT 6P : LE NUMERO DONNE A NEW_MENU
 				  WIDTH	: SHORT;							--| LARGEUR DU MENU
 				  HEIGHT	: SHORT;							--| HAUTEUR DU MENU
 				  ENABLED	: ENABLINGS;						--| TABLES DES AUTORISATIONS DE LIGNE
@@ -1226,7 +1237,8 @@ private
   type MBAR_HEAD			is record								--| TYPE POUR DECRIRE LA BARRE DE MENU
 				  LAST_MENU	: MENU_ID;					--| NUMERO DU DERNIER MENU (AUSSI NOMBRE DE MENUS)
 				  RIGHT_LAST_MENU	: SHORT;						--| COORDONNEE HORIZONTALE DE LA DROITE DU DERNIER MENU	
-				  PROG_MENU_VERSION	: NATURAL;					--| UTILISE PAR DRAWMENUBAR POUR SAVOIR SI LE MENU PROGRAMME A CHANGE	
+                                          PROG_MENU_VERSION : NATURAL;					--| LA VERSION DES MENUS DU SYSTEME QUE LA BARRE PORTE
+                                          HILITED		: MENU_ID;					--| LOT 6P : LE NUMERO DU MENU ALLUME (0 : AUCUN)
 				end record;
 
   package MBARS			is new MEMORY.TABLES ( MBAR_HEAD, MENU_HOOK, MENU_NUMBER );			--| POUR L'ALLOCATION DES BARRES DE MENU

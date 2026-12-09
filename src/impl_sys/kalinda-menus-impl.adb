@@ -1,7 +1,5 @@
---	Vincent MORIN		Universite de Bretagne Occidentale		2018-2025	Licence CC BY-SA 4.0
---	1	2	3	4	5	6	7	8	9	10	11	12
-
-with text_io; use text_io;
+--        Vincent MORIN                 Universite de Bretagne Occidentale                2018-2025 Licence CC BY-SA 4.0
+--        1         2         3         4         5         6         7         8         9         10        11        12
 
 with UNCHECKED_CONVERSION, SYSTEM;
 with KALINDA, GLOBALES;
@@ -9,25 +7,25 @@ with KALINDA, GLOBALES;
 separate( KALINDA.MENUS )
 --======================================================================================================================
 
-		package body			IMPL
+                    package body			IMPL
 
 --======================================================================================================================
 is
 
   use SYSTEM, TYPES, NOYAU, DRAW;
 
-			--  I N I T I A L I Z A T I O N    A N D    A L L O C A T I O N
+                              --  I N I T I A L I Z A T I O N    A N D    A L L O C A T I O N
 
   function  NEW_MENU		( NUMBER :MENU_ID; ENTITLED :STRING )			return MENU;	--| (0)
   function  GET_MENU		( RESOURCE_ID :SHORT )				return MENU;	--| (1)
   procedure DISPOSE_MENU		( THE_MENU :in out MENU );						--| (2)
 
-			--  F O R M I N G    T H E    M E N U S
+                              --  F O R M I N G    T H E    M E N U S
 
   procedure APPEND_MENU		( TO_MENU :in out MENU; DATA :STRING );					--| (3)
   procedure ADD_RES_NAMES		( THE_MENU :in out MENU; THE_TYPE :RES_TYPE; AFTER_ITEM :LINE_ID );		--| (4)
 
-			--  F O R M I N G    T H E    M E N U    B A R
+                              --  F O R M I N G    T H E    M E N U    B A R
 
   procedure INSERT_MENU		( THE_MENU :MENU; BEFORE :MENU_ID );					--| (5)
   procedure DRAW_MENU_BAR;										--| (6)
@@ -37,13 +35,13 @@ is
   function  GET_MENU_BAR								return MBAR;	--| (10)
   procedure SET_MENU_BAR		( MB :MBAR );							--| (11)
 
-			--  C H O O S I N G    F R O M    A    M E N U
+                              --  C H O O S I N G    F R O M    A    M E N U
 
   function  MENU_SELECT		( START_PT :POINT )					return COORD;	--| (12)
   function  MENU_KEY		( CH :CHAR )					return COORD;	--| (13)
   procedure HILITE_MENU		( OF_ID :MENU_ID );							--| (14)
 
-			--  C O N T R O L L I N G    T H E    A P P E A R A N C E    O F    I T E M S
+                              --  C O N T R O L L I N G    T H E    A P P E A R A N C E    O F    I T E M S
 
   procedure SET_ITEM		( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :STRING );			--| (15)
   procedure GET_ITEM		( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :in out STR255 );		--| (16)
@@ -57,7 +55,7 @@ is
   procedure SET_ITEM_STYLE		( IN_MENU :MENU; ITEM :LINE_ID; CH_STYLE :STYLE );			--| (24)
   function  GET_ITEM_STYLE		( IN_MENU :MENU; ITEM :LINE_ID )			return STYLE;	--| (25)
 
-			--  M I S C E L L A N E O U S    R O U T I N E S
+                              --  M I S C E L L A N E O U S    R O U T I N E S
 
   procedure CALC_MENU_SIZE		( THE_MENU :MENU );							--| (26)
   function  COUNT_M_ITEM		( THE_MENU :MENU )					return SHORT;	--| (27)
@@ -67,735 +65,561 @@ is
 
 
   MENUS_TOC		:constant DISPATCH.TOC ( 0..30 ) := (						--| TABLE DE SAUT
-			--  0  A  7
-			NEW_MENU'ADDRESS,		GET_MENU'ADDRESS,
-			DISPOSE_MENU'ADDRESS,	APPEND_MENU'ADDRESS,
-			ADD_RES_NAMES'ADDRESS,	INSERT_MENU'ADDRESS,
-			DRAW_MENU_BAR'ADDRESS,	DELETE_MENU'ADDRESS,
-			--  8  A  15
-			CLEAR_MENU_BAR'ADDRESS,	GET_NEW_M_BAR'ADDRESS,
-			GET_MENU_BAR'ADDRESS,	SET_MENU_BAR'ADDRESS,
-			MENU_SELECT'ADDRESS,	MENU_KEY'ADDRESS,
-			HILITE_MENU'ADDRESS,	SET_ITEM'ADDRESS,
-			-- 16  A  23
-			GET_ITEM'ADDRESS,		DISABLE_ITEM'ADDRESS,
-			ENABLE_ITEM'ADDRESS,	CHECK_ITEM'ADDRESS,
-			SET_ITEM_MARK'ADDRESS,	GET_ITEM_MARK'ADDRESS,
-			SET_ITEM_ICON'ADDRESS,	GET_ITEM_ICON'ADDRESS,
-			-- 24  A  30
-			SET_ITEM_STYLE'ADDRESS,	GET_ITEM_STYLE'ADDRESS,
-			CALC_MENU_SIZE'ADDRESS,	COUNT_M_ITEM'ADDRESS,
-			GET_M_HDL'ADDRESS,		FLASH_MENU_BAR'ADDRESS,
-			SET_MENU_FLASH'ADDRESS
-			);
+                              --  0  A  7
+                              NEW_MENU'ADDRESS,		GET_MENU'ADDRESS,
+                              DISPOSE_MENU'ADDRESS,	APPEND_MENU'ADDRESS,
+                              ADD_RES_NAMES'ADDRESS,	INSERT_MENU'ADDRESS,
+                              DRAW_MENU_BAR'ADDRESS,	DELETE_MENU'ADDRESS,
+                              --  8  A  15
+                              CLEAR_MENU_BAR'ADDRESS,	GET_NEW_M_BAR'ADDRESS,
+                              GET_MENU_BAR'ADDRESS,	SET_MENU_BAR'ADDRESS,
+                              MENU_SELECT'ADDRESS,	MENU_KEY'ADDRESS,
+                              HILITE_MENU'ADDRESS,	SET_ITEM'ADDRESS,
+                              -- 16  A  23
+                              GET_ITEM'ADDRESS,		DISABLE_ITEM'ADDRESS,
+                              ENABLE_ITEM'ADDRESS,	CHECK_ITEM'ADDRESS,
+                              SET_ITEM_MARK'ADDRESS,	GET_ITEM_MARK'ADDRESS,
+                              SET_ITEM_ICON'ADDRESS,	GET_ITEM_ICON'ADDRESS,
+                              -- 24  A  30
+                              SET_ITEM_STYLE'ADDRESS,	GET_ITEM_STYLE'ADDRESS,
+                              CALC_MENU_SIZE'ADDRESS,	COUNT_M_ITEM'ADDRESS,
+                              GET_M_HDL'ADDRESS,		FLASH_MENU_BAR'ADDRESS,
+                              SET_MENU_FLASH'ADDRESS
+                              );
 
+--|---------------------------------------------------------------------------------------------------------------------
+--|       LOT 6P. LES REGLES DU MODULE.
+--|
+--|       UN MENU EST UN BLOC RELOGEABLE : SA FICHE (NUMERO, LARGEUR, HAUTEUR, LIGNES ACTIVES, DEFINITION) PUIS UNE TABLE
+--|       DE CARACTERES : LA LONGUEUR DU TITRE ET LE TITRE, PUIS POUR CHAQUE LIGNE LA LONGUEUR DU TEXTE, LE TEXTE ET QUATRE
+--|       CARACTERES (ICONE, EQUIVALENT CLAVIER, MARQUE, STYLE), ENFIN UNE LONGUEUR NULLE. LE BIT 0 DES LIGNES ACTIVES EST
+--|       CELUI DU MENU ENTIER ; UN MENU A 31 LIGNES AU PLUS. UNE LIGNE DONT LE TEXTE COMMENCE PAR # EST UNE SEPARATION.
+--|
+--|       UNE BARRE EST UN BLOC RELOGEABLE AUSSI : SES MENUS DE GAUCHE A DROITE, CHACUN AVEC LE BORD GAUCHE DE SON TITRE, ET
+--|       LE NUMERO DU MENU ALLUME. SES DEUX PREMIERS MENUS SONT CEUX DU SYSTEME (LES PROGRAMMES, NUMERO 1 ; LA PLUME,
+--|       NUMERO 2), REFAITS QUAND LES PROGRAMMES OU LES ACCESSOIRES CHANGENT : TOUTE ROUTINE QUI LIT UNE BARRE COMMENCE PAR
+--|       L'ACCORDER (ACCORDE), CE QUI Y REMET LES MENUS DU SYSTEME DU MOMENT. CHAQUE PROGRAMME A SA BARRE ; L'ECRAN MONTRE
+--|       CELLE DU PROGRAMME AU PREMIER PLAN, ET UNE ROUTINE NE TRACE QUE SI LA BARRE QU'ELLE TOUCHE EST CELLE-LA.
+--|
+--|       UN MENU EST DESIGNE PAR SON NUMERO, CELUI DONNE A NEW_MENU (INSIDE MACINTOSH) ; IL NE L'ETAIT QUE PAR SA PLACE
+--|       DANS LA BARRE.
+--|
+--|       AUCUNE ROUTINE NE GARDE UN RENOMMAGE D'UN MENU OU D'UNE BARRE A TRAVERS UN APPEL QUI PEUT ALLOUER (UNE MESURE DE
+--|       TEXTE, UN TRACE, UNE RETAILLE) : CE QUI EST LU L'EST PAR M.all.all OU DANS UNE COPIE, CE QUI EST ECRIT L'EST APRES.
+--|---------------------------------------------------------------------------------------------------------------------
 
   CMD			: constant CHAR	:= CHARACTER'VAL( 17 );
   COCHE			: constant CHAR	:= CHARACTER'VAL( 18 );
   DIAMANT			: constant CHAR	:= CHARACTER'VAL( 19 );
   PLUME			: constant CHAR	:= CHARACTER'VAL( 20 );					--| LA PLUME DE KALINDA (LA POMME D'APPLE EST UNE MARQUE)
-   
-  MENU_BAR_HEIGHT		: SHORT	renames WINDOWS.MBAR_HEIGHT;
-   
-			--  R O U T I N E S    I N T E R N E S
 
-  procedure RECONSTRUIT_MENU_PROGS;							--| LOT 5A : LE MENU DES PROGRAMMES, REFAIT DEPUIS LA TABLE
-  procedure RECONSTRUIT_MENU_PLUME;							--| LOT 5C : LE MENU PLUME ET SES ACCESSOIRES
-  procedure AU_SUJET_DE_KALINDA;								--| LOT 5C : SON PREMIER ITEM, DANS TOUT PROGRAMME
-  procedure CHOISIT_AU_MENU_PROGS	( NUMERO :LINE_ID );					--| DES PROGRAMMES ; LE CHOIX D'UN ITEM
-   
-  BARRE_INITIALE	: MBAR		:= NO_MBAR;						--| LOT 5B : CHAQUE TACHE A SA BARRE (SA GLOBALE BARRE) ;
-  BARRE_FORCEE		: MBAR		:= NO_MBAR;						--| CELLE-CI SERT AVANT TOUTE TACHE, LA BARRE FORCEE LE
-  function  MENU_LIST					return MBAR;				--| TEMPS DE CONSTRUIRE OU DE TRACER UNE AUTRE BARRE.	
-  procedure FIXE_MENU_LIST	( B :MBAR );							--| MENU_LIST : LA BARRE DE LA TACHE COURANTE
-  function  BARRE_AFFICHEE				return MBAR;				--| CELLE DU PROGRAMME AU PREMIER PLAN
-  MENUS_PORT		: GRAF_PORT;								--| POINTEUR AU GRAF_PORT DU MENU MANAGER	
-   
-  type GENRE_MENU_OBLIGE	is (NO_MENU0, PROGS_MENU, SYSTEM_MENU);						--| PAR 'POS ON A LES ID DES DEUX MENUS OBLIGATOIRES (COMMUTATION PROGRAMME ET MENU SYSTEME)	
-  type ELT_MENU_SYSTEME	is (RIEN_SM0, MENU_AU_SUJET_DE);						--| PAR 'POS ON A UN NUMERO D'ITEM STANDARD POUR LE MENU SYSTEME	
-  
-  MENU_PROGS, MENU_SYSTEM	: MENU;									--| LES DEUX PREMIERS MENUS OBLIGATOIRES (COMMUTATION  PROGRAMME ET SYSTEME)	
-  SYS_MENU_PROTECT		: BOOLEAN;								--| S'IL EST A 1 ON NE PEUT PAS UTILISER DE MENUID < 3	
-   
-  MENU_INTERVAL		: constant SHORT	:= 8;							--| ESPACE APRES LA CHAINE DE MENU ET L'EQUIVALENT CLAVIER S'IL Y EN A UN					--| DEMI ESPACEMENT ENTRE LES CHA"NES DE MENUS	
-  START_OFFSET		: constant SHORT	:= 7;							--| ESPACE AVANT LE DEBUT DE LA BARRE DE MENUS	
-  EQUIV_WIDTH		: constant SHORT	:= 28;							--| ESPACE POUR UN EQUIVALENT CLAVIER	
-   
-  MENU_ID_HILITED		: MENU_ID;								--| L'ID DU MENU EN EXERGUE, OU 0 SI RIEN	
-  NB_FLASHES		: SHORT;									--| LE NOMBRE D'INVERSIONS DE L'ITEM CHOISI	
-  PROG_MENU_VERSION		: NATURAL;								--| NUMERO DE VERSION DU MENU PROGRAMME (SERT A SAVOIR S'IL A CHANGE)
-  VERSION_VUE			: NATURAL		:= 0;						--| GLOBALES.VERSION_PROGRAMMES A LA DERNIERE RECONSTRUCTION
-  ACCESSOIRES_VUS			: NATURAL			:= 0;					--| GLOBALES.VERSION_ACCESSOIRES, DE MEME (LOT 5C)
-   
-  type ACTION_MENU		is ( OP_DRAW, OP_SELECT, OP_CALC );
-   
-   
-  PROGS_STR		: constant STRING	:= '"' & "Bureau" & '"';					--| LE PROGRAMME DU BUREAU (ETAIT "Finder", NOM DEPOSE PAR APPLE)
-  SYSTEM_STR		: constant STRING	:= "" & PLUME;						--| LEURS CHAINES D'ENTETE MENU
-  SYSTEM_MENU_STR		: constant STRING	:= "Au sujet de KALINDA...";					--| LA CHAINE DE CONTENU DU MENU SYSTEME
-   
+  MENU_BAR_HEIGHT		: SHORT	renames WINDOWS.MBAR_HEIGHT;
+
+  ID_PROGS		: constant MENU_ID	:= 1;							--| LES NUMEROS DES DEUX MENUS DU SYSTEME
+  ID_PLUME		: constant MENU_ID	:= 2;
+  NB_SYSTEME		: constant MENU_ID	:= 2;							--| ILS SONT LES DEUX PREMIERS DE TOUTE BARRE
+
+  MENU_INTERVAL		: constant SHORT	:= 8;							--| DE PART ET D'AUTRE D'UN TITRE ; APRES LE TEXTE D'UNE LIGNE
+  START_OFFSET		: constant SHORT	:= 7;							--| AVANT LE PREMIER TITRE
+  EQUIV_WIDTH		: constant SHORT	:= 28;							--| LA PLACE D'UN EQUIVALENT CLAVIER
+
+  BARRE_INITIALE		: MBAR		:= NO_MBAR;						--| LA BARRE D'AVANT TOUTE TACHE
+  MENUS_PORT		: GRAF_PORT;								--| LE PORT DU GESTIONNAIRE : TOUT L'ECRAN, POLICE DU SYSTEME
+  MENU_PROGS, MENU_SYSTEM	: MENU;									--| LES DEUX MENUS DU SYSTEME, EN ZONE SYSTEME
+  VERSION_SYSTEME		: NATURAL		:= 0;							--| AUGMENTE QUAND L'UN D'EUX EST REFAIT
+  VERSION_VUE		: NATURAL		:= 0;							--| GLOBALES.VERSION_PROGRAMMES A LA DERNIERE RECONSTRUCTION
+  ACCESSOIRES_VUS		: NATURAL		:= 0;							--| GLOBALES.VERSION_ACCESSOIRES, DE MEME
+  NB_FLASHES		: SHORT		:= 3;							--| CLIGNOTEMENTS DE LA LIGNE CHOISIE
+
+  type ACTION_MENU		is ( OP_DRAW, OP_SELECT, OP_CALC );						--| LES MESSAGES DE LA DEFINITION D'UN MENU
+
+  SYSTEM_MENU_STR		: constant STRING	:= "Au sujet de KALINDA...";
+
+  function  EN_CHAR		is new UNCHECKED_CONVERSION( DRAW.STYLE, CHAR );
+  function  EN_STYLE	is new UNCHECKED_CONVERSION( CHAR, DRAW.STYLE );
+  SANS_STYLE		: constant STYLE	:= ( others => FALSE );
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       LA TABLE D'UN MENU
 --|---------------------------------------------------------------------------------------------------------------------
 
-				-------------
-	procedure			STD_MENU_PROC			( A		:ACTION_MENU;
-								  ME		:MENU;
-								  CADRE		:RECT;
-								  PTTOUCHE	:POINT;
-								  TOUCHEE		:in out LINE_ID )
-is				-------------
+--|       FUNCTION NOMBRE
+function NOMBRE ( M :MENU ) return LINE_ID is								--| LE NOMBRE DE LIGNES
+  IC : NATURAL := CHAR'POS( M.all.all.T( 0 ) ) + 1;
+  L  : NATURAL;
+  N  : LINE_ID := 0;
+begin
+  loop
+    L := CHAR'POS( M.all.all.T( IC ) );
+    exit when L = 0;
+    N := N + 1;
+    IC := IC + L + 5;
+  end loop;
+  return N;
+end NOMBRE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION DEBUT
+function DEBUT ( M :MENU; J :LINE_ID ) return NATURAL is							--| L'INDICE DE LA LONGUEUR DE LA LIGNE J ; POUR
+  IC : NATURAL := CHAR'POS( M.all.all.T( 0 ) ) + 1;							--| J AU-DELA DE LA DERNIERE, CELUI DE LA
+  L  : NATURAL;											--| LONGUEUR NULLE QUI TERMINE LA TABLE
+  N  : LINE_ID := 1;
+begin
+  loop
+    L := CHAR'POS( M.all.all.T( IC ) );
+    exit when L = 0 or N >= J;
+    N := N + 1;
+    IC := IC + L + 5;
+  end loop;
+  return IC;
+end DEBUT;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION EXISTE
+function EXISTE ( M :MENU; J :LINE_ID ) return BOOLEAN is
+begin
+  return M /= NO_MENU and then J >= 1 and then J <= NOMBRE( M );
+end EXISTE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION TEXTE
+function TEXTE ( M :MENU; J :LINE_ID ) return STRING is							--| LE TEXTE DE LA LIGNE J (0 : LE TITRE), RECOPIE
+  IC : NATURAL := 0;
+begin
+  if J > 0 then IC := DEBUT( M, J ); end if;
+  declare
+    S : STRING( 1 .. CHAR'POS( M.all.all.T( IC ) ) );
+  begin
+    for K in S'RANGE loop S( K ) := M.all.all.T( IC + K ); end loop;
+    return S;
+  end;
+end TEXTE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION INDICATEUR
+function INDICATEUR ( M :MENU; J :LINE_ID; LEQUEL :NATURAL ) return CHAR is					--| 0 : L'ICONE, 1 : L'EQUIVALENT, 2 : LA MARQUE,
+  IC : constant NATURAL := DEBUT( M, J );								--| 3 : LE STYLE
+begin
+  return M.all.all.T( IC + CHAR'POS( M.all.all.T( IC ) ) + 1 + LEQUEL );
+end INDICATEUR;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       PROCEDURE FIXE_INDICATEUR
+procedure FIXE_INDICATEUR ( M :MENU; J :LINE_ID; LEQUEL :NATURAL; C :CHAR ) is
+  IC : NATURAL;
+begin
+  if not EXISTE( M, J ) then return; end if;
+  IC := DEBUT( M, J );
+  M.all.all.T( IC + CHAR'POS( M.all.all.T( IC ) ) + 1 + LEQUEL ) := C;
+end FIXE_INDICATEUR;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION SEPARATION
+function SEPARATION ( M :MENU; J :LINE_ID ) return BOOLEAN is						--| LE TEXTE COMMENCE PAR #
+begin
+  return M.all.all.T( DEBUT( M, J ) + 1 ) = '#';
+end SEPARATION;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION CHOISISSABLE
+function CHOISISSABLE ( M :MENU; J :LINE_ID ) return BOOLEAN is						--| LE MENU ET LA LIGNE SONT ACTIFS, ET LA LIGNE
+begin												--| N'EST PAS UNE SEPARATION
+  return EXISTE( M, J ) and then M.all.all.E.ENABLED( 0 ) and then M.all.all.E.ENABLED( J ) and then not SEPARATION( M, J );
+end CHOISISSABLE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       PROCEDURE REMPLACE
+procedure REMPLACE ( M :MENU; OU, ANCIENS :NATURAL; NEUFS :MENS.TABLE_ELEMENTS ) is				--| DANS LA TABLE, LES ANCIENS ELEMENTS A PARTIR
+  VIEUX  : constant MENS.TABLE_ELEMENTS := M.all.all.T;							--| DE OU SONT REMPLACES PAR NEUFS. LA TABLE EST
+  TAILLE : constant NATURAL := DEBUT( M, LINE_ID'LAST ) + 1;						--| RECOPIEE AVANT LA RETAILLE, ET RECRITE APRES
+begin												--| (LE BLOC PEUT AVOIR BOUGE)
+  MENS.SET_HANDLE_SIZE( MENS.HDL( M ), TAILLE - ANCIENS + NEUFS'LENGTH );
+  for I in 0 .. OU - 1 loop M.all.all.T( I ) := VIEUX( I ); end loop;
+  for I in NEUFS'RANGE loop M.all.all.T( OU + I - NEUFS'FIRST ) := NEUFS( I ); end loop;
+  for I in OU + ANCIENS .. TAILLE - 1 loop M.all.all.T( I - ANCIENS + NEUFS'LENGTH ) := VIEUX( I ); end loop;
+end REMPLACE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       PROCEDURE CALCULE
+procedure CALCULE ( M :MENU ) is									--| LA LARGEUR ET LA HAUTEUR DU MENU DEROULE,
+  SAVE_PORT : constant GRAF_PORT := GET_PORT;								--| EN POLICE DU SYSTEME : LA PLACE DE LA MARQUE,
+  N	  : constant LINE_ID   := NOMBRE( M );								--| LE TEXTE DANS SON STYLE, UNE MARGE, ET LA
+  W, WL	  : SHORT		   := 0;									--| PLACE D'UN EQUIVALENT CLAVIER S'IL Y EN A UN
+begin
+  SET_PORT( MENUS_PORT );
+  for J in 1 .. N loop
+    WL := MARK_WIDTH + MENU_INTERVAL;
+    if not SEPARATION( M, J ) then
+      declare
+        S : constant STRING := TEXTE( M, J );
+        F : constant STYLE  := EN_STYLE( INDICATEUR( M, J, 3 ) );
+      begin
+        TEXT_FACE( F );
+        WL := WL + STRING_WIDTH( S );
+        TEXT_FACE( SANS_STYLE );
+      end;
+      if INDICATEUR( M, J, 1 ) /= ASCII.NUL then WL := WL + EQUIV_WIDTH; end if;
+    end if;
+    if WL > W then W := WL; end if;
+  end loop;
+  SET_PORT( SAVE_PORT );
+  M.all.all.E.WIDTH	 := W;
+  M.all.all.E.HEIGHT := SHORT( N ) * MENU_LINE_HEIGHT;
+end CALCULE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       PROCEDURE AJOUTE_LIGNES
+procedure AJOUTE_LIGNES ( M :MENU; DATA :STRING; TEL_QUEL :BOOLEAN ) is					--| LES LIGNES DECRITES PAR DATA, A LA FIN DU MENU.
+  D      : constant STRING( 1 .. DATA'LENGTH ) := DATA;							--| ; OU RETOUR : FIN DE LIGNE ; ^C : ICONE (DE 1
+  NEUFS  : MENS.TABLE_ELEMENTS( 0 .. 5 * ( DATA'LENGTH + 1 ) );						--| A 9) ; !C : MARQUE ; <C : STYLE (B, I, U, O OU
+  POS    : NATURAL := 0;										--| S) ; /C : EQUIVALENT CLAVIER ; ( : LIGNE
+  N0     : constant LINE_ID := NOMBRE( M );								--| INACTIVE. UN DE CES CARACTERES EN FIN DE DATA,
+  N      : LINE_ID := N0;										--| SANS LE SUIVANT, EST IGNORE. UNE LIGNE SANS
+  INACTIVES : array ( LINE_ID range 1 .. MAX_LINES ) of BOOLEAN := ( others => FALSE );				--| TEXTE N'EST PAS CREEE ; AU-DELA DE MAX_LINES,
+  T      : STRING( 1 .. 255 );									--| LES LIGNES SONT PERDUES. TEL_QUEL : DATA EST
+  L      : NATURAL := 0;										--| LE TEXTE D'UNE SEULE LIGNE, SANS COMMANDES
+  ICONE, EQUIV, MARQUE : CHAR := ASCII.NUL;								--| (LES NOMS DES PROGRAMMES ET DES ACCESSOIRES)
+  FACE   : STYLE := SANS_STYLE;
+  INACTIVE : BOOLEAN := FALSE;
+  I      : NATURAL := 1;
+  C      : CHAR;
+
+  procedure RANGE_LA is
+  begin
+    if L > 0 and N < MAX_LINES then
+      N := N + 1;
+      INACTIVES( N ) := INACTIVE;
+      NEUFS( POS ) := CHAR'VAL( L );
+      for K in 1 .. L loop NEUFS( POS + K ) := T( K ); end loop;
+      NEUFS( POS + L + 1 ) := ICONE;
+      NEUFS( POS + L + 2 ) := EQUIV;
+      NEUFS( POS + L + 3 ) := MARQUE;
+      NEUFS( POS + L + 4 ) := EN_CHAR( FACE );
+      POS := POS + L + 5;
+    end if;
+    L := 0; ICONE := ASCII.NUL; EQUIV := ASCII.NUL; MARQUE := ASCII.NUL; FACE := SANS_STYLE; INACTIVE := FALSE;
+  end RANGE_LA;
+
+  procedure GARDE ( C :CHAR ) is
+  begin
+    if L < 255 then L := L + 1; T( L ) := C; end if;
+  end GARDE;
+
+begin
+  while I <= D'LAST loop
+    C := D( I );
+    if TEL_QUEL then
+      GARDE( C );
+    elsif C = ';' or C = ASCII.CR then
+      RANGE_LA;
+    elsif C = '(' then
+      INACTIVE := TRUE;
+    elsif C = '^' or C = '!' or C = '<' or C = '/' then
+      if I < D'LAST then
+        I := I + 1;
+        case C is
+          when '^' => if D( I ) in '1' .. '9' then ICONE := CHAR'VAL( CHAR'POS( D( I ) ) - CHAR'POS( '0' ) ); end if;
+          when '!' => MARQUE := D( I );
+          when '/' => EQUIV := D( I );
+          when others =>
+            case D( I ) is
+              when 'B' | 'b' => FACE( BOLD ) := TRUE;
+              when 'I' | 'i' => FACE( ITALIC ) := TRUE;
+              when 'U' | 'u' => FACE( UNDERLINE ) := TRUE;
+              when 'O' | 'o' => FACE( OUTLINE ) := TRUE;
+              when 'S' | 's' => FACE( SHADOW ) := TRUE;
+              when others => null;
+            end case;
+        end case;
+      end if;
+    else
+      GARDE( C );
+    end if;
+    I := I + 1;
+  end loop;
+  RANGE_LA;
+  if N = N0 then return; end if;
+  REMPLACE( M, DEBUT( M, LINE_ID'LAST ), 0, NEUFS( 0 .. POS - 1 ) );
+  for J in N0 + 1 .. N loop M.all.all.E.ENABLED( J ) := not INACTIVES( J ); end loop;
+  CALCULE( M );
+end AJOUTE_LIGNES;
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       LA DEFINITION STANDARD D'UN MENU
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|       PROCEDURE STD_MENU_PROC
+procedure STD_MENU_PROC ( A :ACTION_MENU; ME :MENU; CADRE :RECT; PTTOUCHE :POINT; TOUCHEE :in out LINE_ID ) is	--| OP_DRAW : LE MENU DEROULE, DANS CADRE.
+												--| OP_SELECT : LA LIGNE SOUS PTTOUCHE S'ALLUME,
+  function HAUT_DE ( J :LINE_ID ) return SHORT is								--| TOUCHEE (LA LIGNE ALLUMEE, 0 SI AUCUNE) EST
+  begin												--| ETEINTE ET MISE A JOUR. LE PORT COURANT EST
+    return CADRE.TOP_LEFT.V + ( SHORT( J ) - 1 ) * MENU_LINE_HEIGHT;						--| CELUI DU GESTIONNAIRE
+  end HAUT_DE;
+
+  procedure INVERSE ( J :LINE_ID ) is
+  begin
+    INVERT_RECT( ( ( V => HAUT_DE( J ),		         H => CADRE.TOP_LEFT.H + 1 ),
+                   ( V => HAUT_DE( J ) + MENU_LINE_HEIGHT, H => CADRE.BOT_RIGHT.H - 2 ) ) );
+  end INVERSE;
+
 begin
   if A = OP_DRAW then
     declare
-      MENU_RECT		: RECT	:= CADRE;								--| CADRE EXTERIEUR DU MENU (ENGLOBE LES SURLIGNAGES)
+      MENU_RECT : RECT	     := CADRE;
+      N	      : constant LINE_ID := NOMBRE( ME );
+      ENTIER    : constant BOOLEAN := ME.all.all.E.ENABLED( 0 );
+      STRBASE   : SHORT;
     begin
-      MENU_RECT.TOP_LEFT.H := MENU_RECT.TOP_LEFT.H + 1;							--| RENTRER D'UN PIXEL A GAUCHE (DANS LA BORDURE SIMPLE DE GAUCHE)
-      MENU_RECT.BOT_RIGHT  := MENU_RECT.BOT_RIGHT - (2,2);							--| RENTRER DE 2 PIXELS (DANS LA BORDURE DOUBLE DU BAS ET DE DROITE)
-      ERASE_RECT( MENU_RECT );									--| EFFACER LE RECTANGLE INTERIEUR DU MENU	
-      INSET_RECT( MENU_RECT, (-1,-1) );									--| REVENIR VERS L'EXTERIEUR
-      FRAME_RECT( MENU_RECT );									--| ET ENCADRER DANS LES COORDONNEES (BORDURE SIMPLE)	
-      MOVE_TO   ( (V =>MENU_BAR_HEIGHT + 2,     H =>MENU_RECT.BOT_RIGHT.H) );					--| ALLER SUR LE BORD DROIT SOUS LA BARRE DE MENU
-      LINE_TO   ( (V =>MENU_RECT.BOT_RIGHT.V-1, H =>MENU_RECT.BOT_RIGHT.H) );					--| ET DOUBLER LA BORDURE DROITE
-      MOVE_TO   ( (V =>MENU_RECT.BOT_RIGHT.V,   H =>MENU_RECT.TOP_LEFT.H+3) );					--| ALLER SUR LE BORD INFERIEUR
-      LINE_TO   ( MENU_RECT.BOT_RIGHT );								--| ET DOUBLER LA BORDURE INFERIEURE
-           
-      declare
-        NITEM		: LINE_ID		:= 0;
-        LINELENGTH		: NATURAL		:= CHAR'POS( ME.all.all.T(0) );				--| LONGUEUR DE LA CHAINE TITRE DU MENU
-        NC		: POSITIVE	:= LINELENGTH + 1;						--| ALLER SUR LA LONGUEUR DE LA PREMIERE CHAINE DE LIGNE (APRES LE TITRE)
-        NCARACT		: NATURAL;								--| INDICE DU PREMIER CARACTERE DES 4 DE CARACTERISTIQUES
-        STRBASE		: SHORT;
-      begin
-        loop
-          LINELENGTH := CHAR'POS( ME.all.all.T(NC) );							--| LONGUEUR DE LA CHAINE DE LIGNE DU MENU
-          if LINELENGTH = 0 then									--| TERMINER SI LA CHAINE EST VIDE
-            return;
-          end if;
-          NITEM   := NITEM + 1;									--| NUMERO DE LA LIGNE
-          STRBASE := SHORT( NITEM ) * MENU_LINE_HEIGHT + MENU_BAR_HEIGHT - 4;					--| COORDONNEE V DE DEPART DE LA CHAINE DE LA LIGNE MENU
-          MOVE_TO( (V =>STRBASE, H =>MENU_RECT.TOP_LEFT.H + MARK_WIDTH) );					--| Y ALLER EN LAISSANT EN H L'ESPACE GAUCHE ET CELUI D'UNE MARQUE EVENTUELLE
-          NCARACT := NC + LINELENGTH + 1;								--| INDICE DU PREMIER DES 4 CARACTERES DE CARACTERISTIQUES EN FIN DE CHAINE
-          if ME.all.all.T( NC + 1 ) = '#' then								--| LA CHAINE EST UN '#' (LIGNE DE SEPARATION)
-            MOVE( DV => -5, DH => -MARK_WIDTH );								--| SE PLACER SUR LE DEBUT DE LIGNE SEPARATRICE
-            LINE( DV =>0, DH =>MENU_RECT.BOT_RIGHT.H - MENU_RECT.TOP_LEFT.H );					--| ET TRACER LA SEPARATION
-          else
-            declare
-              CHNLIGNE	: STRING( 1 .. LINELENGTH );
-              MARK		: CHAR			:= ME.all.all.T( NCARACT + 2 );
-              EQUIV		: CHAR			:= ME.all.all.T( NCARACT + 1 );
-              TEST_GP	: GRAF_PORT		:= GET_PORT;
-              TEST_PT	: POINT			:= TEST_GP.all.all.O.PN_STATE.PN_LOC;
-                           
-            begin
-              for N in 1..LINELENGTH loop								--| REPORTER LES CARACTERES DE LA LIGNE
-                CHNLIGNE( N ):= ME.all.all.T( NC + N );
-              end loop;
-              DRAW_STRING( CHNLIGNE );									--| DESSINER LA CHAINE LIGNE
-              if MARK /= ASCII.NUL then									--| S'IL Y A UNE LIGNE, SE PLACER AU LIEU DE LA MARQUE ET LA TRACER
-                MOVE_TO  ( (V=> STRBASE, H=> MENU_RECT.TOP_LEFT.H+3) );
-                DRAW_CHAR( MARK );
-              end if;
-              if EQUIV /= ASCII.NUL then
-                MOVE_TO  ( (V=> STRBASE, H=> MENU_RECT.BOT_RIGHT.H-EQUIV_WIDTH) );				--| S'IL Y A UN RACCOURCI CLAVIER
-                DRAW_CHAR( CMD ); DRAW_CHAR( EQUIV );
-              end if;
-            end;
-            if not ME.all.all.E.ENABLED( NITEM ) then
-              declare
-                EP		: PEN_STATE	:= GET_PEN_STATE;
-                ITEMTOP	: SHORT		:= (SHORT(NITEM)-1) * MENU_LINE_HEIGHT + MENU_BAR_HEIGHT;
-                TEMP	: RECT		:= (
-                    			    (V =>ITEMTOP,			H =>MENU_RECT.TOP_LEFT.H + 1),
-					    (V =>ITEMTOP+MENU_LINE_HEIGHT,	H =>MENU_RECT.BOT_RIGHT.H - 2) );
-              begin
-                PEN_MODE     ( SRC_BIC );
-                PEN_PAT      ( PAT_GRAY );
-                PAINT_RECT   ( TEMP );
-                SET_PEN_STATE( EP );
-	    end;
-              end if;
+      MENU_RECT.TOP_LEFT.H := MENU_RECT.TOP_LEFT.H + 1;							--| LE FOND, DANS LE CADRE (SIMPLE A GAUCHE,
+      MENU_RECT.BOT_RIGHT  := MENU_RECT.BOT_RIGHT - ( 2, 2 );						--| DOUBLE A DROITE ET EN BAS)
+      ERASE_RECT( MENU_RECT );
+      INSET_RECT( MENU_RECT, ( -1, -1 ) );
+      FRAME_RECT( MENU_RECT );
+      MOVE_TO( ( V => CADRE.TOP_LEFT.V + 2,	H => MENU_RECT.BOT_RIGHT.H ) );
+      LINE_TO( ( V => MENU_RECT.BOT_RIGHT.V - 1,	H => MENU_RECT.BOT_RIGHT.H ) );
+      MOVE_TO( ( V => MENU_RECT.BOT_RIGHT.V,	H => MENU_RECT.TOP_LEFT.H + 3 ) );
+      LINE_TO( MENU_RECT.BOT_RIGHT );
+      for J in 1 .. N loop
+        STRBASE := HAUT_DE( J ) + MENU_LINE_HEIGHT - 4;							--| LA LIGNE DE BASE DU TEXTE
+        if SEPARATION( ME, J ) then
+          MOVE_TO( ( V => STRBASE - 5, H => MENU_RECT.TOP_LEFT.H ) );
+          LINE( DV => 0, DH => MENU_RECT.BOT_RIGHT.H - MENU_RECT.TOP_LEFT.H );
+        else
+          declare
+            S     : constant STRING := TEXTE( ME, J );							--| TOUT EST RECOPIE AVANT DE TRACER
+            F     : constant STYLE  := EN_STYLE( INDICATEUR( ME, J, 3 ) );
+            EQUIV : constant CHAR   := INDICATEUR( ME, J, 1 );
+            MARK  : constant CHAR   := INDICATEUR( ME, J, 2 );
+          begin
+            MOVE_TO( ( V => STRBASE, H => MENU_RECT.TOP_LEFT.H + MARK_WIDTH ) );
+            TEXT_FACE( F );
+            DRAW_STRING( S );
+            TEXT_FACE( SANS_STYLE );
+            if MARK /= ASCII.NUL then
+              MOVE_TO( ( V => STRBASE, H => MENU_RECT.TOP_LEFT.H + 3 ) );
+              DRAW_CHAR( MARK );
             end if;
-            NC := NC + LINELENGTH + 5;									--| ALLER SUR LA LONGUEUR DE LA CHAINE DE LIGNE SUIVANTE
-          end loop;
-        end;
-      end;
-        
+            if EQUIV /= ASCII.NUL then
+              MOVE_TO( ( V => STRBASE, H => MENU_RECT.BOT_RIGHT.H - EQUIV_WIDTH ) );
+              DRAW_CHAR( CMD ); DRAW_CHAR( EQUIV );
+            end if;
+          end;
+          if not ENTIER or else not ME.all.all.E.ENABLED( J ) then						--| UNE LIGNE INACTIVE, OU TOUTES CELLES D'UN
+            PEN_MODE( SRC_BIC ); PEN_PAT( PAT_GRAY );							--| MENU INACTIF : GRISEE
+            PAINT_RECT( ( ( V => HAUT_DE( J ),		      H => MENU_RECT.TOP_LEFT.H + 1 ),
+                          ( V => HAUT_DE( J ) + MENU_LINE_HEIGHT, H => MENU_RECT.BOT_RIGHT.H - 2 ) ) );
+            PEN_NORMAL;
+          end if;
+        end if;
+      end loop;
+    end;
+
   elsif A = OP_SELECT then
     declare
-      NITEM		: LINE_ID		:= 0;
-      LEFTSIDE		: SHORT		renames CADRE.TOP_LEFT.H;
-      RIGHTSIDE		: SHORT		renames CADRE.BOT_RIGHT.H;
-      BOTTOMSIDE		: SHORT		renames CADRE.BOT_RIGHT.V;
+      NITEM : LINE_ID := 0;
     begin
-      if PTTOUCHE.V >= MENU_BAR_HEIGHT then
-        NITEM := LINE_ID( (PTTOUCHE.V - MENU_BAR_HEIGHT) / MENU_LINE_HEIGHT + 1);				--| ON EST DANS LE MENU, NUMERO DE L'ITEM
-      end if;	
-
-      if NITEM /= TOUCHEE then									--| ON EST HORS DE LA LIGNE ALLUMEE
-        declare 
-          ITEMTOP	: SHORT	:= MENU_LINE_HEIGHT;							--| COORDONNEE HAUTE DE LA LIGNE	
-        begin
-          if TOUCHEE /= 0 then									--| IL Y AVAIT UNE LIGNE ALLUMEE, L'ETEINDRE	
-            ITEMTOP := (SHORT( TOUCHEE ) - 1) * MENU_LINE_HEIGHT + MENU_BAR_HEIGHT;				--| COORDONNEE TOP DE L'ITEM	
-            INVERT_RECT( (
-			(V =>ITEMTOP,			H =>LEFTSIDE + 1),
-			(V =>ITEMTOP + MENU_LINE_HEIGHT,	H =>RIGHTSIDE - 2) ) );			--| ETEINDRE LA LIGNE EN L'INVERSANT
-          end if;
-          TOUCHEE := 0;										--| REMETTRE A 0 L'INDICATION DE LIGNE ALLUMEE
-
-          if NITEM /= 0 then										--| ON EST DANS LES LIGNES
-            ITEMTOP := (SHORT( NITEM ) - 1) * MENU_LINE_HEIGHT + MENU_BAR_HEIGHT;				--| COORDONNEE HAUTE DE LA LIGNE	
-
-
-            if ITEMTOP < BOTTOMSIDE-1 and ME.all.all.E.ENABLED( NITEM ) then					--| ON EST DANS LES LIGNES ET LA LIGNE REPEREE EST UTILISABLE
-              INVERT_RECT( (
-			(V =>ITEMTOP,			H =>LEFTSIDE + 1),
-			(V =>ITEMTOP + MENU_LINE_HEIGHT,	H =>RIGHTSIDE - 2) ) );			--| ALLUMER CETTE LIGNE
-              TOUCHEE := NITEM;									--| RENDRE LE NUMERO DE LIGNE ALLUMEE
-            end if;
-          end if;
-        end;
+      if PT_IN_RECT( PTTOUCHE, CADRE ) then								--| LE POINTEUR DOIT ETRE DANS LE MENU (IL
+        NITEM := LINE_ID( ( PTTOUCHE.V - CADRE.TOP_LEFT.V ) / MENU_LINE_HEIGHT + 1 );				--| SUFFISAIT QU'IL SOIT A LA HAUTEUR D'UNE LIGNE)
+        if not CHOISISSABLE( ME, NITEM ) then NITEM := 0; end if;
       end if;
-
+      if NITEM /= TOUCHEE then
+        if TOUCHEE /= 0 then INVERSE( TOUCHEE ); end if;
+        if NITEM /= 0 then INVERSE( NITEM ); end if;
+        TOUCHEE := NITEM;
+      end if;
     end;
-         
-  else null;
   end if;
-end	STD_MENU_PROC;
-	-------------
+end STD_MENU_PROC;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION CREE_MENU
+function CREE_MENU ( NUMBER :MENU_ID; ENTITLED :STRING ) return MENU is					--| UN MENU SANS LIGNES, ACTIF. LE TITRE EST
+  E  : constant STRING( 1 .. ENTITLED'LENGTH ) := ENTITLED;							--| RAMENE A DES BORNES QUI PARTENT DE 1 (IL ETAIT
+  L  : NATURAL := E'LENGTH;										--| ECRIT AVEC LES BORNES DE LA CHAINE RECUE) ET
+  M  : MENU;											--| COUPE A 255 CARACTERES
+begin
+  if L > 255 then L := 255; end if;
+  M := MENU( MENS.NEW_HANDLE( L + 2 ) );
+  M.all.all.E := ( ID        => NUMBER,
+                   WIDTH     => 0,
+                   HEIGHT    => 0,
+                   ENABLED   => ( others => TRUE ),
+                   MENU_PROC => STD_MENU_PROC'ADDRESS );
+  M.all.all.T( 0 ) := CHAR'VAL( L );
+  for K in 1 .. L loop M.all.all.T( K ) := E( K ); end loop;
+  M.all.all.T( L + 1 ) := ASCII.NUL;
+  return M;
+end CREE_MENU;
 
-
-
-		--   I N I T I A L I Z I N G   T H E   M E N U   M A N A G E R
-
-
-				---------------
-	function			GET_MINIMAL_BAR			return MBAR
-  is				---------------
-
-    SAVED_MBAR	: MBAR	:= BARRE_FORCEE;							--| GARER LA BARRE FORCEE POUR SE SERVIR D' INSERT
-    MIN_BAR	: MBAR	:= MBAR( MBARS.NEW_HANDLE( NATURAL(MAX_MENUS) ) );				--| CREER UNE NOUVELLE BARRE AVEC SES EMPLACEMENTS
-  begin
-    SYS_MENU_PROTECT := FALSE;										--| DEPROTEGRER LE MENU SYSTEME POUR POUVOIR Y INSERER QUELQUECHOSE	
-    BARRE_FORCEE     := MIN_BAR;									--| METTRE UNE NOUVELLE MENU_LIST POUR LES INSERTIONS	
-    BARRE_FORCEE.all.all := (
-			PREMIER	=> 1,
-			DERNIER	=> 16,
-			E	=> (
-				LAST_MENU		=> 0,						--| NOMBRE DE MENUS ACCROCHES	
-				RIGHT_LAST_MENU	=> START_OFFSET,					--| COORDONNEE HORIZONTALE DE LA DROITE DU DERNIER MENU	
-				PROG_MENU_VERSION	=> PROG_MENU_VERSION				--| UTILISE PAR DRAWMENUBAR POUR SAVOIR SI LE MENU PROGRAMME A CHANGE	
-			),
-			NEXT	=> null,
-			T	=> ( others => (	MENU_LEFT	=> 0,
-						MNU	=> null
-            					)
-            		)
-		  );
-    INSERT_MENU( MENU_PROGS, 0 );									--| INSERER LE PREMIER MENU OBLIGATOIRE (COMMUTATION PROGRAMME)	
-    INSERT_MENU( MENU_SYSTEM, 0 );									--| INSERER LE SECOND MENU DANS LA BARRE DES MENUS	
-    BARRE_FORCEE     := SAVED_MBAR;									--| RESTAURER LA BARRE D'AVANT L'APPEL	
-    SYS_MENU_PROTECT := TRUE;										--| REPROTEGER LE MENU SYSTEME
-    return MIN_BAR;
-
-  end	GET_MINIMAL_BAR;
-	---------------
-
-
-  function MENU_LIST return MBAR is								--| LOT 5B : LA BARRE DE LA TACHE COURANTE, CREEE
-    A		: constant ADDRESS	:= GADR( CUR_TSK );					--| MINIMALE A SA PREMIERE DEMANDE (DANS SA ZONE, QUI
-  begin											--| EST LA ZONE COURANTE DU DETENTEUR DU JETON)
-    if BARRE_FORCEE /= NO_MBAR then
-      return BARRE_FORCEE;
-    elsif A = NULL_ADDRESS then
-      return BARRE_INITIALE;
-    end if;
-    declare
-      G		: constant GLOBALES.APROG_TASK_GLOBS	:= GLOBALES.GLOBS( A );
-    begin
-      if G.all.BARRE = NO_MBAR then
-        G.all.BARRE := GET_MINIMAL_BAR;
-      end if;
-      return G.all.BARRE;
-    end;
-  end MENU_LIST;
-
-
-  procedure FIXE_MENU_LIST ( B :MBAR ) is
-    A		: constant ADDRESS	:= GADR( CUR_TSK );
-  begin
-    if A = NULL_ADDRESS then
-      BARRE_INITIALE := B;
-    else
-      GLOBALES.GLOBS( A ).all.BARRE := B;
-    end if;
-  end FIXE_MENU_LIST;
-
-
-  function BARRE_AFFICHEE return MBAR is							--| LA BARRE DU PROGRAMME AU PREMIER PLAN, SINON CELLE
-    T		: constant TSK		:= GLOBALES.INTERACTIVE_TSK;				--| DE L'APPELANT
-  begin
-    if T /= NO_TSK and then GADR( T ) /= NULL_ADDRESS
-       and then GLOBALES.GLOBS( GADR( T ) ).all.BARRE /= NO_MBAR then
-      return GLOBALES.GLOBS( GADR( T ) ).all.BARRE;
-    end if;
-    return MENU_LIST;
-  end BARRE_AFFICHEE;
-
-
-
-		--  A L L O C A T I O N   E T   D E S T R U C T I O N   D E S   M E N U S	
-
-   
-				--------
-	function			NEW_MENU		( NUMBER : MENU_ID; ENTITLED :STRING ) return MENU
-  is				--------
-
-    L_TITRE	: NATURAL		:= ENTITLED'LENGTH;
-    M		: MENU		:= MENU( MENS.NEW_HANDLE( L_TITRE+2 ) );				--| LONGUEUR DU TITRE, TITRE ET UN OCTET DE FIN ASCII.NUL
-  begin
-    M.all.all.E:= (	WIDTH	=> 0,									--| LARGEUR DU MENU
-            	HEIGHT	=> 0,									--| HAUTEUR DU MENU
-            	ENABLED	=> (TRUE, others => FALSE),							--| TABLES DES AUTORISATIONS DE LIGNE
-            	MENU_PROC	=> STD_MENU_PROC'ADDRESS							--| PROCEDURE DE REACTION
-            	);
-    M.all.all.T( 0 ) := CHAR'VAL( L_TITRE );								--| CARACTERE LONGUEUR
-    for NC in ENTITLED'range loop M.all.all.T( NC ) := ENTITLED( NC ); end loop;
-    M.all.all.T( L_TITRE + 1 ) := ASCII.NUL;								--| LIGNE DE MENU DE LONGUEUR NULLE (TERMINER LE MENU)
-    return M;
-
-  end	NEW_MENU;
-	--------
-
-
-				--------
-	function			GET_MENU		( RESOURCE_ID :SHORT ) return MENU
-  is				--------
-
-    M		: MENU := MENU( MENS.TO_HDL( KALINDA.RESOURCES.GET_RESOURCE( ('M','E','N','U'), RESOURCE_ID ) ) );	--| ALLER CHERCHER LA RESSOURCE DEMANDEE
-  -- HP: HDL;
-    PROCID	: ADDRESS	:= TYPES.OFFSET_ADDRESS( M.all.all.E.MENU_PROC, 0 );				--| LE PROC_ID EST MIS A L'ENDROIT DU MENU_PROC DANS LA RESSOURCE
-  begin
-    M.all.all.E.MENU_PROC := STD_MENU_PROC'ADDRESS;							--| ROUTINE PAR DEFAUT	
-      --    IF PROCID /= 0 THEN									--| EN CAS DE ROUTINE NON STANDARD	
-      --      RESSOURCED_ID( "PROC", PROCID, HP );							--| ALLER CHERCHER LA RESSOURCE DEMANDEE	
-      --      M.ALL.ALL.MENU_PROC := HP;								--| PLACER LA POIGNEE DE CETTE PROCEDURE	
-      --    END;
-    return M;
-
-  end	GET_MENU;
-	--------
-
-
-				------------
-	procedure			DISPOSE_MENU	( THE_MENU :in out MENU)
-  is				------------
-
-  begin  MENS.DISPOS_HANDLE ( MENS.HDL(THE_MENU) );
-
-end	DISPOSE_MENU;
-	------------
-   
-
-
-				--  F O R M I N G   T H E   M E N U S				
-   
-
-			-----------
-	procedure		APPEND_MENU		( TO_MENU :in out MENU; DATA :STRING )
-  is			-----------
-
-    ME		: MENU		renames TO_MENU;
-    TH		: NATURAL		:= ME.all.all.T'LENGTH;						--| TAILLE ACTUELLE DE LA TABLE DESCRIPTIVE DU MENU
-    NITEM		: LINE_ID		:= LINE_ID( COUNT_M_ITEM( ME ) );					--| NB DE LIGNES EXISTANTES
-    I_INSERTION	: NATURAL;
-
-		---------------------
-    procedure	PARSE_DATA_AND_APPEND
-    		---------------------
-    is
-      SAVE_PORT	: GRAF_PORT		:= GET_PORT;
-      IC		: POSITIVE		:= DATA'FIRST;
-      EM		: MENU_INFO		renames ME.all.all.E;
-      T		: MENS.TABLE_ELEMENTS	renames ME.all.all.T;
-      C		: CHAR;
-    begin
-      SET_PORT( MENUS_PORT );			-----------
-					PROCESS_ITEM:
-      loop				-----------
-        declare
-          IITEMLEN		: NATURAL		:= I_INSERTION;						--| INDICE EMPLACEMENT DE L'OCTET DE LONGUEUR DE CHAINE
-          ITEMLENGTH	: NATURAL		:= 0;							--| LONGUEUR DE CHAINE DESCRIPTIVE POUR LA LIGNE DE MENU
-          ITEMICON		: SBYTE		:= 0;							--| N8 D'ICONE
-          ITEMSTYLE		: SBYTE		:= 0;							--| N8 DE STYLE
-          ITEMEQUIV		: CHAR		:= ASCII.NUL;						--| CARACTERE D'EQUIVALENT CLAVIER
-          ITEMMARK		: CHAR		:= ASCII.NUL;						--| CARACTERE DE MARQUE
-          WID		: SHORT		:= MARK_WIDTH + MENU_INTERVAL;				--| LARGEUR DE LA CHAINE AFFICHEE (BLANCS INITIAUX)
-          DISABLE,
-          HASEQUIV,
-          HASMARK		: BOOLEAN		:= FALSE;							--| INDICATEURS
-        begin
-          I_INSERTION := I_INSERTION+1;
-				-----------
-				PROCESS_CAR:
-          loop			-----------
-            exit  PROCESS_CAR  when  IC > DATA'LAST;							--| SORTIE SI L'ON PASSE HORS DU LIBELLE
-            C := DATA( IC );										--| CARACTERE DU LIBELLE
-
-            if  C = '#'  then										--| CARACTERE INDIQUANT UNE SEPARATION	
-
-	    ITEMLENGTH      := 1;									--| LA LIGNE DE MENU SEPARATRICE A UNE LONGUEUR UNITE
-	    I_INSERTION     := IITEMLEN + 1;
-	    T( I_INSERTION ):= C;
-	    I_INSERTION     := I_INSERTION + 1;
-	    DISABLE         := TRUE;									--| UNE SEPARATION N'EST PAS UTILISABLE
-	    loop
-	      IC := IC + 1;										--| INDICE DU CARACTERE SUIVANT SUR LE LIBELLE DE MENU
-	      exit PROCESS_CAR when IC > DATA'LAST;							--| FIN DU LIBELLE : LA SEPARATION EST LA DERNIERE
-												--| LIGNE, ET A SES INDICATEURS COMME LES AUTRES (LOT 5C)
-	      C := DATA(IC);									--| CARACTERE SUIVANT DU LIBELLE
-	      exit when  (C = ';')  or  (C = ASCII.CR);							--| SORTIE SUR SEPARATEUR DE LIGNES
-	    end loop;
-	    IC := IC + 1;
-	    exit PROCESS_CAR;
-                     
-	  elsif  C = '^'  then									--| CARACTERE INDIQUANT UNE ICONE	
-	    IC := IC + 1; 
-	    ITEMICON := CHAR'POS( DATA( IC ) );								--| LE CARACTERE DONNE LE CODE D'ICONE
-	    IC := IC + 1; 
-	    exit  PROCESS_CAR  when  IC > DATA'LAST;							--| SUIVANT ET TERMINER SI FIN DU LIBELLE
-                     
-	  elsif  C = '/'  then									--| CARACTERE INDIQUANT UN EQUIVALENT CLAVIER	
-	    HASEQUIV := TRUE;
-	    IC := IC + 1; 
-	    ITEMEQUIV := DATA( IC );									--| LE CARACTERE DONNE LE CODE D'EQUIVALENT
-	    IC := IC + 1; 
-	    exit  PROCESS_CAR  when  IC > DATA'LAST;							--| SUIVANT ET TERMINER SI FIN DU LIBELLE
-                     
-	  elsif  C = '!'  then									--| CARACTERE INDIQUANT UNE MARQUE	
-	    HASMARK := TRUE;
-	    IC := IC + 1; 
-	    ITEMMARK := DATA( IC );
-	    IC := IC + 1; 
-	    exit  PROCESS_CAR  when  IC > DATA'LAST;							--| SUIVANT ET TERMINER SI FIN DU LIBELLE
-                     
-	  elsif  C = '<'  then									--| CARACTERE INDIQUANT UN STYLE	
-	    IC := IC + 1; 
-	    ITEMSTYLE := CHAR'POS( DATA(IC) );
-	    IC := IC + 1; 
-	    exit  PROCESS_CAR  when  IC > DATA'LAST;							--| SUIVANT ET TERMINER SI FIN DU LIBELLE
-                     
-	  elsif  C = '('  then									--| CARACTERE INDIQUANT UNE LIGNE NON UTILISABLE	
-	    DISABLE := TRUE;
-	    IC := IC + 1; 
-	    exit  PROCESS_CAR  when  IC > DATA'LAST;							--| SUIVANT ET TERMINER SI FIN DU LIBELLE
-                     
-	  elsif  (C = ';')  or  (C = ASCII.CR)  then							--| FIN D'ITEM	
-	    IC := IC + 1; 
-	    exit  PROCESS_CAR;
-
-	  else
-	    T( I_INSERTION ):= C;									--| CARACTERE CONSTITUTIF DE LA LIGNE DE MENU
-	    I_INSERTION	:= I_INSERTION + 1;								--| AVANCER LES INDICES ET LA LONGUEUR
-	    ITEMLENGTH	:= ITEMLENGTH + 1;
-	    WID := WID + CHAR_WIDTH( C );
-	    IC  := IC + 1;
-	  end if;
-
-	end loop	PROCESS_CAR;
-		-----------
-
-          if  ITEMLENGTH = 0  then									--| LONGUEUR NULLE DE LA LIGNE
-            T( IITEMLEN ):= CHAR'VAL( 0 ); 								--| ECRIRE CETTE LONGUEUR NULLE
-            exit  PROCESS_ITEM;									--| ET SORTIR DE LA BOUCLE DE TRAITEMENT DES LIGNES DU LIBELLE
-          end if;
-	NITEM := NITEM + 1;										--| UNE LIGNE DE PLUS DANS LE MENU
-	EM.ENABLED( NITEM )  := not DISABLE;	
-	T( IITEMLEN )        := CHAR'VAL( ITEMLENGTH );							--| ECRIRE LA LONGUEUR DE LA LIGNE
-	T( I_INSERTION )     := CHAR'VAL( ITEMICON );							--| ECRIRE L'OCTET D'ICONE
-	T( I_INSERTION + 1 ) := ITEMEQUIV;								--| LE CARACTERE D'EQUIVALENT CLAVIER
-	T( I_INSERTION + 2 ) := ITEMMARK;								--| LE CARACTERE DE MARQUE
-	T( I_INSERTION + 3 ) := CHAR'VAL( ITEMSTYLE );							--| L'OCTET DE STYLE
-	if  HASEQUIV  then  WID:= WID + EQUIV_WIDTH;  end if;							--| ACCROITRE LA LARGUER S'IL Y A UN EQUIVALENT CLAVIER MIS A DROITE
-	if  WID > EM.WIDTH  then EM.WIDTH:= WID;  end if;							--| LE MENU A LA LARGEUR DE SON PLUS LARGE ELEMENT	
-	EM.HEIGHT := EM.HEIGHT + MENU_LINE_HEIGHT;							--| AJOUTER UNE HAUTEUR DE TEXTE SYSTEME AU MENU TOTAL	
-	I_INSERTION := I_INSERTION + 4;									--| INDICE PORTE AU DELA DES INDICATEURS
-        end;
-      end loop PROCESS_ITEM;
-      SET_PORT( SAVE_PORT );
-
-    end	PARSE_DATA_AND_APPEND;
-	---------------------
-  begin
-    MENS.SET_HANDLE_SIZE( MENS.HDL( ME ), TH + 5*(DATA'LENGTH + 1) );						--| METTRE A UNE TAILLE MAXIMALE POSSIBLE
-    I_INSERTION := TH - 1;										--| ADRESSE DE L'INSERTION (EN FIN DE BLOC ACTUEL AVANT LE CARACTERE NUL DE FIN)	
-    PARSE_DATA_AND_APPEND;										--| METTRE LE LIBELLE DANS LE MENU
-    MENS.SET_HANDLE_SIZE( MENS.HDL( ME ), I_INSERTION );							--| REMETTRE A LA TAILLE JUSTE NECESSAIRE
-
-  end	APPEND_MENU;
-	-----------
-
-
-				-------------
-	procedure			ADD_RES_NAMES		( THE_MENU :in out MENU; THE_TYPE :RES_TYPE;
-							  AFTER_ITEM :LINE_ID )
-  is				-------------
-  begin null;
-  end	ADD_RES_NAMES;
-
-
-
-				--  F O R M I N G    T H E    M E N U    B A R
-
-
-
-				-----------
-	procedure			INSERT_MENU		( THE_MENU :MENU; BEFORE :MENU_ID )
-  is				-----------
-       
-    MBH		: MBAR_HEAD		renames MENU_LIST.all.all.E;
-    T		: MBARS.TABLE_ELEMENTS	renames MENU_LIST.all.all.T;
-    LAST_MENU	: MENU_ID			:= MBH.LAST_MENU;						--| NUMERO DU DERNIER MENU ACCROCHE
-    AVANT		: MENU_ID			:= THE_END;
-  begin
-    if not (	THE_MENU = NO_MENU									--| MENU NIL
-		or else  ( SYS_MENU_PROTECT and (AVANT < 3)  and  (AVANT > 0) )				--| PAS D'INSERTION AVANT LES DEUX PREMIERS MENUS OBLIGATOIRES SAUF PROTECTION LEVEE	
-		or else LAST_MENU >= MAX_MENUS							--| PLUS DE PLACE
-	)
-    then 
-            	
-	--|	RECHERCHER SI ME N'EST PAS DEJA INSERE, OU S'IL N'Y A PAS UN MENU DE MEME ID	
-      for  IM in 1 .. MBH.LAST_MENU  loop
-        if  T( IM ).MNU = THE_MENU  then								--| LE MEME MENU EST DEJA LA, TERMINER
-          return;
-        end if;
-        if  IM = BEFORE  then  AVANT := IM;  end if;							--| PROFITER DU PARCOURS POUR REGARDER SI LE NO EST CELUI D'INSERTION	
-      end loop;
-
-	--|	THEMENU N'EST PAS INSERE
-      declare
-        L			: NATURAL		:= CHAR'POS( THE_MENU.all.all.T(0) );				--| LONGUEUR DU TITRE DE MENU
-        LARGEURINSEREE	: SHORT		:= 0;							--| LARGEUR DU MENU INSERE	
-        DROITEDEBARRE	: SHORT		:= MBH.RIGHT_LAST_MENU;					--| COORDONNEE DROITE EXTREME DES MENUS INSERES	
-        SAVE_PORT	: GRAF_PORT	:= GET_PORT;					--| LE TITRE SE MESURE DANS LA POLICE DES MENUS (LOT 5A)
-      begin
-        SET_PORT( MENUS_PORT );
-        for IC in 1..L loop				--| MESURER LE TITRE
-	LARGEURINSEREE := LARGEURINSEREE + CHAR_WIDTH ( THE_MENU.all.all.T(IC) );
-        end loop;
-        SET_PORT( SAVE_PORT );
-        LARGEURINSEREE := LARGEURINSEREE + 2*MENU_INTERVAL;							--| LARGEUR DU MENU INSERE (LARGEUR TITRE MAJOREE DES MARGES)	
-        if  (AVANT = 0)  or  (AVANT = 0)  then								--| INSERTION EN FIN
-	T(LAST_MENU+1):= (MENU_LEFT=> DROITEDEBARRE, MNU=> THE_MENU);						--| INSERER LE MENU ET METTRE LE LEFTM A LA DROITE EXTREME ANCIENNE
-        else											--| INSERTION EN MILIEU DE BARRE, DECALER LES MENUSRECS PLACES APRES ET COMPRIS CELUI AYANT BEFOREID	
-	for IM in reverse AVANT..LAST_MENU loop								--| POUR TOUS LES MENURECS DERRIERE ET COMPRIS CELUI AVANT LEQUEL ON INSERE	
-	  T( IM + 1 ):= (T( IM ).MENU_LEFT + LARGEURINSEREE, T( IM ).MNU);					--| REPORTER LE MENU ET LA COORDONNEE GAUCHE DECALEE DE L'INSERTION
-	end loop;
-	T( AVANT ).MNU := THE_MENU;									--| INSERER LE MENU (LE MENU_LEFT RESTE INTACT)	
-        end if;
-        MBH.LAST_MENU := LAST_MENU + 1;
-        MBH.RIGHT_LAST_MENU := DROITEDEBARRE + LARGEURINSEREE;
-      end;
-    end if;
-
-  end	INSERT_MENU;
-	-----------
-
-
-				-------------
-	procedure			TRACE_BARRE							--| LOT 5B : LA BARRE COURANTE (FORCEE PAR
-  is				-------------							--| DRAW_MENU_BAR)
-
-    MBH		: MBAR_HEAD	renames MENU_LIST.all.all.E;
-    SAVE_PORT	: GRAF_PORT	:= GET_PORT;							--| CONSERVER LE PORT COURANT
-    MENU_RECT	: RECT		:= MENUS_PORT.all.all.O.PORT_RECT;					--| VALEUR INITIALE DU RECT DE BARRE DES MENUS (CORRECT SAUF LE BAS)
- 
- begin
-    if  MBH.PROG_MENU_VERSION /= PROG_MENU_VERSION  then							--| S'IL Y A DESACCORD ENTRE LES VERSIONS DE MENU PROGRAMME	
-      SYS_MENU_PROTECT := FALSE;									--| DEPROTEGER LES MENUS OBLIGATOIRES	
-      DELETE_MENU( 1 );										--| RETIRER LE MENU PROGRAMME	
-      INSERT_MENU( MENU_PROGS, 1 );									--| REINSERER LE MENU PROGRAMME MODIFE	
-      DELETE_MENU( 2 );										--| DE MEME LE MENU PLUME, QUI CHANGE AVEC LES
-      if MBH.LAST_MENU >= 2 then									--| ACCESSOIRES (LOT 5C) : TOUJOURS EN SECONDE PLACE
-        INSERT_MENU( MENU_SYSTEM, 2 );
-      else
-        INSERT_MENU( MENU_SYSTEM, THE_END );
-      end if;
-      SYS_MENU_PROTECT := TRUE;										--| REPROTEGER LES MENUS OBLIGATOIRES	
-      MBH.PROG_MENU_VERSION := PROG_MENU_VERSION;								--| INDIQUER LA NOUVELLE VERSION DE MENU PROGRAMME DANS LA BARRE ACTUELLE	
-    end if;
-    MENU_RECT.BOT_RIGHT.V := MENU_BAR_HEIGHT-1;								--| REMONTER LE BAS DU MENU_RECT
-    SET_PORT ( MENUS_PORT );										--| PASSER AU PORT DU WINDOW MANAGER	
-    FILL_RECT( MENU_RECT, PAT_WHITE );									--| REMPLIR LA BARRE DE BLANC
-    MOVE_TO  ( (V => MENU_BAR_HEIGHT-1, H => 0) );
-    LINE_TO  ( MENU_RECT.BOT_RIGHT - (V => 0, H => 1) );							--| TRACER LA SEPARATION BASSE
-    MOVE_TO  ( (V => MENU_BAR_HEIGHT-6, H => START_OFFSET+MENU_INTERVAL) );					--| POSITION DE DEPART POUR TRACER LES TITRES DE MENUS
-
-    for  IM in 1 .. MBH.LAST_MENU  loop									--| POUR TOUS LES MENUS
-      declare
-        T		: MENS.TABLE_ELEMENTS	renames MENU_LIST.all.all.T(IM).MNU.all.all.T;
-        L		: NATURAL			:= CHAR'POS( T( 0 ) );					--| LONGUEUR DE LA CHAINE TITRE
-      begin
-        for  IC in 1 .. L  loop
-	DRAW_CHAR( T( IC ) );
-        end loop;
-        MOVE( DV => 0, DH => 2*MENU_INTERVAL );								--| LAISSER UN ESPACE STANDARD ENTRE DEUX TITRES DE MENU
-      end;
-    end loop;
-    SET_PORT( SAVE_PORT );										--| PASSER AU PORT DU WINDOW MANAGER	
-
-  end	TRACE_BARRE;
-	-------------
-
-
-				-------------
-	procedure			DRAW_MENU_BAR							--| LOT 5B : L'ECRAN MONTRE LA BARRE DU PROGRAMME
-  is				-------------							--| AU PREMIER PLAN, QUEL QUE SOIT L'APPELANT
-  begin
-    if GLOBALES.VERSION_PROGRAMMES /= VERSION_VUE then						--| LES PROGRAMMES OU LE PREMIER PLAN ONT CHANGE (LOT 5A)
-      VERSION_VUE := GLOBALES.VERSION_PROGRAMMES;
-      RECONSTRUIT_MENU_PROGS;
-    end if;
-    if GLOBALES.VERSION_ACCESSOIRES /= ACCESSOIRES_VUS then					--| LES ACCESSOIRES ONT CHANGE (LOT 5C)
-      ACCESSOIRES_VUS := GLOBALES.VERSION_ACCESSOIRES;
-      RECONSTRUIT_MENU_PLUME;
-    end if;
-    BARRE_FORCEE := BARRE_AFFICHEE;
-    TRACE_BARRE;										--| MET AUSSI A JOUR SON MENU DES PROGRAMMES
-    BARRE_FORCEE := NO_MBAR;
-  exception
-    when others =>
-      BARRE_FORCEE := NO_MBAR;
-      raise;
-  end	DRAW_MENU_BAR;
-	-------------
-
-
-				-----------
-	procedure			DELETE_MENU			( OF_ID :MENU_ID )
-  is				-----------
-
-    MBH			: MBAR_HEAD		renames MENU_LIST.all.all.E;
-    T			: MBARS.TABLE_ELEMENTS	renames MENU_LIST.all.all.T;
-    WID, DROITEDUTROUVE	: SHORT;
-  begin
-    if  not ( (SYS_MENU_PROTECT and (OF_ID < 3)) or (OF_ID > MBH.LAST_MENU) )  then				--| PAS DE DESTRUCTION D'UN MENU OBLIGATOIRE SAUF PROTECTION LEVEE NI D'UN MENU INEXISTANT	
-      if  OF_ID = MBH.LAST_MENU  then									--| SI LE SUIVANT DU MENU TROUVE EST LA FIN DES MENURECS
-        DROITEDUTROUVE := MBH.RIGHT_LAST_MENU;								--| LA DROITE DU TROUVE EST LE RIGHT_LAST_MENU	
-      else
-        DROITEDUTROUVE := T( OF_ID + 1 ).MENU_LEFT;							--| SINON LA DROITE DU TROUVE EST LA GAUCHE DU SUIVANT	
-      end if;
-      WID := DROITEDUTROUVE - T( OF_ID ).MENU_LEFT;							--| LARGEUR DE L'EMPLACEMENT DU TITRE DE MENU TROUVE	
-      for  IM_R in OF_ID+1 .. MBH.LAST_MENU  loop								--| DEPLACER EN ARRIERE EN ECRASANT LE MENUREC ENLEVE	
-        T( IM_R - 1 ) := ( T( IM_R ).MENU_LEFT - WID, T( IM_R ).MNU );					--| RECOPIER EN ARRIERE, GAUCHE DECALEE, M INTACT
-      end loop;
-      MBH.LAST_MENU := MBH.LAST_MENU - 1;
-      MBH.RIGHT_LAST_MENU := MBH.RIGHT_LAST_MENU - WID;
-    end if;
-
-  end	DELETE_MENU;
-	-----------
-
-
-				--------------
-	procedure			CLEAR_MENU_BAR
-  is				--------------
-
-    EBM		: MBAR_HEAD	renames MENU_LIST.all.all.E;
-  begin
-    if  EBM.LAST_MENU > 2  then									--| S'IL Y A DES MENUS NON OBLIGATOIRES
-      EBM.LAST_MENU := 2;
-      EBM.RIGHT_LAST_MENU := MENU_LIST.all.all.T( 3 ).MENU_LEFT;						--| IL N'Y A PLUS QUE LES DEUX OBLIGATOIRES, LA DROITE DE LA BARRE EST LA GAUCHE DU 3 IEME MENU
-    end if;
-
-  end	CLEAR_MENU_BAR;
-	--------------
-
-
-				-------------
-	function			GET_NEW_M_BAR		( MENU_BAR_ID :SHORT ) return MBAR
-  is
-
-    RETOURNEE	: MBAR;
---    BM	: MENUBAR	:= MENUBAR(RESOURCES.GETRESOURCE( NOM ));
-  begin
-    RETOURNEE := GET_MINIMAL_BAR;									--| UNE BARRE MINIMALE (LA RESSOURCE N'EST PAS ENCORE LUE)	
---  AI:= AS2(HB^); AI:= AS2(ADR( AI ) + SIZEOF( S2 ) );							--| POINTER LE LAST_MENU ET LES MENU_IDS, PUIS RENDRE LE NOMBRE DE MENUS	
---  FOR NID IN 1..LAST_MENU LOOP
---   AI:= AS2(ADR(AI) + SIZEOF(S2));									--| PRENDRE LE MENU_ID ET MONTER LE POINTEUR	
---    INSERT ( MENURESSOURCE( MENU_ID ), 0 );								--| INSERER	
---  END LOOP;
-    return RETOURNEE;	
-
-  end	GET_NEW_M_BAR;
-	-------------
-
-
-				------------
-	function			GET_MENU_BAR			return MBAR
-  is				------------
-  begin  return MENU_LIST;
-  end	GET_MENU_BAR;
-	------------
-
-
-				------------
-	procedure			SET_MENU_BAR			( MB :MBAR )
-  is
-  begin 
-    if  MB /= NO_MBAR  then  FIXE_MENU_LIST( MB );  end if;
-
-  end	SET_MENU_BAR;
-	------------ 
-   
-   
-
-				--  C H O O S I N G   F R O M   A   M E N U
-
-
-
-				----------------
-	procedure			RESET_MENU_WIDTH
-  is				----------------
-
-    T		: MENS.TABLE_ELEMENTS	renames  MENU_PROGS.all.all.T;
-    L		: NATURAL			:= CHAR'POS( T( 0 ) );					--| LONGUEUR DU TITRE
-    IC		: NATURAL			:= L + 1;							--| INDICE DE LA LONGUEUR DE LA LIGNE 1
-    WIDMAX	: SHORT			:= 0;							--| PLUS GRANDE LARGEUR DU MENU
-    SAVE_PORT	: GRAF_PORT	:= GET_PORT;							--| LES LARGEURS SONT CELLES DE LA POLICE DES MENUS (LOT 5A :
-  begin
-    SET_PORT( MENUS_PORT );									--| LE PORT COURANT ETAIT CELUI DE L'APPELANT)
-    L := CHAR'POS( T(IC) );										--| LONGUEUR DE LA LIGNE 1
-    while  L /= 0  loop											--| TANT QUE LE NOM D'ITEM EXISTE
-      declare
-        WID	: SHORT	:= 0;
-      begin
-        for  IP in IC+1 .. IC+L  loop
-	WID := WID + CHAR_WIDTH( T( IP ) );								--| CUMULER LA LARGEUR DES CARACTERES
-        end loop;
-        WID := WID + MARK_WIDTH + MENU_INTERVAL;								--| LARGEUR DE L'EMPLACEMENT POUR LA LIGNE DE MENU RAJOUTEE	
-        if  WID > WIDMAX  then  WIDMAX:= WID;  end if;								--| PLUS GRANDE LARGEUR EVENTUELLEMENT MISE A JOUR
-      end;
-      IC := IC + L + 5;										--| ALLER A LA LONGUEUR DE LA LIGNE SUIVANTET	
-      L := CHAR'POS ( T( IC ) );
-    end loop;
-    MENU_PROGS.all.all.E.WIDTH := WIDMAX;									--| LE MENU A LA LARGEUR DE SON PLUS LARGE ELEMENT
-    SET_PORT( SAVE_PORT );
-
-  end	RESET_MENU_WIDTH;
-	----------------
 
 
 --|---------------------------------------------------------------------------------------------------------------------
+--|       LES BARRES
+--|---------------------------------------------------------------------------------------------------------------------
 
-	procedure		RECONSTRUIT_MENU_PROGS		is				--| LOT 5A. LE TITRE EST LE NOM, ENTRE GUILLEMETS, DU
-											--| PROGRAMME AU PREMIER PLAN ; LES ITEMS SONT LES AUTRES,
-  ANCIEN			: MENU			:= MENU_PROGS;		--| DU PLUS RECEMMENT QUITTE AU PLUS ANCIEN (LA CHAINE
-  T				: NOYAU.TSK		:= GLOBALES.INTERACTABLES;		--| INTERACTABLES). LE BUREAU S'APPELLE "Bureau" ; LES
-											--| AUTRES PROGRAMMES SONT DANS GLOBALES.PROGRAMMES.
-  Z				: constant MEMORY.ZONE	:= MEMORY.GET_ZONE;			--| LE MENU VIT EN ZONE SYSTEME : L'APPEL PEUT VENIR DE LA
-											--| TACHE D'UN PROGRAMME DONT LA ZONE SERA RENDUE
-  function NOM_DE ( P :NOYAU.TSK ) return STRING is					--| LE MENU EST REMPLACE DANS LA BARRE PAR DRAW_MENU_BAR
-  begin											--| (PROG_MENU_VERSION), L'ANCIEN EST RENDU ENSUITE
+--|       PROCEDURE PLACE_TITRES
+procedure PLACE_TITRES ( B :MBAR ) is									--| LE BORD GAUCHE DE CHAQUE TITRE ET LA DROITE DU
+  SAVE_PORT : constant GRAF_PORT := GET_PORT;								--| DERNIER. LES TITRES SONT MESURES D'ABORD, LA
+  N	  : constant MENU_ID   := B.all.all.E.LAST_MENU;							--| BARRE EST ECRITE ENSUITE
+  LARGEURS  : array ( MENU_NUMBER ) of SHORT;
+  G	  : SHORT		   := START_OFFSET;
+begin
+  SET_PORT( MENUS_PORT );
+  for R in 1 .. N loop
+    LARGEURS( R ) := STRING_WIDTH( TEXTE( B.all.all.T( R ).MNU, 0 ) ) + 2 * MENU_INTERVAL;
+  end loop;
+  SET_PORT( SAVE_PORT );
+  for R in 1 .. N loop
+    B.all.all.T( R ).MENU_LEFT := G;
+    G := G + LARGEURS( R );
+  end loop;
+  B.all.all.E.RIGHT_LAST_MENU := G;
+end PLACE_TITRES;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       PROCEDURE ACCORDE
+procedure ACCORDE ( B :MBAR ) is									--| LES MENUS DU SYSTEME DU MOMENT DANS LA BARRE :
+begin												--| ELLE POUVAIT GARDER LA POIGNEE D'UN MENU REFAIT
+  B.all.all.T( 1 ).MNU := MENU_PROGS;									--| DEPUIS, DONC DETRUIT
+  B.all.all.T( 2 ).MNU := MENU_SYSTEM;
+  if B.all.all.E.PROG_MENU_VERSION /= VERSION_SYSTEME then
+    B.all.all.E.PROG_MENU_VERSION := VERSION_SYSTEME;
+    PLACE_TITRES( B );
+  end if;
+end ACCORDE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION BARRE_MINIMALE
+function BARRE_MINIMALE return MBAR is									--| UNE BARRE NEUVE, AVEC LES DEUX MENUS DU SYSTEME
+  B : constant MBAR := MBAR( MBARS.NEW_HANDLE( NATURAL( MAX_MENUS ) ) );
+begin
+  B.all.all := ( PREMIER => 1,
+                 DERNIER => MAX_MENUS,
+                 E	     => ( LAST_MENU	        => NB_SYSTEME,
+                              RIGHT_LAST_MENU   => START_OFFSET,
+                              PROG_MENU_VERSION => VERSION_SYSTEME,
+                              HILITED	        => 0 ),
+                 NEXT    => null,
+                 T	     => ( others => ( MENU_LEFT => 0, MNU => null ) ) );
+  B.all.all.T( 1 ).MNU := MENU_PROGS;
+  B.all.all.T( 2 ).MNU := MENU_SYSTEM;
+  PLACE_TITRES( B );
+  return B;
+end BARRE_MINIMALE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION BARRE_COURANTE
+function BARRE_COURANTE return MBAR is									--| LA BARRE DE LA TACHE COURANTE, CREEE MINIMALE A
+  A : constant ADDRESS := GADR( CUR_TSK );								--| SA PREMIERE DEMANDE (DANS SA ZONE), ET ACCORDEE
+  B : MBAR;
+begin
+  if A = NULL_ADDRESS then
+    B := BARRE_INITIALE;
+  else
+    if GLOBALES.GLOBS( A ).all.BARRE = NO_MBAR then
+      B := BARRE_MINIMALE;
+      GLOBALES.GLOBS( A ).all.BARRE := B;
+    end if;
+    B := GLOBALES.GLOBS( A ).all.BARRE;
+  end if;
+  ACCORDE( B );
+  return B;
+end BARRE_COURANTE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION BARRE_AFFICHEE
+function BARRE_AFFICHEE return MBAR is									--| CELLE DU PROGRAMME AU PREMIER PLAN, SINON
+  T : constant TSK := GLOBALES.INTERACTIVE_TSK;								--| CELLE DE L'APPELANT
+  B : MBAR;
+begin
+  if T /= NO_TSK and then GADR( T ) /= NULL_ADDRESS and then GLOBALES.GLOBS( GADR( T ) ).all.BARRE /= NO_MBAR then
+    B := GLOBALES.GLOBS( GADR( T ) ).all.BARRE;
+    ACCORDE( B );
+    return B;
+  end if;
+  return BARRE_COURANTE;
+end BARRE_AFFICHEE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION RANG
+function RANG ( B :MBAR; ID :MENU_ID ) return MENU_ID is							--| LA PLACE DANS LA BARRE DU MENU DE CE NUMERO
+begin												--| (0 : IL N'Y EST PAS)
+  for R in 1 .. B.all.all.E.LAST_MENU loop
+    if B.all.all.T( R ).MNU.all.all.E.ID = ID then return R; end if;
+  end loop;
+  return 0;
+end RANG;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FUNCTION CADRE_TITRE
+function CADRE_TITRE ( B :MBAR; R :MENU_ID ) return RECT is							--| LE RECTANGLE DU TITRE DE RANG R
+  D : SHORT := B.all.all.E.RIGHT_LAST_MENU;
+begin
+  if R < B.all.all.E.LAST_MENU then D := B.all.all.T( R + 1 ).MENU_LEFT; end if;
+  return ( ( V => 1, H => B.all.all.T( R ).MENU_LEFT ), ( V => MENU_BAR_HEIGHT - 1, H => D ) );
+end CADRE_TITRE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       PROCEDURE INVERSE_TITRE
+procedure INVERSE_TITRE ( B :MBAR; R :MENU_ID ) is							--| A L'ECRAN, SI CETTE BARRE EST CELLE QU'IL
+  SAVE_PORT : constant GRAF_PORT := GET_PORT;								--| MONTRE
+begin
+  if R = 0 or else B /= BARRE_AFFICHEE then return; end if;
+  SET_PORT( MENUS_PORT );
+  INVERT_RECT( CADRE_TITRE( B, R ) );
+  SET_PORT( SAVE_PORT );
+end INVERSE_TITRE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       PROCEDURE ALLUME
+procedure ALLUME ( B :MBAR; ID :MENU_ID ) is								--| LE MENU ALLUME DE LA BARRE DEVIENT CELUI DE CE
+  ANCIEN	: constant MENU_ID := B.all.all.E.HILITED;							--| NUMERO ; AUCUN SI LE NUMERO N'EST PAS DANS LA
+  NOUVEAU : MENU_ID	         := ID;									--| BARRE. L'ANCIEN TITRE EST ETEINT, LE NOUVEAU
+begin												--| ALLUME
+  if RANG( B, ID ) = 0 then NOUVEAU := 0; end if;
+  if NOUVEAU = ANCIEN then return; end if;
+  INVERSE_TITRE( B, RANG( B, ANCIEN ) );
+  INVERSE_TITRE( B, RANG( B, NOUVEAU ) );
+  B.all.all.E.HILITED := NOUVEAU;
+end ALLUME;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       PROCEDURE RETIRE
+procedure RETIRE ( B :MBAR; R :MENU_ID ) is								--| LE MENU DE RANG R QUITTE LA BARRE ; S'IL ETAIT
+begin												--| ALLUME, PLUS AUCUN NE L'EST (L'ECRAN N'EST PAS
+  if B.all.all.E.HILITED = B.all.all.T( R ).MNU.all.all.E.ID then B.all.all.E.HILITED := 0; end if;			--| TOUCHE : C'EST DRAW_MENU_BAR QUI TRACE)
+  for I in R .. B.all.all.E.LAST_MENU - 1 loop
+    B.all.all.T( I ).MNU := B.all.all.T( I + 1 ).MNU;
+  end loop;
+  B.all.all.E.LAST_MENU := B.all.all.E.LAST_MENU - 1;
+  PLACE_TITRES( B );
+end RETIRE;
+--|---------------------------------------------------------------------------------------------------------------------
+--|       PROCEDURE TRACE_BARRE
+procedure TRACE_BARRE ( B :MBAR ) is									--| LA BARRE, A L'ECRAN : LES TITRES, CELUI D'UN
+  SAVE_PORT : constant GRAF_PORT := GET_PORT;								--| MENU INACTIF GRISE, CELUI DU MENU ALLUME
+  MENU_RECT : RECT		   := MENUS_PORT.all.all.O.PORT_RECT;						--| INVERSE
+  N	  : constant MENU_ID   := B.all.all.E.LAST_MENU;
+begin
+  MENU_RECT.BOT_RIGHT.V := MENU_BAR_HEIGHT - 1;
+  SET_PORT( MENUS_PORT );
+  PEN_NORMAL;
+  FILL_RECT( MENU_RECT, PAT_WHITE );
+  MOVE_TO( ( V => MENU_BAR_HEIGHT - 1, H => 0 ) );
+  LINE_TO( MENU_RECT.BOT_RIGHT - ( V => 0, H => 1 ) );
+  for R in 1 .. N loop
+    declare
+      S : constant STRING := TEXTE( B.all.all.T( R ).MNU, 0 );
+    begin
+      MOVE_TO( ( V => MENU_BAR_HEIGHT - 6, H => B.all.all.T( R ).MENU_LEFT + MENU_INTERVAL ) );
+      DRAW_STRING( S );
+    end;
+    if not B.all.all.T( R ).MNU.all.all.E.ENABLED( 0 ) then
+      PEN_MODE( SRC_BIC ); PEN_PAT( PAT_GRAY );
+      PAINT_RECT( CADRE_TITRE( B, R ) );
+      PEN_NORMAL;
+    end if;
+  end loop;
+  if RANG( B, B.all.all.E.HILITED ) /= 0 then
+    INVERT_RECT( CADRE_TITRE( B, RANG( B, B.all.all.E.HILITED ) ) );
+  end if;
+  SET_PORT( SAVE_PORT );
+end TRACE_BARRE;
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       LES MENUS DU SYSTEME
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|       PROCEDURE RECONSTRUIT_MENU_PROGS
+procedure RECONSTRUIT_MENU_PROGS is									--| LOT 5A. LE TITRE EST LE NOM, ENTRE GUILLEMETS,
+  ANCIEN : MENS.HDL		  := MENS.HDL( MENU_PROGS );							--| DU PROGRAMME AU PREMIER PLAN ; LES LIGNES SONT
+  T      : NOYAU.TSK	  := GLOBALES.INTERACTABLES;							--| LES AUTRES, DU PLUS RECEMMENT QUITTE AU PLUS
+  Z      : constant MEMORY.ZONE := MEMORY.GET_ZONE;							--| ANCIEN. LE MENU VIT EN ZONE SYSTEME. LOT 6P :
+												--| UN NOM EST PRIS TEL QUEL (UN / Y DEVENAIT UN
+  function NOM_DE ( P :NOYAU.TSK ) return STRING is							--| EQUIVALENT CLAVIER)
+  begin
     if P = GLOBALES.FINDER_TSK then
       return "Bureau";
     end if;
@@ -809,69 +633,57 @@ end	DISPOSE_MENU;
 
 begin
   MEMORY.SET_ZONE( MEMORY.SYSTEM_ZONE );
-  MENU_PROGS := NEW_MENU( GENRE_MENU_OBLIGE'POS( PROGS_MENU ), '"' & NOM_DE( GLOBALES.INTERACTIVE_TSK ) & '"' );
+  MENU_PROGS := CREE_MENU( ID_PROGS, '"' & NOM_DE( GLOBALES.INTERACTIVE_TSK ) & '"' );
   while T /= NOYAU.NO_TSK loop
-    APPEND_MENU( MENU_PROGS, NOM_DE( T ) );
+    AJOUTE_LIGNES( MENU_PROGS, NOM_DE( T ), TEL_QUEL => TRUE );
     T := GLOBALES.GLOBS( NOYAU.GADR( T ) ).all.NEXT_INTERACTABLE;
   end loop;
   MEMORY.SET_ZONE( Z );
-  RESET_MENU_WIDTH;
-  DISPOSE_MENU( ANCIEN );									--| LOT 5B : CHAQUE BARRE LE REMPLACE A SON PROCHAIN
-  PROG_MENU_VERSION := PROG_MENU_VERSION + 1;							--| TRACE (PROG_MENU_VERSION)
-
-end	RECONSTRUIT_MENU_PROGS;
-
-
+  if MENS."/="( ANCIEN, null ) then MENS.DISPOS_HANDLE( ANCIEN ); end if;
+  VERSION_SYSTEME := VERSION_SYSTEME + 1;
+exception
+  when others =>
+    MEMORY.SET_ZONE( Z );
+    raise;
+end RECONSTRUIT_MENU_PROGS;
 --|---------------------------------------------------------------------------------------------------------------------
-
-	procedure			RECONSTRUIT_MENU_PLUME					--| LOT 5C. "Au sujet de KALINDA..." PUIS, S'IL Y EN
-  is				----------------------					--| A, UN TRAIT ET LES ACCESSOIRES DE BUREAU. COMME LE
-											--| MENU DES PROGRAMMES : UN MENU NEUF EN ZONE SYSTEME,
-  ANCIEN				: MENU			:= MENU_SYSTEM;			--| QUE CHAQUE BARRE PREND A SON PROCHAIN TRACE
-  Z				: constant MEMORY.ZONE	:= MEMORY.GET_ZONE;			--| (PROG_MENU_VERSION). UN NOM QUI CONTIENT UN
-  NOM				: STRING( 1 .. 63 );					--| CARACTERE DE COMMANDE DES MENUS (; / ( # ^ ! <)
-  L				: NATURAL;						--| EST REMPLACE PAR UN ITEM INACTIF, POUR GARDER
-  BON				: BOOLEAN;						--| LA NUMEROTATION
+--|       PROCEDURE RECONSTRUIT_MENU_PLUME
+procedure RECONSTRUIT_MENU_PLUME is									--| LOT 5C. "Au sujet de KALINDA..." PUIS, S'IL Y
+  ANCIEN : MENS.HDL		  := MENS.HDL( MENU_SYSTEM );							--| EN A, UN TRAIT ET LES ACCESSOIRES DE BUREAU,
+  Z      : constant MEMORY.ZONE := MEMORY.GET_ZONE;							--| LEURS NOMS PRIS TELS QUELS (LOT 6P). UN NOM
+  L      : NATURAL;											--| VIDE GARDE SA LIGNE, POUR LA NUMEROTATION
 begin
   MEMORY.SET_ZONE( MEMORY.SYSTEM_ZONE );
-  MENU_SYSTEM := NEW_MENU( GENRE_MENU_OBLIGE'POS( SYSTEM_MENU ), SYSTEM_STR );
-  APPEND_MENU( MENU_SYSTEM, SYSTEM_MENU_STR );
+  MENU_SYSTEM := CREE_MENU( ID_PLUME, "" & PLUME );
+  AJOUTE_LIGNES( MENU_SYSTEM, SYSTEM_MENU_STR, TEL_QUEL => TRUE );
   if GLOBALES.NB_ACCESSOIRES > 0 then
-    APPEND_MENU( MENU_SYSTEM, "#" );
+    AJOUTE_LIGNES( MENU_SYSTEM, "#", TEL_QUEL => TRUE );
     for I in 1 .. GLOBALES.NB_ACCESSOIRES loop
       L := NATURAL( GLOBALES.ACCESSOIRES( I ).LEN );
-      NOM( 1 .. L ) := GLOBALES.ACCESSOIRES( I ).S( 1 .. L );
-      BON := L > 0;
-      for K in 1 .. L loop
-        case NOM( K ) is
-          when ';' | '/' | '(' | '#' | '^' | '!' | '<' => BON := FALSE;
-          when others => null;
-        end case;
-      end loop;
-      if BON then
-        APPEND_MENU( MENU_SYSTEM, NOM( 1 .. L ) );
+      if L > 0 and then GLOBALES.ACCESSOIRES( I ).S( 1 ) /= '#' then
+        AJOUTE_LIGNES( MENU_SYSTEM, GLOBALES.ACCESSOIRES( I ).S( 1 .. L ), TEL_QUEL => TRUE );
       else
-        APPEND_MENU( MENU_SYSTEM, "?(" );
+        AJOUTE_LIGNES( MENU_SYSTEM, "?", TEL_QUEL => TRUE );
+        MENU_SYSTEM.all.all.E.ENABLED( NOMBRE( MENU_SYSTEM ) ) := FALSE;
       end if;
     end loop;
   end if;
   MEMORY.SET_ZONE( Z );
-  DISPOSE_MENU( ANCIEN );
-  PROG_MENU_VERSION := PROG_MENU_VERSION + 1;
-
-end	RECONSTRUIT_MENU_PLUME;
-
-
+  if MENS."/="( ANCIEN, null ) then MENS.DISPOS_HANDLE( ANCIEN ); end if;
+  VERSION_SYSTEME := VERSION_SYSTEME + 1;
+exception
+  when others =>
+    MEMORY.SET_ZONE( Z );
+    raise;
+end RECONSTRUIT_MENU_PLUME;
 --|---------------------------------------------------------------------------------------------------------------------
-
-	procedure			AU_SUJET_DE_KALINDA					--| LOT 5C. UNE NOTE, DANS LE PROGRAMME QUI A CHOISI
-  is				-------------------					--| L'ITEM : LES PROGRAMMES OUVERTS, LA MEMOIRE LIBRE
-										--| DE LA ZONE ORIGINE
-  OUVERTS				: NATURAL			:= 0;
-  INUTILE				: DIALOGS.ITEM_ID;
+--|       PROCEDURE AU_SUJET_DE_KALINDA
+procedure AU_SUJET_DE_KALINDA is									--| LOT 5C. UNE NOTE, DANS LE PROGRAMME QUI A
+  OUVERTS : NATURAL := 0;										--| CHOISI LA LIGNE : LES PROGRAMMES OUVERTS, LA
+  INUTILE : DIALOGS.ITEM_ID;										--| MEMOIRE LIBRE DE LA ZONE ORIGINE
 
   function IMAGE ( N :NATURAL ) return STRING is
-    I				: constant STRING		:= NATURAL'IMAGE( N );
+    I : constant STRING := NATURAL'IMAGE( N );
   begin
     return I( 2 .. I'LAST );
   end IMAGE;
@@ -886,16 +698,12 @@ begin
                       & "Applications ouvertes : " & IMAGE( OUVERTS ) & ". M" & E_AIGU & "moire libre : "
                       & IMAGE( NATURAL( MEMORY."/"( MEMORY.FREE_MEM( MEMORY.ORIG_ZONE ), 1024 ) ) ) & " Ko." );
   INUTILE := DIALOGS.NOTE_ALERT( -1 );
-
-end	AU_SUJET_DE_KALINDA;
-
-
+end AU_SUJET_DE_KALINDA;
 --|---------------------------------------------------------------------------------------------------------------------
-
-	procedure		CHOISIT_AU_MENU_PROGS		( NUMERO :LINE_ID ) is		--| LE PROGRAMME CHOISI, LE NUMERO-IEME DE LA CHAINE
-											--| INTERACTABLES, PASSE AU PREMIER PLAN (LOT 5A)
-  T				: NOYAU.TSK		:= GLOBALES.INTERACTABLES;
-begin
+--|       PROCEDURE CHOISIT_AU_MENU_PROGS
+procedure CHOISIT_AU_MENU_PROGS ( NUMERO :LINE_ID ) is							--| LE PROGRAMME CHOISI, LE NUMERO-IEME DE LA
+  T : NOYAU.TSK := GLOBALES.INTERACTABLES;								--| CHAINE INTERACTABLES, PASSE AU PREMIER PLAN
+begin												--| (LOT 5A)
   for I in 2 .. NUMERO loop
     exit when T = NOYAU.NO_TSK;
     T := GLOBALES.GLOBS( NOYAU.GADR( T ) ).all.NEXT_INTERACTABLE;
@@ -903,543 +711,468 @@ begin
   if T /= NOYAU.NO_TSK then
     SEGMENT_LOADER.SET_FRONT_PROGRAM( T );
   end if;
-
-end	CHOISIT_AU_MENU_PROGS;
-
+end CHOISIT_AU_MENU_PROGS;
 
 
+--|---------------------------------------------------------------------------------------------------------------------
+--|       INITIALIZATION AND ALLOCATION
+--|---------------------------------------------------------------------------------------------------------------------
 
-				-----------
-	function			MENU_SELECT		( START_PT :POINT ) return COORD
-is				-----------
+--|#####################################################################################################################
+--|       FUNCTION NEW_MENU
+function NEW_MENU ( NUMBER :MENU_ID; ENTITLED :STRING ) return MENU is					--| LOT 6P : LE NUMERO EST GARDE DANS LE MENU (IL
+begin												--| ETAIT IGNORE). LE MENU N'EST PAS DANS LA BARRE
+  return CREE_MENU( NUMBER, ENTITLED );
+end NEW_MENU;
+--|#####################################################################################################################
+--|       FUNCTION GET_MENU
+function GET_MENU ( RESOURCE_ID :SHORT ) return MENU is							--| LOT 6P : PAS FAIT (PAS DE RESSOURCE 'MENU') :
+begin												--| NO_MENU. ELLE PRENAIT LA RESSOURCE TELLE QUELLE
+  return NO_MENU;											--| POUR UN MENU
+end GET_MENU;
+--|#####################################################################################################################
+--|       PROCEDURE DISPOSE_MENU
+procedure DISPOSE_MENU ( THE_MENU :in out MENU ) is							--| LOT 6P : LE MENU QUITTE D'ABORD LA BARRE
+  B : MBAR;											--| COURANTE (ELLE GARDAIT SA POIGNEE), PUIS IL EST
+  H : MENS.HDL := MENS.HDL( THE_MENU );									--| RENDU ET L'ARGUMENT REVIENT A NO_MENU. LES
+begin												--| MENUS DU SYSTEME NE SE DETRUISENT PAS
+  if THE_MENU = NO_MENU or THE_MENU = MENU_PROGS or THE_MENU = MENU_SYSTEM then return; end if;
+  B := BARRE_COURANTE;
+  for R in NB_SYSTEME + 1 .. B.all.all.E.LAST_MENU loop
+    if B.all.all.T( R ).MNU = THE_MENU then
+      RETIRE( B, R );
+      exit;
+    end if;
+  end loop;
+  MENS.DISPOS_HANDLE( H );
+  THE_MENU := NO_MENU;
+end DISPOSE_MENU;
+--|#####################################################################################################################
 
-  SAVE_PORT		: GRAF_PORT	:= GET_PORT;						--| GARER LE PORT COURANT (ON VA PASSER AU PORT DES MENUS)
-  EBM			: MBAR_HEAD	renames MENU_LIST.all.all.E;					--| CONTENU DE LA BARRE DES MENUS
-  LAST_MENU		: MENU_ID		:= EBM.LAST_MENU;						--| NUMERO DU DERNIER MENU ACCROCHE
-  HOT_POINT		: POINT		:= START_PT;
-  NOLI			: LINE_ID		:= 0;							--| ON DEMARRE SUR LA LIGNE DE TITRE DE MENU
-  RIGHT_SIDE		: SHORT;	
-  IMT			: MENU_ID;
-  IANCIENMT		: MENU_ID;
 
-		-----------
-  function	NUMERO_MENU ( POINTTOUCHE :POINT ) return MENU_ID
-  is		-----------
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FORMING THE MENUS
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|#####################################################################################################################
+--|       PROCEDURE APPEND_MENU
+procedure APPEND_MENU ( TO_MENU :in out MENU; DATA :STRING ) is						--| LES LIGNES QUE DATA DECRIT (AJOUTE_LIGNES)
+begin
+  if TO_MENU = NO_MENU then return; end if;
+  AJOUTE_LIGNES( TO_MENU, DATA, TEL_QUEL => FALSE );
+end APPEND_MENU;
+--|#####################################################################################################################
+--|       PROCEDURE ADD_RES_NAMES
+procedure ADD_RES_NAMES ( THE_MENU :in out MENU; THE_TYPE :RES_TYPE; AFTER_ITEM :LINE_ID ) is			--| PAS FAIT
+begin
+  null;
+end ADD_RES_NAMES;
+--|#####################################################################################################################
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FORMING THE MENU BAR
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|#####################################################################################################################
+--|       PROCEDURE INSERT_MENU
+procedure INSERT_MENU ( THE_MENU :MENU; BEFORE :MENU_ID ) is						--| LOT 6P : AVANT LE MENU DE NUMERO BEFORE ; A LA
+  B  : MBAR;											--| FIN SI CE NUMERO N'EST PAS DANS LA BARRE ;
+  ID : MENU_ID;											--| APRES LES MENUS DU SYSTEME SI C'EST L'UN
+  P  : MENU_ID;											--| D'EUX. RIEN SI LE MENU OU SON NUMERO Y SONT
+begin												--| DEJA, SI SON NUMERO EST 0, SI LA BARRE EST
+  if THE_MENU = NO_MENU then return; end if;								--| PLEINE. L'ECRAN N'EST PAS TOUCHE
+  B := BARRE_COURANTE;
+  ID := THE_MENU.all.all.E.ID;
+  if ID = 0 or else RANG( B, ID ) /= 0 or else B.all.all.E.LAST_MENU >= MAX_MENUS then return; end if;
+  for R in 1 .. B.all.all.E.LAST_MENU loop
+    if B.all.all.T( R ).MNU = THE_MENU then return; end if;
+  end loop;
+  P := RANG( B, BEFORE );
+  if P = 0 then
+    P := B.all.all.E.LAST_MENU + 1;
+  elsif P <= NB_SYSTEME then
+    P := NB_SYSTEME + 1;
+  end if;
+  for R in reverse P .. B.all.all.E.LAST_MENU loop
+    B.all.all.T( R + 1 ).MNU := B.all.all.T( R ).MNU;
+  end loop;
+  B.all.all.T( P ).MNU := THE_MENU;
+  B.all.all.E.LAST_MENU := B.all.all.E.LAST_MENU + 1;
+  PLACE_TITRES( B );
+end INSERT_MENU;
+--|#####################################################################################################################
+--|       PROCEDURE DRAW_MENU_BAR
+procedure DRAW_MENU_BAR is										--| L'ECRAN MONTRE LA BARRE DU PROGRAMME AU
+begin												--| PREMIER PLAN, QUEL QUE SOIT L'APPELANT (LOT 5B)
+  if GLOBALES.VERSION_PROGRAMMES /= VERSION_VUE then							--| LES PROGRAMMES OU LE PREMIER PLAN ONT CHANGE
+    VERSION_VUE := GLOBALES.VERSION_PROGRAMMES;
+    RECONSTRUIT_MENU_PROGS;
+  end if;
+  if GLOBALES.VERSION_ACCESSOIRES /= ACCESSOIRES_VUS then							--| LES ACCESSOIRES ONT CHANGE (LOT 5C)
+    ACCESSOIRES_VUS := GLOBALES.VERSION_ACCESSOIRES;
+    RECONSTRUIT_MENU_PLUME;
+  end if;
+  TRACE_BARRE( BARRE_AFFICHEE );
+end DRAW_MENU_BAR;
+--|#####################################################################################################################
+--|       PROCEDURE DELETE_MENU
+procedure DELETE_MENU ( OF_ID :MENU_ID ) is								--| LOT 6P : LE MENU DE CE NUMERO QUITTE LA BARRE
+  B : constant MBAR	   := BARRE_COURANTE;								--| (C'ETAIT CELUI DE CETTE PLACE). RIEN POUR UN
+  R : constant MENU_ID := RANG( B, OF_ID );								--| MENU DU SYSTEME OU UN NUMERO ABSENT
+begin
+  if R > NB_SYSTEME then RETIRE( B, R ); end if;
+end DELETE_MENU;
+--|#####################################################################################################################
+--|       PROCEDURE CLEAR_MENU_BAR
+procedure CLEAR_MENU_BAR is										--| IL NE RESTE QUE LES MENUS DU SYSTEME
+  B : constant MBAR := BARRE_COURANTE;
+begin
+  if B.all.all.E.HILITED /= ID_PROGS and B.all.all.E.HILITED /= ID_PLUME then B.all.all.E.HILITED := 0; end if;
+  B.all.all.E.LAST_MENU := NB_SYSTEME;
+  PLACE_TITRES( B );
+end CLEAR_MENU_BAR;
+--|#####################################################################################################################
+--|       FUNCTION GET_NEW_M_BAR
+function GET_NEW_M_BAR ( MENU_BAR_ID :SHORT ) return MBAR is						--| UNE BARRE NEUVE, AVEC LES MENUS DU SYSTEME (LA
+begin												--| RESSOURCE 'MBAR' N'EST PAS LUE)
+  return BARRE_MINIMALE;
+end GET_NEW_M_BAR;
+--|#####################################################################################################################
+--|       FUNCTION GET_MENU_BAR
+function GET_MENU_BAR return MBAR is									--| LA BARRE DU PROGRAMME, ELLE-MEME (PAS UNE COPIE)
+begin
+  return BARRE_COURANTE;
+end GET_MENU_BAR;
+--|#####################################################################################################################
+--|       PROCEDURE SET_MENU_BAR
+procedure SET_MENU_BAR ( MB :MBAR ) is									--| MB DEVIENT LA BARRE DU PROGRAMME ; NO_MBAR : RIEN
+  A : constant ADDRESS := GADR( CUR_TSK );
+begin
+  if MB = NO_MBAR then return; end if;
+  if A = NULL_ADDRESS then
+    BARRE_INITIALE := MB;
+  else
+    GLOBALES.GLOBS( A ).all.BARRE := MB;
+  end if;
+end SET_MENU_BAR;
+--|#####################################################################################################################
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       CHOOSING FROM A MENU
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|#####################################################################################################################
+--|       FUNCTION MENU_SELECT
+function MENU_SELECT ( START_PT :POINT ) return COORD is							--| LOT 6P. SUIT LA SOURIS TANT QUE LE BOUTON EST
+  SAVE_PORT : constant GRAF_PORT := GET_PORT;								--| ENFONCE : LE MENU DU TITRE SOUS LE POINTEUR EST
+  B	  : constant MBAR	   := BARRE_COURANTE;							--| DEROULE, LA LIGNE SOUS LE POINTEUR ALLUMEE. AU
+  ECRAN	  : constant RECT	   := MENUS_PORT.all.all.O.PORT_RECT;						--| RELACHER SUR UNE LIGNE ACTIVE, REND LE NUMERO
+  PT	  : POINT		   := START_PT;								--| DU MENU ET LA LIGNE, LE TITRE RESTANT ALLUME ;
+  R	  : MENU_ID;										--| SINON (0, 0). HORS DES TITRES, ELLE ATTEND LE
+  NOLI	  : LINE_ID	   := 0;									--| RELACHER (ELLE TOURNAIT SANS FIN, BOUTON LEVE,
+  LACHE	  : BOOLEAN	   := FALSE;								--| JUSQU'AU PASSAGE DU POINTEUR SUR UN TITRE).
+  RESULTAT  : COORD		   := ( 0, 0 );								--| START_PT EST EN COORDONNEES GLOBALES
+
+  function RANG_EN ( P :POINT ) return MENU_ID is								--| LE RANG DU TITRE SOUS P (0 : AUCUN)
   begin
-    if POINTTOUCHE.H <= EBM.RIGHT_LAST_MENU then								--| ON DOIT ETRE DANS LES TITRES DE MENUS
-      RIGHT_SIDE := EBM.RIGHT_LAST_MENU;
-      for IM in reverse 1 .. EBM.LAST_MENU loop								--| TESTER TOUS LES MENUS
-        declare
-	G 	 : SHORT		:= MENU_LIST.all.all.T( IM ).MENU_LEFT;					--| COORDONNEE DE LA GAUCHE DU MENU CONSIDERE
-        begin
-          if POINTTOUCHE.H > G then									--| SI LE POINT EST A DROITE DU COTE GAUCHE, PRENDRE L'INDICE ET SORTIR
-            return MENU_ID( IM );
-          end if;
-          RIGHT_SIDE := G;										--| DECALER LE COTE DROIT SUR LA GAUCHE
-        end;	
-      end loop;
-    end if;
-    return 0;											--| AUCUN MENU TOUCHE (TROP A DROITE OU TROP A GAUCHE)
-  end	NUMERO_MENU;
-	-----------
-begin
-  IMT := NUMERO_MENU( HOT_POINT );
-  IANCIENMT := IMT;
-  GLOBALES.CARET_MENU_STOPPED := TRUE;									--| EMPECHER TOUT CLIGNOTEMENT DE CARET	
-  SET_PORT( MENUS_PORT );										--| PASSER AU PORT DU MENU MANAGER	
+    if P.V < 0 or P.V >= MENU_BAR_HEIGHT then return 0; end if;
+    for I in 1 .. B.all.all.E.LAST_MENU loop
+      if P.H >= CADRE_TITRE( B, I ).TOP_LEFT.H and P.H < CADRE_TITRE( B, I ).BOT_RIGHT.H then return I; end if;
+    end loop;
+    return 0;
+  end RANG_EN;
 
-					---------------
-					SUIVIPOSTCLIQUE:
-					---------------
-  loop												--| BOUCLE DE SUIVI DU LIEU DE LA SOURIS
-    if IMT = 0 then											--| LORSQUE IMT EST NUL (SORTIE A DROITE OU A GAUCHE DES MENUS SUR LA BARRE)
-      HOT_POINT := EVENTS.GET_MOUSE;									--| SUIVRE LA SOURIS	
-      if HOT_POINT.V < MENU_BAR_HEIGHT then								--| ON EST SUR LA BARRE DES MENUS
-        IMT := NUMERO_MENU( HOT_POINT );								--| DETERMINER L'INDICE DE MENU (S'IL EST NON NUL ON DEROULERA ETC...
-      end if;
-               
-    else												--| IL Y A UN TITRE DE MENU CHOISI
-				----------
-				MENUVALIDE:
-				----------
+begin
+  if B /= BARRE_AFFICHEE then return ( 0, 0 ); end if;							--| LA BARRE A L'ECRAN N'EST PAS CELLE DE L'APPELANT
+  ALLUME( B, 0 );
+  GLOBALES.CARET_MENU_STOPPED := TRUE;
+  SET_PORT( MENUS_PORT );
+  PEN_NORMAL;
+
+  loop
+    R := RANG_EN( PT );
+    if R = 0 then											--| HORS DES TITRES : ATTENDRE
+      exit when not EVENTS.WAIT_MOUSE_UP;
+      delay 0.01;
+      PT := EVENTS.GET_MOUSE;
+    else
       declare
-        HOOK		: MENU_HOOK	renames MENU_LIST.all.all.T( IMT );				--| LE CROCHET DE MENU TROUVE
-        LEFT_SIDE		: SHORT		:= HOOK.MENU_LEFT;						--| LIMITE GAUCHE DU MENUREC TROUVE
-        MNU		: MENU		renames HOOK.MNU;						--| SON MENU TROUVE
-        MINFO		: MENU_INFO	:= MNU.all.all.E;						--| L'ENREGISTREMENT CORRESPONDANT
-        SAVE_RECT		: RECT		:= (   (0, 0),  (V =>MINFO.HEIGHT + 2, H =>MINFO.WIDTH + 3)   );	--| RECTANGLE D'IMAGE SAUVEGARDE SOUS MENU
-        MENU_RECT		: RECT		:= SAVE_RECT;						--| RECTANGLE CONTOUR DU MENU, SERA DECALE
-        RECTTETE		: RECT		:= (
-				(V =>1, H =>LEFT_SIDE), (V =>MENU_BAR_HEIGHT - 1, H =>RIGHT_SIDE) );		--| RECTANGLE DE TETE DE MENU
-        SAVE		: BITS_PLANE( 0 .. MINFO.HEIGHT + 1 , 0 .. MINFO.WIDTH + 2 );
-        SAVE_BITS		: DRAW.BIT_MAP := (								--| IMAGE DE SAUVEGARDE
-					SAVE'ADDRESS,
-					(MINFO.WIDTH + 3 + 7) / 8,
-					SAVE_RECT
-					);
-                  		
-        procedure MPROC ( A :ACTION_MENU; ME :MENU; CADRE :RECT;  HIT_PT :POINT; WHICH_ITEM :in out LINE_ID );
-                  pragma INTERFACE ( ADA, MPROC ); for MPROC use at MINFO.MENU_PROC;
-                        
-        procedure DEROULER is
-        begin
-          COPY_BITS( GLOBALES.SCREEN_BITMAP, SAVE_BITS, MENU_RECT, SAVE_RECT, SRC_COPY, null );			--| RECOPIER LES POINTS
-          MPROC( OP_DRAW, MNU, MENU_RECT, HOT_POINT, NOLI );						--| DESSINER LE MENU
-        end DEROULER;
-               
-        procedure REENROULER is
-        begin
-          COPY_BITS( SAVE_BITS, GLOBALES.SCREEN_BITMAP, SAVE_RECT, MENU_RECT, SRC_COPY, null );			--| RESTAURER LE DESSOUS DU MENU
-        end REENROULER;
-               
+        M	     : constant MENU      := B.all.all.T( R ).MNU;
+        INFO   : constant MENU_INFO := M.all.all.E;
+        TITRE  : constant RECT      := CADRE_TITRE( B, R );
+        LARGE  : constant SHORT     := INFO.WIDTH + 3;
+        HAUT   : constant SHORT     := INFO.HEIGHT + 2;
+        GAUCHE : SHORT	      := TITRE.TOP_LEFT.H;
+        CADRE  : RECT;
+        ICI    : constant RECT      := ( ( 0, 0 ), ( V => HAUT, H => LARGE ) );
+        SAVE   : BITS_PLANE( 0 .. HAUT - 1, 0 .. LARGE - 1 );						--| L'ECRAN SOUS LE MENU
+        SAVE_BITS : DRAW.BIT_MAP := ( SAVE'ADDRESS, ( LARGE + 7 ) / 8, ICI );
+
+        procedure MPROC ( A :ACTION_MENU; ME :MENU; CADRE :RECT; HIT_PT :POINT; WHICH_ITEM :in out LINE_ID );
+        pragma INTERFACE ( ADA, MPROC ); for MPROC use at INFO.MENU_PROC;
+
       begin
-        OFFSET_RECT( MENU_RECT, (V=> MENU_BAR_HEIGHT, H=> LEFT_SIDE) );					--| RECTANGLE CONTOUR DU MENU
-        INVERT_RECT( RECTTETE );									--| RECTANGLE DE L'ENTETE DE MENU CONCERNEE INVERSE POUR L'ALLUMER (MISE EN NOIR)	
-                 
-        if MINFO.HEIGHT /= 0 then									--| DESCENDRE LE MENU S'IL A UNE HAUTEUR NON NULLE
-          DEROULER;
+        if GAUCHE + LARGE > ECRAN.BOT_RIGHT.H then GAUCHE := ECRAN.BOT_RIGHT.H - LARGE; end if;			--| LE MENU RESTE DANS L'ECRAN
+        if GAUCHE < ECRAN.TOP_LEFT.H then GAUCHE := ECRAN.TOP_LEFT.H; end if;
+        CADRE := ( ( V => MENU_BAR_HEIGHT, H => GAUCHE ), ( V => MENU_BAR_HEIGHT + HAUT, H => GAUCHE + LARGE ) );
+        INVERT_RECT( TITRE );
+        if INFO.HEIGHT /= 0 then
+          COPY_BITS( GLOBALES.SCREEN_BITMAP, SAVE_BITS, CADRE, ICI, SRC_COPY, null );
+          MPROC( OP_DRAW, M, CADRE, PT, NOLI );
         end if;
-               
-SUIVIDESDEPLACEMENTS:
-        declare
-          FIND_ACTION	: BOOLEAN;
-        begin
-
-SUIVIAPRESDEROULE:
-          loop
-            FIND_ACTION := not EVENTS.WAIT_MOUSE_UP;
-            exit SUIVIAPRESDEROULE when FIND_ACTION;							--| SORTIE SI LE BOUTON EST REMONTE ET RETIRER CET EVENEMENT	
-            HOT_POINT := EVENTS.GET_MOUSE;								--| SUIVRE LA SOURIS	
-
-            if HOT_POINT.V < MENU_BAR_HEIGHT then								--| ON EST SUR LA BARRE DES MENUS
-              if NOLI /= 0 then									--| ON EST REVENU D'UNE LIGNE DE MENU QU'IL FAUT DONC ETEINDRE
-                MPROC( OP_SELECT, MNU, MENU_RECT, HOT_POINT, NOLI );						--| POUR L'EXTINCTION DE LA LIGNE ALLUMEE LORS DE L'EXCURSION SOUS LA BARRE DE MENU	
-                NOLI := 0;										--| ON EST SUR LA LIGNE DE TITRE
-              end if;
-              IMT := NUMERO_MENU( HOT_POINT );
-              exit SUIVIAPRESDEROULE when IMT /= IANCIENMT;							--| ON A CHANGE DE TITRE DE MENU	
-
-            else
-              MPROC( OP_SELECT, MNU, MENU_RECT, HOT_POINT, NOLI );						--| ALLUMER LA LIGNE CHOISIE	
-            end if;
-          end loop SUIVIAPRESDEROULE;
-                  
-          if FIND_ACTION and (NOLI /= 0) then
-            for I in 1 .. 2 * NB_FLASHES loop								--| NB_FLASHES EXTINCTIONS/REALLUMAGE
-              declare
-                TOFLASH	: LINE_ID	:= 0;								--| POUR LA VARIABLE IN OUT DE MP
-              begin
-                MPROC( OP_SELECT, MNU, MENU_RECT, HOT_POINT, TOFLASH );					--| POUR L'EXTINCTION EVENTUELLE D'UN ITEM ALLUME LORS D'UNE EXCURSION SOUS LA BARRE DE MENU	
-                delay( 0.04 );									--| PETITE ATTENTE
-              end;
-            end loop;
-          end if;
-                     
-          if MINFO.HEIGHT /= 0 then									--| REMONTER LE MENU S'IL A UNE HAUTEUR NON NULLE (ON EST SORTI DE SON ENTETE)
-            REENROULER;
-          end if;
-                     
-          if not FIND_ACTION then									--| REMETTRE L'ENTETE EN NORMAL CAR ON A CHANGE DE MENU
-            INVERT_RECT( RECTTETE );
-         end if;
-                  
-          exit SUIVIPOSTCLIQUE when FIND_ACTION;								--| SI LE BOUTON EST REMONTE, FIN DE BOUCLE, ON VA RENDRE LE RESULTAT ET SORTIR
-          IANCIENMT := IMT;										--| METTRE L'INDICATEUR D'ANCIEN MENU A CELUI TROUVE	
-        end SUIVIDESDEPLACEMENTS;
-      end MENUVALIDE;
-            
-    end if;
-  end loop SUIVIPOSTCLIQUE;
-      
-    if  NOLI = 0  or else  not MENU_LIST.all.all.T(IMT).MNU.all.all.E.ENABLED( NOLI )  then			--| PAS TROUVE D'ITEM OU PAS AUTORISE
-      MENU_ID_HILITED := IMT;										--| METRE A JOUR L'ID DU MENU EN EXERGUE
-      HILITE_MENU( 0 );
-      IMT := 0; NOLI := 0;
-    end if;	
-    MENU_ID_HILITED := IMT;										--| METRE A JOUR L'ID DU MENU EN EXERGUE
-      
-    if  IMT = 1  then											--| MENU PROGRAMME INTERCEPTE ICI	
-      HILITE_MENU( 0 );
-      if  NOLI /= 0  then
-        CHOISIT_AU_MENU_PROGS( NOLI );							--| SI L'ON A CHOISI UN PROGRAMME, ON Y COMMUTE (LOT 5A)
-      end if;	
-      IMT := 0;											--| POUR LE PROGRAMME QUI A APPELE CHOIXMENU IL NE S'EST RIEN PASSE	
-    end if;
-    if  IMT = 2  then										--| LE MENU PLUME AUSSI (LOT 5C) : AU SUJET DE KALINDA,
-      HILITE_MENU( 0 );										--| OU UN ACCESSOIRE, QUE LE BUREAU LANCERA
-      if  NOLI = 1  then
-        AU_SUJET_DE_KALINDA;
-      elsif  NOLI >= 3  and then  NATURAL( NOLI ) - 2 <= GLOBALES.NB_ACCESSOIRES  then
-        GLOBALES.ACCESSOIRE_DEMANDE := NATURAL( NOLI ) - 2;
-      end if;
-      IMT := 0;
-    end if;
-      
-    SET_PORT( SAVE_PORT );										--| REVENIR AU PORT SAUVE	
-    GLOBALES.CARET_MENU_STOPPED:= FALSE;									--| AUTORISER LE CLIGNOTEMENT DE CARET	
-    return (IMT, NOLI);										--| RENDRE LE NO DE MENU ET CELUI DE LIGNE
-
-  end	MENU_SELECT;
-	-----------
-
-
-				--------
-	function			MENU_KEY			( CH :CHAR ) return COORD
-  is				--------
-
-    EBM		: MBAR_HEAD	renames MENU_LIST.all.all.E;						--| CONTENU DE LA BARRE DES MENUS
-    LAST_MENU	: MENU_ID		:= EBM.LAST_MENU;							--| NUMERO DU DERNIER MENU ACCROCHE
-    NOM		: MENU_ID		:= 0;								--| NO DE MENU A RENDRE (INITIALEMENT 0, PAS DE MENU CHOISI)
-    NOLI		: LINE_ID		:= 0;								--| NUMERO DE LIGNE DE MENU (INITIALEMENT LIGNE TITRE)	
-												--| LOT 6M :
-    function  CAPITALE ( C :CHAR ) return CHAR is								--| UNE LETTRE, SANS LA CASSE (Commande-n
-    begin												--| EST Commande-N, COMME SUR LE MACINTOSH)
-      if C in 'a' .. 'z' then
-        return CHAR'VAL( CHAR'POS( C ) - 32 );
-      end if;
-      return C;
-    end CAPITALE;
-
-begin
-TRAITEMENU:
-  for NMENU in 1..EBM.LAST_MENU loop
-    declare
-      M		: MENU		renames MENU_LIST.all.all.T( NMENU ).MNU;
-      EM		: MENU_INFO	:= M.all.all.E;
-      IC		: NATURAL		:= 0;
-      L		: NATURAL		:= CHAR'POS( M.all.all.T( IC ) );					--| LONGUEUR DE LA CHAINE LIGNE (LONGUEUR DU TITRE INITIALEMENT)
-    begin
-      IC := IC + L + 1;										--| LONGUEUR DE LA CHAINE TITRE ET PASSER AU DELA
-      NOLI := 0;											--| LOT 6M : LES LIGNES SE COMPTENT DANS CHAQUE MENU (LE COMPTE CONTINUAIT D'UN MENU A L'AUTRE)
-TRAITELIGNES:
-      loop
-        L := CHAR'POS( M.all.all.T( IC ) ); 
-        exit TRAITELIGNES when L = 0;									--| LONGUEUR DE LA CHAINE DE LA LIGNE MENU ; SORTIR SI LIGNE DE LONGUEUR NULLE, ON EST ARRIVE A LA FIN DU MENU	
-        NOLI := NOLI + 1;										--| LIGNE SUIVANTE	
-        if CAPITALE( M.all.all.T( IC + L + 2 ) ) = CAPITALE( CH ) then					--| EQUIVALENT CLAVIER CORRESPONDANT AU CARACTERE PASSE
-EQUIV:
-          declare
-            RIGHT_SIDE	: SHORT;
-          begin
-            if NMENU = LAST_MENU then									--| POUR LE DERNIER MENU LE COTE DROIT EST LA DROITE DE LA BARRE
-              RIGHT_SIDE := EBM.RIGHT_LAST_MENU;
-            else											--| POUR LES AUTRES LE COTE DROIT EST LA GAUCHE DU MENU SUIVANT
-              RIGHT_SIDE:= MENU_LIST.all.all.T( NMENU + 1 ).MENU_LEFT;
-            end if;
-            declare
-              SAVE_PORT	: GRAF_PORT	:= GET_PORT;
-              TEMP		  : RECT	:= (
-					(V =>1, H =>MENU_LIST.all.all.T( NMENU ).MENU_LEFT),
-					(V =>MENU_BAR_HEIGHT-1, H =>RIGHT_SIDE)
-				);
-            begin											--| PASSER AU PORT DU MENUMANAGER, INVERSER LE RECTANGLE DE MENU, RESTAURER LE PORT ANTERIEUR
-              SET_PORT   ( MENUS_PORT );
-              INVERT_RECT( TEMP );
-              SET_PORT   ( SAVE_PORT );
-            end;	
-          end EQUIV;
-          NOM := NMENU;
-          exit TRAITEMENU;
+        NOLI := 0;
+        loop
+          LACHE := not EVENTS.WAIT_MOUSE_UP;
+          exit when LACHE;
+          PT := EVENTS.GET_MOUSE;
+          if INFO.HEIGHT /= 0 then MPROC( OP_SELECT, M, CADRE, PT, NOLI ); end if;				--| ALLUME LA LIGNE SOUS LE POINTEUR, ETEINT L'AUTRE
+          exit when PT.V < MENU_BAR_HEIGHT and then RANG_EN( PT ) /= R;					--| UN AUTRE TITRE, OU PLUS DE TITRE
+          delay 0.005;
+        end loop;
+        if LACHE and NOLI /= 0 then									--| LA LIGNE CHOISIE CLIGNOTE
+          for I in 1 .. 2 * NB_FLASHES loop
+            INVERT_RECT( ( ( V => CADRE.TOP_LEFT.V + ( SHORT( NOLI ) - 1 ) * MENU_LINE_HEIGHT, H => CADRE.TOP_LEFT.H + 1 ),
+                           ( V => CADRE.TOP_LEFT.V + SHORT( NOLI ) * MENU_LINE_HEIGHT,	     H => CADRE.BOT_RIGHT.H - 2 ) ) );
+            delay 0.04;
+          end loop;
+          RESULTAT := ( INFO.ID, NOLI );
         end if;
-        IC := IC + L + 5;										--| PASSER AU DEBUT DE LA LIGNE SUIVANTE	
-      end loop TRAITELIGNES;										--| REGARDER LA LONGUEUR DE LA CHA"NE D'ITEM
-    end;
-  end loop TRAITEMENU;
-  if NOM = 0 then											--| LOT 6M : RIEN TROUVE, (0, 0)
-    NOLI := 0;
-  end if;
-  MENU_ID_HILITED := NOM;										--| LE MENU EN EXERGUE EST CELUI TROUVE (OU 0)
-  return (NOM, NOLI);										--| RENDRE LE NO DE MENU
-
-end	MENU_KEY;
-
-
---______________________________________________________________________________________________________________________
-
-	procedure		HILITE_MENU		( OF_ID :MENU_ID ) is
-
-begin
-  if OF_ID /= MENU_ID_HILITED then									--| AUTRE MENU QUE CELUI DEJA ALLUME
-    declare
-      SAVE_PORT		: GRAF_PORT	:= GET_PORT;						--| CONSERVER LE PORT COURANT
-      EBM			: MBAR_HEAD	renames MENU_LIST.all.all.E;					--| CONTENU DE LA BARRE DES MENUS
-      A_TRAITER		: MENU_ID		:= MENU_ID_HILITED;						--| ON DOIT D'ABORD TRAITER LE MENU EN EXERGUE (POUR L'ETEINDRE)
-    begin
-      SET_PORT( MENUS_PORT );										--| PASSER AU PORT MENUS
-      if A_TRAITER = 0 then										--| S'IL N'Y A PAS DE MENU EN EXERGUE (A ETEINDRE)
-        if OF_ID <= EBM.LAST_MENU then
-          A_TRAITER := OF_ID;										--| SI LE NO EST VALIDE LE PRENDRE A TRAITER
-        else 
-          goto FIN;											--| SINON SORTIR
+        if INFO.HEIGHT /= 0 then
+          COPY_BITS( SAVE_BITS, GLOBALES.SCREEN_BITMAP, ICI, CADRE, SRC_COPY, null );				--| L'ECRAN SOUS LE MENU EST RENDU
         end if;
-      end if;	
-TRAITEEXERGUEPUISNO:
-      loop
-        declare
-          DROITE		: SHORT		:= EBM.RIGHT_LAST_MENU;					--| LIMITE GAUCHE DE COMPARAISON INITIALE (PRISE COMME DROITE DU DERNIER MENU)	
-          GAUCHE		: SHORT;
-        begin
-CHERCHETRAITER:
-          for IM in reverse 1 .. EBM.LAST_MENU loop							--| BOUCLE POUR TROUVER LE MENU A TRAITER
-            GAUCHE := MENU_LIST.all.all.T( IM ).MENU_LEFT;							--| PRENDRE LE COTE GAUCHE	
-            if IM = A_TRAITER then									--| ON A TROUVE LE MENU A TRAITER
-              INVERT_RECT( ((V=> 1,H=> GAUCHE), (V=> MENU_BAR_HEIGHT-1, H=> DROITE)) );				--| INVERSER LE RECTANGLE DU TITRE DE MENU
-              if A_TRAITER = MENU_ID_HILITED then								--| ON A TRAITE LE MENU EN EXERGUE
-                MENU_ID_HILITED := 0;									--| IL N'Y EN A PLUS
-                if (OF_ID = 0) or else (OF_ID > EBM.LAST_MENU) then 
-                   goto FIN;										--| SI NO EST 0 OU NE CORRESPOND A AUCUN MENU SORTIR (ON A ETEINT L'EXERGUE)
-	      end if;
-                A_TRAITER := OF_ID;									--| ON DOIT TRAITER CELUI MENTIONNE
-                exit CHERCHETRAITER;
-              else											--| ON A TRAITE CELUI MENTIONNE
-                MENU_ID_HILITED := OF_ID;								--| INDIQUER QU'IL EST EN EXERGUE
-                goto FIN;	
-              end if;
-            end if;
-            DROITE := GAUCHE;										--| LE COTE DROIT EST L'ANCIENNE GAUCHE
-          end loop CHERCHETRAITER;
-        end;
-      end loop TRAITEEXERGUEPUISNO;
-<<FIN>>
-      SET_PORT( SAVE_PORT );										--| REMETTRE LE PORT PRECEDENT	
-    end;
-  end if;
-
-end	HILITE_MENU;
-   
-   
-   
---|---------------------------------------------------------------------------------------------------------------------
-
---|				CONTROLLING THE APPEARANCE OF ITEMS			
-
---|---------------------------------------------------------------------------------------------------------------------
-   
---______________________________________________________________________________________________________________________
-
-	procedure			SET_ITEM			( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :STRING ) is
-
-begin null;
-end	SET_ITEM;
-
---______________________________________________________________________________________________________________________
-
-	procedure			GET_ITEM			( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :in out STR255 ) is
-
-begin 
- ITEM_STRING.LEN := 0;
-end	GET_ITEM;
-
---______________________________________________________________________________________________________________________
-
-	procedure			DISABLE_ITEM		( IN_MENU :MENU; ITEM :LINE_ID ) is
-begin
-  IN_MENU.all.all.E.ENABLED(ITEM):= FALSE;
-end	DISABLE_ITEM;
-
---______________________________________________________________________________________________________________________
-
-	procedure			ENABLE_ITEM		( IN_MENU :MENU; ITEM :LINE_ID ) is
-begin
-  IN_MENU.all.all.E.ENABLED(ITEM):= TRUE;
-end	ENABLE_ITEM;
-   
---|---------------------------------------------------------------------------------------------------------------------
-
-	function			INDICE_DES_INDICATEURS		( ME :MENU; NOL :LINE_ID ) return NATURAL is
-
-  L	: NATURAL		:= CHAR'POS ( ME.all.all.T( 0 ) );						--| LONGUEUR DE LA CHAINE TITRE DU MENU
-  IC	: NATURAL		:= L + 1;									--| NUMERO DU PREMIER CARACTERE DE LA PREMIERE LIGNE DE MENU
-  NB	: LINE_ID		:= 0;									--| NOMBRE DE LIGNES DE MENU
-  NLIGNE	: LINE_ID		:= 1;
-begin
-  loop												--| BOUCLE SUR LES LIGNES DU MENU
-    L := CHAR'POS ( ME.all.all.T(IC) );									--| LONGUEUR DE LA LIGNE DE MENU EN COURS
-    exit when L = 0;										--| LA LIGNE VIDE MARQUE LA FIN DU MENU, TERMINER
-    if NLIGNE = NOL then
-      return IC + L + 1;										--| INDICATEURS EN FIN DE LIGNE (APRES OCTET DE LONGUEUR ET CARACTERES AFFICHES)
+        if RESULTAT.MI = 0 or RESULTAT.MI = ID_PROGS or RESULTAT.MI = ID_PLUME then
+          INVERT_RECT( TITRE );									--| LE TITRE S'ETEINT, SAUF CELUI D'UN CHOIX
+        end if;
+        NOLI := 0;
+      end;
+      exit when LACHE;
     end if;
-    NLIGNE := NLIGNE + 1;										--| UNE LIGNE DE PLUS
-    IC := IC + L + 5;										--| PASSER AU DEBUT DE LA LIGNE SUIVANTE
-  end loop;
-  return 0;											--| RIEN TROUVE
-
-end	INDICE_DES_INDICATEURS;
-
---______________________________________________________________________________________________________________________
-
-	procedure			CHECK_ITEM			( IN_MENU :MENU; ITEM :LINE_ID; CHECKED :BOOLEAN ) is
-
-  II		: NATURAL		:= INDICE_DES_INDICATEURS( IN_MENU, ITEM );
-  C		: CHAR		:= ASCII.NUL;
-begin
-  if II /= 0 then
-    if CHECKED then
-      C := COCHE; 
-    end if;
-    IN_MENU.all.all.T( II + 2 ) := C;									--| TROISIEME CARACTERE DES INDICS
-  end if;
-
-end	CHECK_ITEM;
-
---______________________________________________________________________________________________________________________
-
-	procedure			SET_ITEM_MARK		( IN_MENU :MENU; ITEM :LINE_ID; MARK_CHAR :CHAR ) is
-
-  II		: NATURAL		:= INDICE_DES_INDICATEURS( IN_MENU, ITEM );
-begin 
-  if II /= 0 then
-    IN_MENU.all.all.T( II + 2 ) := MARK_CHAR;								--| TROISIEME CARACTERE DES INDICS
-  end if;
-
-end	SET_ITEM_MARK;
-
---______________________________________________________________________________________________________________________
-
-	function			GET_ITEM_MARK		( IN_MENU :MENU; ITEM :LINE_ID ) return CHAR is
-
-  II		: NATURAL		:= INDICE_DES_INDICATEURS( IN_MENU, ITEM );
-begin 
-  if II /= 0 then 
-    return IN_MENU.all.all.T( II + 2 );									--| TROISIEME CARACTERE DES INDICS
-  else 
-    return ASCII.NUL;
-  end if;
-end	GET_ITEM_MARK;
-
---______________________________________________________________________________________________________________________
-
-	procedure			SET_ITEM_ICON		( IN_MENU :MENU; ITEM :LINE_ID; ICON :UBYTE ) is
-
-  II		: NATURAL		:= INDICE_DES_INDICATEURS( IN_MENU, ITEM );
-begin
-  if II /= 0 then
-    IN_MENU.all.all.T( II ):= CHAR'VAL( ICON );								--| PREMIER CARACTERE DES INDICS
-  end if;
-
-end	SET_ITEM_ICON;
-
---______________________________________________________________________________________________________________________
-
-	function			GET_ITEM_ICON		( IN_MENU :MENU; ITEM :LINE_ID ) return UBYTE is
-
-  II		: NATURAL		:= INDICE_DES_INDICATEURS( IN_MENU, ITEM );
-begin 
-  if II /= 0 then 
-    return CHAR'POS ( IN_MENU.all.all.T( II ) );								--| PREMIER CARACTERE DES INDICS
-  end if;
-  return 0;
-
-end	GET_ITEM_ICON;
-
---______________________________________________________________________________________________________________________
-
-	procedure			SET_ITEM_STYLE		( IN_MENU :MENU; ITEM :LINE_ID; CH_STYLE :STYLE ) is
-
-  II		: NATURAL		:= INDICE_DES_INDICATEURS( IN_MENU, ITEM );
-  function EN_CHAR is new UNCHECKED_CONVERSION( DRAW.STYLE, CHAR );
-begin
-  if II /= 0 then
-    IN_MENU.all.all.T( II + 3 ) := EN_CHAR( CH_STYLE );							--| QUATRIEME CARACTERE DES INDICS
-  end if;
-
-end	SET_ITEM_STYLE;
-
---______________________________________________________________________________________________________________________
-
-	function			GET_ITEM_STYLE			( IN_MENU :MENU; ITEM :LINE_ID ) return DRAW.STYLE is
-
-  II		: NATURAL		:= INDICE_DES_INDICATEURS( IN_MENU, ITEM );
-  function EN_STYLE is new UNCHECKED_CONVERSION( CHAR, DRAW.STYLE);
-begin
-  return EN_STYLE( IN_MENU.all.all.T( II + 3 ) );								--| QUATRIEME CARACTERE DES INDICS
-
-end	GET_ITEM_STYLE;
-   
-   
-   
---|---------------------------------------------------------------------------------------------------------------------
-
---|					MISCELLANEOUS ROUTINES			
-
---|---------------------------------------------------------------------------------------------------------------------
-
---______________________________________________________________________________________________________________________
-
-	procedure			CALC_MENU_SIZE			( THE_MENU :MENU ) is
-begin null;
-end	CALC_MENU_SIZE;
-
---______________________________________________________________________________________________________________________
-
-	function			COUNT_M_ITEM			( THE_MENU :MENU ) return SHORT is
-
-  L	: NATURAL		:= CHAR'POS( THE_MENU.all.all.T( 0 ) );						--| LONGUEUR DE LA CHAINE TITRE DU MENU
-  IC	: NATURAL		:= L + 1;									--| NUMERO DU PREMIER CARACTERE DU CONTENU DE MENU
-  NB	: SHORT		:= 0;									--| NOMBRE DE LIGNES DE MENU
-begin
-  loop												--| BOUCLE SUR LES LIGNES DU MENU
-    L:= CHAR'POS( THE_MENU.all.all.T( IC ) );								--| LONGUEUR DE LA LIGNE DE MENU EN COURS
-    if L = 0 then 
-      return NB;
-    end if;											--| LA LIGNE VIDE MARQUE LA FIN DU MENU, TERMINER
-    NB := NB + 1;											--| LIGNE NON VIDE, UNE DE PLUS
-    IC := IC + L + 5;										--| PASSER AU DEBUT DE LA LIGNE SUIVANTE (1 OCTET DE LONGUEUR ET 4 D'INDICS)
   end loop;
 
-end	COUNT_M_ITEM;
-
---______________________________________________________________________________________________________________________
-
-	function			GET_M_HDL				( M :MENU_ID ) return MENU is
-begin
-  return null;
-end	GET_M_HDL;
-
---______________________________________________________________________________________________________________________
-
-	procedure			FLASH_MENU_BAR			( M :MENU_ID) is
-
-begin
-  if M = 0 then
-    declare
-      SAVE_PORT	: GRAF_PORT	:= GET_PORT;							--| CONSERVER LE PORT COURANT
-      TMP	: RECT	:= MENUS_PORT.all.all.O.PORT_RECT;							--| TOP_LEFT ET BOT_RIGHT.H DE LA BARRE EN HAUT D'ECRAN
-    begin
-      SET_PORT ( MENUS_PORT );									--| PASSER AU PORT MENUS
-      TMP.BOT_RIGHT.V := MENU_BAR_HEIGHT - 1;								--| METTRE LE BAS DE TEMP SUR LE BAS DE LA BARRE DES MENUS
-      INVERT_RECT ( TMP );										--| INVERSER TOUTE LA BARRE
-      SET_PORT ( SAVE_PORT );										--| REVENIR AU PORT PRECEDENT
-    end;
-  else HILITE_MENU ( M );										--| NUMERO DE MENU DONNE, ALLUMER CELUI-CI SEULEMENT
+  SET_PORT( SAVE_PORT );
+  GLOBALES.CARET_MENU_STOPPED := FALSE;
+  if RESULTAT.MI = ID_PROGS then									--| LES MENUS DU SYSTEME SONT SERVIS ICI : POUR
+    CHOISIT_AU_MENU_PROGS( RESULTAT.LI );								--| L'APPELANT IL NE S'EST RIEN PASSE
+    RESULTAT := ( 0, 0 );
+  elsif RESULTAT.MI = ID_PLUME then
+    if RESULTAT.LI = 1 then
+      AU_SUJET_DE_KALINDA;
+    elsif RESULTAT.LI >= 3 and then NATURAL( RESULTAT.LI ) - 2 <= GLOBALES.NB_ACCESSOIRES then
+      GLOBALES.ACCESSOIRE_DEMANDE := NATURAL( RESULTAT.LI ) - 2;						--| LE BUREAU LE LANCERA (LOT 5C)
+    end if;
+    RESULTAT := ( 0, 0 );
+  elsif RESULTAT.MI /= 0 then
+    B.all.all.E.HILITED := RESULTAT.MI;									--| SON TITRE EST RESTE ALLUME
   end if;
+  return RESULTAT;
+exception
+  when others =>
+    SET_PORT( SAVE_PORT );
+    GLOBALES.CARET_MENU_STOPPED := FALSE;
+    raise;
+end MENU_SELECT;
+--|#####################################################################################################################
+--|       FUNCTION MENU_KEY
+function MENU_KEY ( CH :CHAR ) return COORD is								--| LE MENU ET LA LIGNE DONT CH EST L'EQUIVALENT
+  B : constant MBAR := BARRE_COURANTE;									--| CLAVIER, SANS LA CASSE (LOT 6M) ; LE TITRE DU
+  M : MENU;											--| MENU EST ALLUME. LOT 6P : LE NUMERO DU MENU ;
+												--| UNE LIGNE OU UN MENU INACTIFS, UNE SEPARATION
+  function CAPITALE ( C :CHAR ) return CHAR is								--| NE REPONDENT PAS ; LE CARACTERE NUL NON PLUS
+  begin												--| (IL REPONDAIT POUR TOUTE LIGNE SANS EQUIVALENT)
+    if C in 'a' .. 'z' then
+      return CHAR'VAL( CHAR'POS( C ) - 32 );
+    end if;
+    return C;
+  end CAPITALE;
 
-end	FLASH_MENU_BAR;
-
---______________________________________________________________________________________________________________________
-
-       procedure SET_MENU_FLASH ( COUNT :SHORT ) is
 begin
-         NB_FLASHES := COUNT;
+  if CH = ASCII.NUL then return ( 0, 0 ); end if;
+  for R in NB_SYSTEME + 1 .. B.all.all.E.LAST_MENU loop
+    M := B.all.all.T( R ).MNU;
+    for J in 1 .. NOMBRE( M ) loop
+      if CHOISISSABLE( M, J ) and then CAPITALE( INDICATEUR( M, J, 1 ) ) = CAPITALE( CH ) then
+        ALLUME( B, M.all.all.E.ID );
+        return ( M.all.all.E.ID, J );
+      end if;
+    end loop;
+  end loop;
+  return ( 0, 0 );
+end MENU_KEY;
+--|#####################################################################################################################
+--|       PROCEDURE HILITE_MENU
+procedure HILITE_MENU ( OF_ID :MENU_ID ) is								--| LOT 6P : ALLUME LE TITRE DU MENU DE CE NUMERO
+												--| ET ETEINT CELUI QUI L'ETAIT ; 0 OU UN NUMERO
+												--| ABSENT : ETEINT. LE MENU ALLUME EST NOTE DANS
+begin												--| LA BARRE (UNE VARIABLE COMMUNE A TOUS LES
+  ALLUME( BARRE_COURANTE, OF_ID );									--| PROGRAMMES LE NOTAIT : LA ROUTINE TOURNAIT SANS
+end HILITE_MENU;											--| FIN QUAND CE MENU N'ETAIT PLUS DANS LA BARRE)
+--|#####################################################################################################################
 
-end	SET_MENU_FLASH;
-   
-   
-   
-   --|##############################################################################################
-   --|	ROUTINES INTERNES				
-   --|##############################################################################################
 
-   
+--|---------------------------------------------------------------------------------------------------------------------
+--|       CONTROLLING THE APPEARANCE OF ITEMS
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|#####################################################################################################################
+--|       PROCEDURE SET_ITEM
+procedure SET_ITEM ( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :STRING ) is					--| LOT 6P : FAIT. LE TEXTE DE LA LIGNE, SANS
+  S  : constant STRING( 1 .. ITEM_STRING'LENGTH ) := ITEM_STRING;						--| CARACTERES DE COMMANDE ; UN TEXTE VIDE OU UNE
+  L  : NATURAL := S'LENGTH;										--| LIGNE QUI N'EXISTE PAS : RIEN
+  IC : NATURAL;
 begin
-  MENU_ID_HILITED := 0;
-  NB_FLASHES      := 3;										--| INITIALISER LE MENU CHOISI, ET LE NOMBRE DE FLASHES	
-  OPEN_PORT( MENUS_PORT );										--| METTRE EN PLACE ET OUVRIR LE PORT DUGESTIONNAIRE DES MENUS	
-  MENU_PROGS  := NEW_MENU( GENRE_MENU_OBLIGE'POS( PROGS_MENU ), PROGS_STR );					--| ALLOUER LE PREMIER MENU OBLIGATOIRE : CELUI DE COMMUTATION PROGRAMMES	
-  MENU_SYSTEM := NEW_MENU( GENRE_MENU_OBLIGE'POS( SYSTEM_MENU ), SYSTEM_STR );					--| ALLOUER LE SECOND MENU OBLIGATOIRE	
-  APPEND_MENU( MENU_SYSTEM, SYSTEM_MENU_STR );								--| METTRE LA CHAINE INITIALE DU PREMIER ITEM (AU SUJET DU BUREAU)	
-  PROG_MENU_VERSION := 0;										--| INITIALISER L'INDICATEUR DE CHANGEMENT DU MENU PROGRAMME	
-  BARRE_INITIALE := GET_MINIMAL_BAR;								--| UNE PETITE BARRE DE MENUS SYSTEME QUE L'ON POURRA COPIER	
+  if L = 0 or else not EXISTE( IN_MENU, ITEM ) then return; end if;
+  if L > 255 then L := 255; end if;
+  IC := DEBUT( IN_MENU, ITEM );
+  declare
+    NEUFS : MENS.TABLE_ELEMENTS( 0 .. L );
+  begin
+    NEUFS( 0 ) := CHAR'VAL( L );
+    for K in 1 .. L loop NEUFS( K ) := S( K ); end loop;
+    REMPLACE( IN_MENU, IC, CHAR'POS( IN_MENU.all.all.T( IC ) ) + 1, NEUFS );
+  end;
+  CALCULE( IN_MENU );
+end SET_ITEM;
+--|#####################################################################################################################
+--|       PROCEDURE GET_ITEM
+procedure GET_ITEM ( IN_MENU :MENU; ITEM :LINE_ID; ITEM_STRING :in out STR255 ) is				--| LOT 6P : FAIT. LEN = 0 POUR UNE LIGNE QUI
+begin												--| N'EXISTE PAS
+  ITEM_STRING.LEN := 0;
+  if not EXISTE( IN_MENU, ITEM ) then return; end if;
+  declare
+    S : constant STRING := TEXTE( IN_MENU, ITEM );
+  begin
+    ITEM_STRING.S( 1 .. S'LENGTH ) := S;
+    ITEM_STRING.LEN := UBYTE( S'LENGTH );
+  end;
+end GET_ITEM;
+--|#####################################################################################################################
+--|       PROCEDURE DISABLE_ITEM
+procedure DISABLE_ITEM ( IN_MENU :MENU; ITEM :LINE_ID ) is							--| LOT 6P : LA LIGNE 0 EST LE MENU ENTIER (SON
+begin												--| TITRE SERA GRISE PAR DRAW_MENU_BAR) ; UNE
+  if IN_MENU = NO_MENU then return; end if;								--| LIGNE QUI N'EXISTE PAS : RIEN
+  if ITEM = 0 or else EXISTE( IN_MENU, ITEM ) then IN_MENU.all.all.E.ENABLED( ITEM ) := FALSE; end if;
+end DISABLE_ITEM;
+--|#####################################################################################################################
+--|       PROCEDURE ENABLE_ITEM
+procedure ENABLE_ITEM ( IN_MENU :MENU; ITEM :LINE_ID ) is
+begin
+  if IN_MENU = NO_MENU then return; end if;
+  if ITEM = 0 or else EXISTE( IN_MENU, ITEM ) then IN_MENU.all.all.E.ENABLED( ITEM ) := TRUE; end if;
+end ENABLE_ITEM;
+--|#####################################################################################################################
+--|       PROCEDURE CHECK_ITEM
+procedure CHECK_ITEM ( IN_MENU :MENU; ITEM :LINE_ID; CHECKED :BOOLEAN ) is					--| LA COCHE, OU PAS DE MARQUE
+begin
+  if CHECKED then
+    FIXE_INDICATEUR( IN_MENU, ITEM, 2, COCHE );
+  else
+    FIXE_INDICATEUR( IN_MENU, ITEM, 2, ASCII.NUL );
+  end if;
+end CHECK_ITEM;
+--|#####################################################################################################################
+--|       PROCEDURE SET_ITEM_MARK
+procedure SET_ITEM_MARK ( IN_MENU :MENU; ITEM :LINE_ID; MARK_CHAR :CHAR ) is
+begin
+  FIXE_INDICATEUR( IN_MENU, ITEM, 2, MARK_CHAR );
+end SET_ITEM_MARK;
+--|#####################################################################################################################
+--|       FUNCTION GET_ITEM_MARK
+function GET_ITEM_MARK ( IN_MENU :MENU; ITEM :LINE_ID ) return CHAR is
+begin
+  if not EXISTE( IN_MENU, ITEM ) then return ASCII.NUL; end if;
+  return INDICATEUR( IN_MENU, ITEM, 2 );
+end GET_ITEM_MARK;
+--|#####################################################################################################################
+--|       PROCEDURE SET_ITEM_ICON
+procedure SET_ITEM_ICON ( IN_MENU :MENU; ITEM :LINE_ID; ICON :UBYTE ) is					--| L'ICONE EST GARDEE, PAS TRACEE
+begin
+  FIXE_INDICATEUR( IN_MENU, ITEM, 0, CHAR'VAL( ICON ) );
+end SET_ITEM_ICON;
+--|#####################################################################################################################
+--|       FUNCTION GET_ITEM_ICON
+function GET_ITEM_ICON ( IN_MENU :MENU; ITEM :LINE_ID ) return UBYTE is
+begin
+  if not EXISTE( IN_MENU, ITEM ) then return 0; end if;
+  return CHAR'POS( INDICATEUR( IN_MENU, ITEM, 0 ) );
+end GET_ITEM_ICON;
+--|#####################################################################################################################
+--|       PROCEDURE SET_ITEM_STYLE
+procedure SET_ITEM_STYLE ( IN_MENU :MENU; ITEM :LINE_ID; CH_STYLE :STYLE ) is					--| LOT 6P : LE STYLE EST TRACE, ET COMPTE DANS LA
+begin												--| LARGEUR DU MENU
+  if not EXISTE( IN_MENU, ITEM ) then return; end if;
+  FIXE_INDICATEUR( IN_MENU, ITEM, 3, EN_CHAR( CH_STYLE ) );
+  CALCULE( IN_MENU );
+end SET_ITEM_STYLE;
+--|#####################################################################################################################
+--|       FUNCTION GET_ITEM_STYLE
+function GET_ITEM_STYLE ( IN_MENU :MENU; ITEM :LINE_ID ) return STYLE is					--| SANS STYLE POUR UNE LIGNE QUI N'EXISTE PAS
+begin												--| (ELLE LISAIT LA TABLE N'IMPORTE OU)
+  if not EXISTE( IN_MENU, ITEM ) then return SANS_STYLE; end if;
+  return EN_STYLE( INDICATEUR( IN_MENU, ITEM, 3 ) );
+end GET_ITEM_STYLE;
+--|#####################################################################################################################
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       MISCELLANEOUS ROUTINES
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|#####################################################################################################################
+--|       PROCEDURE CALC_MENU_SIZE
+procedure CALC_MENU_SIZE ( THE_MENU :MENU ) is								--| LOT 6P : FAIT (LE MODULE LE FAIT LUI-MEME APRES
+begin												--| CHAQUE CHANGEMENT)
+  if THE_MENU /= NO_MENU then CALCULE( THE_MENU ); end if;
+end CALC_MENU_SIZE;
+--|#####################################################################################################################
+--|       FUNCTION COUNT_M_ITEM
+function COUNT_M_ITEM ( THE_MENU :MENU ) return SHORT is
+begin
+  if THE_MENU = NO_MENU then return 0; end if;
+  return SHORT( NOMBRE( THE_MENU ) );
+end COUNT_M_ITEM;
+--|#####################################################################################################################
+--|       FUNCTION GET_M_HDL
+function GET_M_HDL ( M :MENU_ID ) return MENU is								--| LOT 6P : FAIT. LE MENU DE CE NUMERO DANS LA
+  B : constant MBAR	   := BARRE_COURANTE;								--| BARRE DU PROGRAMME ; NO_MENU S'IL N'Y EST PAS,
+  R : constant MENU_ID := RANG( B, M );									--| ET POUR LES MENUS DU SYSTEME
+begin
+  if R > NB_SYSTEME then return B.all.all.T( R ).MNU; end if;
+  return NO_MENU;
+end GET_M_HDL;
+--|#####################################################################################################################
+--|       PROCEDURE FLASH_MENU_BAR
+procedure FLASH_MENU_BAR ( M :MENU_ID ) is								--| INVERSE LE TITRE DU MENU DE CE NUMERO ; TOUTE
+  SAVE_PORT : constant GRAF_PORT := GET_PORT;								--| LA BARRE POUR 0 OU UN NUMERO ABSENT (INSIDE
+  B	  : constant MBAR	   := BARRE_COURANTE;							--| MACINTOSH I-361). LE MENU ALLUME NE CHANGE PAS
+  TOUTE	  : RECT		   := MENUS_PORT.all.all.O.PORT_RECT;
+begin
+  if B /= BARRE_AFFICHEE then return; end if;
+  if RANG( B, M ) /= 0 then
+    INVERSE_TITRE( B, RANG( B, M ) );
+  else
+    TOUTE.BOT_RIGHT.V := MENU_BAR_HEIGHT - 1;
+    SET_PORT( MENUS_PORT );
+    INVERT_RECT( TOUTE );
+    SET_PORT( SAVE_PORT );
+  end if;
+end FLASH_MENU_BAR;
+--|#####################################################################################################################
+--|       PROCEDURE SET_MENU_FLASH
+procedure SET_MENU_FLASH ( COUNT :SHORT ) is								--| LE NOMBRE DE CLIGNOTEMENTS DE LA LIGNE CHOISIE
+begin
+  if COUNT < 0 then NB_FLASHES := 0; else NB_FLASHES := COUNT; end if;
+end SET_MENU_FLASH;
+--|#####################################################################################################################
+
+
+begin
+  OPEN_PORT( MENUS_PORT );										--| LE PORT DU GESTIONNAIRE DES MENUS
+  MENU_PROGS  := CREE_MENU( ID_PROGS, '"' & "Bureau" & '"' );						--| LES DEUX MENUS DU SYSTEME (LE BUREAU S'APPELAIT
+  MENU_SYSTEM := CREE_MENU( ID_PLUME, "" & PLUME );							--| "Finder", NOM DEPOSE PAR APPLE)
+  AJOUTE_LIGNES( MENU_SYSTEM, SYSTEM_MENU_STR, TEL_QUEL => TRUE );
+  BARRE_INITIALE := BARRE_MINIMALE;									--| LA BARRE D'AVANT TOUTE TACHE
 
   if DISPATCH.INSTALLER_LES_IMPL then
     DISPATCH.ADRS_TOC( DISPATCH.NUMERO_UNITE_MENUS ) := MENUS_TOC'ADDRESS;					--| PORTER L'ADRESSE DE TOC MENUS DANS LA TABLE DES TOCS DU SYSTEME
@@ -1447,4 +1180,4 @@ begin
 
 --======================================================================================================================
 end	IMPL;
-	----
+          ----

@@ -5,7 +5,7 @@
 #         JOUE UN SCENARIO A LA SOURIS (XDOTOOL) ET ENREGISTRE CAPTURES ET TRACES.
 #         LE FICHIER FA DE TRAVAIL N'EST JAMAIS TOUCHE.
 #
-#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus | ouverts | remettre | ferme | lancements ]          (DEFAUT : bureau)
+#         USAGE       scripts/essai_x11.sh [ bureau | application | liasse | menus | ouvrir | double_clic | fenetre | dossier | renommer | volume | position | retaille | defilement | icones | edition | depots | dupliquer | deux_volumes | infos | ranger | copie_fb | clignotement | initialiser | illisible | bureau_pose | remplacer | corbeille | arret | multiprogramme | barres | accessoires | fichiers | ejecter | dossiers | liste | occupe | refus | ouverts | remettre | ferme | lancements | fenetres | controles | choix ]          (DEFAUT : bureau)
 #         SORTIE      essais/AAAAMMJJ_HHMMSS_SCENARIO/  (*.png, console.txt, resume.txt, piles.txt)
 #         PAQUETS     xvfb xdotool imagemagick xz-utils (gdb facultatif, pour piles.txt)
 #
@@ -306,6 +306,16 @@ case $SCENARIO in
 		aller 560 330;                  attendre 0.8; capture annuler_quitte
 		xdotool mouseup 1;              attendre 2;  capture relache_dehors
 		clic 685 406;                   attendre 2;  capture annule
+		;;
+	choix)										#| LOT 6P : LE BOUTON RELACHE A COTE DU MENU DEROULE NE
+		inserer									#| CHOISIT RIEN (IL CHOISISSAIT LA LIGNE DE CETTE HAUTEUR :
+		dbl_clic $X_DISQUE $Y_DISQUE;   attendre 3;  capture volume_ouvert	#| ICI Fermer) ; UN CLIC DANS LA BARRE, HORS DES TITRES,
+		aller 135 10; xdotool mousedown 1; attendre 0.4				#| REVIENT AU RELACHER (LE BUREAU NE REPONDAIT PLUS
+		aller 135 65; attendre 0.4; aller 480 65; attendre 0.6; capture a_cote_du_menu	#| JUSQU'AU PASSAGE DU POINTEUR SUR UN TITRE)
+		xdotool mouseup 1;              attendre 2;  capture relache_a_cote
+		aller 900 10; xdotool mousedown 1; attendre 0.4; xdotool mouseup 1; attendre 1
+		clic 960 705;                   attendre 2;  capture clic_sur_la_corbeille
+		aller 135 10; attendre 1; aller 600 400; attendre 2; capture apres_un_titre
 		;;
 	infos)
 		inserer
