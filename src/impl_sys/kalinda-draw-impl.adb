@@ -187,9 +187,10 @@ separate ( KALINDA.DRAW )
   function  EQUAL_RECT		( RECT1, RECT2 :RECT )				return BOOLEAN;	--| (116) LOT 6I
   procedure SET_RAND_SEED		( SEED :LONG );							--| (117) LOT 6I
   function  GET_RAND_SEED								return LONG;	--| (118) LOT 6I
+  procedure HIDE_CURSOR_IN		( R :RECT );							--| (119) LOT 6R
 
 
-  DRAW_TOC		:constant DISPATCH.TOC ( 0..118 ) := (						--| TABLE DE SAUT
+  DRAW_TOC		:constant DISPATCH.TOC ( 0..119 ) := (						--| TABLE DE SAUT
 
 				--  GRAFPORT ROUTINES						(0 .. 13)
 
@@ -305,7 +306,11 @@ separate ( KALINDA.DRAW )
                                         --  LOT 6I                                                                      (116 .. 118)
 
                     IMPL.EQUAL_RECT'ADDRESS,		IMPL.SET_RAND_SEED'ADDRESS,
-                    IMPL.GET_RAND_SEED'ADDRESS
+                    IMPL.GET_RAND_SEED'ADDRESS,
+
+                                        --  LOT 6R                                                                      (119 .. 119)
+
+                    IMPL.HIDE_CURSOR_IN'ADDRESS
 		);
 
 
@@ -690,14 +695,23 @@ end	SET_CURSOR;
 
 --______________________________________________________________________________________________________________________
 
-	procedure			OBSCURCIR_OU_HIDE_CURSOR	( CACHER :BOOLEAN ) is
-
-  NH, NV		: SHORT;
-  CSI, CSE	: POINT;
-begin
+	procedure			OBSCURCIR_OU_HIDE_CURSOR	( CACHER :BOOLEAN; PARTOUT :BOOLEAN := TRUE;
+                                                                        ZONE :RECT := ( ( 0, 0 ), ( 0, 0 ) ) ) is	--| LOT 6R : PARTOUT FAUX (HIDE_CURSOR_IN), LE CURSEUR N'EST
+												--| EFFACE QUE SI SON IMAGE A L'ECRAN TOUCHE ZONE (COORDONNEES
+  NH, NV		  : SHORT;									--| D'ECRAN). SON NIVEAU DESCEND DANS LES DEUX CAS : RESTE
+  CSI, CSE  : POINT;										--| VISIBLE, IL SERA EFFACE AU PREMIER MOUVEMENT DE LA SOURIS
+  TOUCHE		  : BOOLEAN		  := PARTOUT;						--| (LE PILOTE LE CACHE PUIS LE MONTRE) ET NE REVIENDRA QU'AU
+begin												--| SHOW_CURSOR QUI REMET LE NIVEAU A ZERO
   CURSOR_ACCESS.LOCK;										--| LE CURSEUR EST OCCUPE
   if CACHER then CURSOR_LEVEL := CURSOR_LEVEL-1; end if;							--| SON NIVEAU EST DESCENDU
-  if CURSOR_VISIBLE then										--| LE CURSEUR EST VISIBLE ET PEUT ETRE CACHE
+  if CURSOR_VISIBLE and not PARTOUT then								--| LOT 6R : L'IMAGE DU CURSEUR OCCUPE, A PARTIR DE
+    NH := CURSOR_RECT.BOT_RIGHT.H - CURSOR_RECT.TOP_LEFT.H;							--| CURSOR_LOC, LA PARTIE DE SES 16 x 16 POINTS QUI TIENT
+    NV := CURSOR_RECT.BOT_RIGHT.V - CURSOR_RECT.TOP_LEFT.V;							--| DANS L'ECRAN
+    TOUCHE := ZONE.TOP_LEFT.H < ZONE.BOT_RIGHT.H and then ZONE.TOP_LEFT.V < ZONE.BOT_RIGHT.V
+          and then ZONE.TOP_LEFT.H < CURSOR_LOC.H + NH and then ZONE.BOT_RIGHT.H > CURSOR_LOC.H
+          and then ZONE.TOP_LEFT.V < CURSOR_LOC.V + NV and then ZONE.BOT_RIGHT.V > CURSOR_LOC.V;
+  end if;
+  if CURSOR_VISIBLE and TOUCHE then									--| LE CURSEUR EST VISIBLE ET PEUT ETRE CACHE
     CSI.H := CURSOR_RECT.TOP_LEFT.H;									--| COIN_IMAGE.H = COORDONNEE GAUCHE DU RECTANGLE DE CURSEUR
     NH    := CURSOR_RECT.BOT_RIGHT.H - CSI.H;								--| NOMBRE DE COLONNES CURSEUR VISIBLES
     if NH /= 0 then											--| SI LE RECTANGLE DE CURSEUR A UNE LARGEUR NON NULLE
@@ -728,6 +742,15 @@ begin
   OBSCURCIR_OU_HIDE_CURSOR( TRUE );
 
 end	HIDE_CURSOR;
+
+--______________________________________________________________________________________________________________________
+
+	procedure			HIDE_CURSOR_IN	( R :RECT ) is					--| LOT 6R : LE CURSEUR DESCEND D'UN NIVEAU, ET N'EST EFFACE
+												--| TOUT DE SUITE QUE S'IL TOUCHE R (COORDONNEES D'ECRAN) ;
+begin												--| C'EST LE MOTEUR DE TOOL_UTILS.SHIELD_CURSOR
+  OBSCURCIR_OU_HIDE_CURSOR( CACHER => TRUE, PARTOUT => FALSE, ZONE => R );
+
+end	HIDE_CURSOR_IN;
 
 --______________________________________________________________________________________________________________________
 

@@ -24,6 +24,7 @@
 /essai_controles_x86_64_X11
 /essai_menus_x86_64_X11
 /essai_dialogues_x86_64_X11
+/essai_outils_x86_64_X11
 
 #         APPLICATIONS CONSTRUITES PAR make_appli_x86_64_X11.sh (DEMONSTRATEUR 4)
 /appli_x86_64_X11/

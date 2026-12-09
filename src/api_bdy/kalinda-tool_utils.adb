@@ -132,14 +132,14 @@ begin JMP_PACK_BITS ( SRC_PTR, DST_PTR, SRC_BYTES ); end PACK_BITS;
 pragma INLINE( PACK_BITS );
 --|#################################################################################################
 --|		PROCEDURE UNPACK_BITS		(9)
-procedure UNPACK_BITS ( SRC_PTR, DST_PTR :in out PTR; SRC_BYTES :SHORT ) is
+procedure UNPACK_BITS ( SRC_PTR, DST_PTR :in out PTR; DST_BYTES :SHORT ) is
 
   JMP_TBL	: TOOL_UTILS_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_TOOL_UTILS );
 
-  procedure JMP_UNPACK_BITS ( SRC_PTR, DST_PTR :in out PTR; SRC_BYTES :SHORT );
+  procedure JMP_UNPACK_BITS ( SRC_PTR, DST_PTR :in out PTR; DST_BYTES :SHORT );
   pragma INTERFACE ( ADA, JMP_UNPACK_BITS ); for JMP_UNPACK_BITS use at JMP_TBL( 9 );
 
-begin JMP_UNPACK_BITS ( SRC_PTR, DST_PTR, SRC_BYTES ); end UNPACK_BITS;
+begin JMP_UNPACK_BITS ( SRC_PTR, DST_PTR, DST_BYTES ); end UNPACK_BITS;
 pragma INLINE( UNPACK_BITS );
 --|#################################################################################################
 

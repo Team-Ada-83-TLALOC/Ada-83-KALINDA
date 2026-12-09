@@ -1,676 +1,656 @@
+--        Vincent MORIN                 Universite de Bretagne Occidentale                2018-2025 Licence CC BY-SA 4.0
+--        1         2         3         4         5         6         7         8         9         10        11        12
 
-with UNCHECKED_CONVERSION;
+with UNCHECKED_CONVERSION, SYSTEM;
 with KALINDA;
+use  KALINDA;
 
 separate( KALINDA.TOOL_UTILS )
 --======================================================================================================================
-
-		package body			IMPL			is
+                    package body			IMPL			is
 
 --======================================================================================================================
-  use TYPES, MEMORY, DRAW;
-				-- FIXED POINT ARITHMETIC
+  use SYSTEM, TYPES, MEMORY, DRAW;
 
-  function FIX_RATIO	( NUMER, DENOM :SHORT )					return FIXED;	--| (0)
-  function FIX_MUL		( A, B :FIXED )						return FIXED;	--| (1)
-  function FIX_ROUND	( X :FIXED )						return SHORT;	--| (2)
+                                        -- FIXED POINT ARITHMETIC
 
-				-- STRING MANIPULATION
+  function  FIX_RATIO		( NUMER, DENOM :SHORT )				return FIXED;	--| (0)
+  function  FIX_MUL			( A, B :FIXED )					return FIXED;	--| (1)
+  function  FIX_ROUND		( X :FIXED )					return SHORT;	--| (2)
 
-  function  NEW_STRING	( THE_STRING :STRING )					return STRING_HDL;	--| (3)
-  procedure SET_STRING	( H :in out STRING_HDL; THE_STRING :STRING );					--| (4)
-  function  GET_STRING	( STRING_ID :SHORT )					return STRING_HDL;	--| (5)
-  procedure GET_IND_STRING	( STR_LIST_ID :SHORT; INDEX :SHORT; THE_STR :in out STR255 );			--| (6)
+                                        -- STRING MANIPULATION
 
-				-- BYTE MANIPULATION
+  function  NEW_STRING		( THE_STRING :STRING )				return STRING_HDL;	--| (3)
+  procedure SET_STRING		( H :in out STRING_HDL; THE_STRING :STRING );				--| (4)
+  function  GET_STRING		( STRING_ID :SHORT )				return STRING_HDL;	--| (5)
+  procedure GET_IND_STRING		( STR_LIST_ID :SHORT; INDEX :SHORT; THE_STR :in out STR255 );		--| (6)
 
-  function  MUNGER		( STR :STRING_HDL; START_POS :POSITIVE;						--| (7)
- 			  STR1 :STRING; S1 :POSITIVE; L1 :INTEGER;
- 			  STR2 :STRING; S2 :POSITIVE; L2 :NATURAL )			return NATURAL;
- procedure PACK_BITS	( SRC_PTR, DST_PTR :in out PTR; SRC_BYTES :SHORT );				--| (8)
- procedure UNPACK_BITS	( SRC_PTR, DST_PTR :in out PTR; SRC_BYTES :SHORT );				--| (9)
+                                        -- BYTE MANIPULATION
 
-				-- BIT MANIPULATION
+  function  MUNGER			( STR :STRING_HDL; START_POS :POSITIVE;					--| (7)
+                                          STR1 :STRING; S1 :POSITIVE; L1 :INTEGER;
+                                          STR2 :STRING; S2 :POSITIVE; L2 :NATURAL )		return NATURAL;
+  procedure PACK_BITS		( SRC_PTR, DST_PTR :in out PTR; SRC_BYTES :SHORT );			--| (8)
+  procedure UNPACK_BITS		( SRC_PTR, DST_PTR :in out PTR; DST_BYTES :SHORT );			--| (9)
 
- function  BIT_TST		( BYTE_PTR :PTR; BIT_NUM :LONG )				return BOOLEAN;	--| (10)
- procedure BIT_SET		( BYTE_PTR :PTR; BIT_NUM :LONG );						--| (11)
- procedure BIT_CLR		( BYTE_PTR :PTR; BIT_NUM :LONG );						--| (12)
+                                        -- BIT MANIPULATION
 
-				-- LOGICAL OPERATIONS
+  function  BIT_TST			( BYTE_PTR :PTR; BIT_NUM :LONG )			return BOOLEAN;	--| (10)
+  procedure BIT_SET			( BYTE_PTR :PTR; BIT_NUM :LONG );					--| (11)
+  procedure BIT_CLR			( BYTE_PTR :PTR; BIT_NUM :LONG );					--| (12)
 
- function  BIT_AND		( VALUE1, VALUE2 :LONG )					return LONG;	--| (13)
- function  BIT_OR		( VALUE1, VALUE2 :LONG )					return LONG;	--| (14)
- function  BIT_XOR		( VALUE1, VALUE2 :LONG )					return LONG;	--| (15)
- function  BIT_NOT		( VALUE :LONG )						return LONG;	--| (16)
- function  BIT_SHIFT	( VALUE :LONG; COUNT :SHORT )					return LONG;	--| (17)
+                                        -- LOGICAL OPERATIONS
 
-				-- OTHER OPERATIONS ON LONG INTEGERS
+  function  BIT_AND			( VALUE1, VALUE2 :LONG )				return LONG;	--| (13)
+  function  BIT_OR			( VALUE1, VALUE2 :LONG )				return LONG;	--| (14)
+  function  BIT_XOR			( VALUE1, VALUE2 :LONG )				return LONG;	--| (15)
+  function  BIT_NOT			( VALUE :LONG )					return LONG;	--| (16)
+  function  BIT_SHIFT		( VALUE :LONG; COUNT :SHORT )				return LONG;	--| (17)
 
- function  HI_WORD		( X :LONG )						return SHORT;	--| (18)
- function  LO_WORD		( X :LONG )						return SHORT;	--| (19)
- procedure LONG_MUL		( A, B :LONG; DEST :out INT_64_BIT );						--| (20)
+                                        -- OTHER OPERATIONS ON LONG INTEGERS
 
-				-- GRAPHIC UTILITIES
+  function  HI_WORD			( X :LONG )					return SHORT;	--| (18)
+  function  LO_WORD			( X :LONG )					return SHORT;	--| (19)
+  procedure LONG_MUL		( A, B :LONG; DEST :out INT_64_BIT );					--| (20)
 
- procedure SCREEN_RES	( SCRN_H_RES, SCRN_V_RES :out SHORT );						--| (21)
- function  GET_ICON		( ICON_ID :SHORT )						return ICON_HDL;	--| (22)
- procedure PLOT_ICON	( THE_RECT :RECT; THE_ICON :ICON_HDL );						--| (23)
- function  GET_PATTERN	( PAT_ID :SHORT )						return PAT_HDL;	--| (24)
- procedure GET_IND_PATTERN	( THE_PATTERN :out PATTERN; PAT_LIST_ID :SHORT; INDEX :SHORT );			--| (25)
- function  GET_CURSOR	( CURSOR_ID :SHORT )					return CURS_HDL;	--| (26)
- procedure SHIELD_CURSOR	( SHIELD_RECT :RECT; OFFSET_PT :POINT );					--| (27)
- function  GET_PICTURE	( PIC_ID :SHORT )						return PIC_HDL;	--| (28)
+                                        -- GRAPHIC UTILITIES
 
-				-- MISCELLANEOUS UTILITIES
+  procedure SCREEN_RES		( SCRN_H_RES, SCRN_V_RES :out SHORT );					--| (21)
+  function  GET_ICON		( ICON_ID :SHORT )					return ICON_HDL;	--| (22)
+  procedure PLOT_ICON		( THE_RECT :RECT; THE_ICON :ICON_HDL );					--| (23)
+  function  GET_PATTERN		( PAT_ID :SHORT )					return PAT_HDL;	--| (24)
+  procedure GET_IND_PATTERN		( THE_PATTERN :out PATTERN; PAT_LIST_ID :SHORT; INDEX :SHORT );		--| (25)
+  function  GET_CURSOR		( CURSOR_ID :SHORT )				return CURS_HDL;	--| (26)
+  procedure SHIELD_CURSOR		( SHIELD_RECT :RECT; OFFSET_PT :POINT );				--| (27)
+  function  GET_PICTURE		( PIC_ID :SHORT )					return PIC_HDL;	--| (28)
 
- function  DELTA_POINT	( PTA, PTB :POINT )						return LONG;	--| (29)
- function  SLOPE_FROM_ANGLE	( ANGLE :SHORT )						return FIXED;	--| (30)
- function  ANGLE_FROM_SLOPE	( SLOPE :FIXED )						return SHORT;	--| (31)
+                                        -- MISCELLANEOUS UTILITIES
+
+  function  DELTA_POINT		( PTA, PTB :POINT )					return LONG;	--| (29)
+  function  SLOPE_FROM_ANGLE		( ANGLE :SHORT )					return FIXED;	--| (30)
+  function  ANGLE_FROM_SLOPE		( SLOPE :FIXED )					return SHORT;	--| (31)
 
 
-  TOOL_UTILS_TOC		:constant DISPATCH.TOC ( 0..31 ) := (						--| TABLE DE SAUT
-		-- 0  A  7
-		FIX_RATIO'ADDRESS,		FIX_MUL'ADDRESS,
-		FIX_ROUND'ADDRESS,		NEW_STRING'ADDRESS,
-		SET_STRING'ADDRESS,		GET_STRING'ADDRESS,
-		GET_IND_STRING'ADDRESS,	MUNGER'ADDRESS,
-		-- 8  A  15
-		PACK_BITS'ADDRESS,		UNPACK_BITS'ADDRESS,
-		BIT_TST'ADDRESS,		BIT_SET'ADDRESS,
-		BIT_CLR'ADDRESS,		BIT_AND'ADDRESS,
-		BIT_OR'ADDRESS,		BIT_XOR'ADDRESS,
-		-- 16  A  23
-		BIT_NOT'ADDRESS,		BIT_SHIFT'ADDRESS,
-		HI_WORD'ADDRESS,		LO_WORD'ADDRESS,
-		LONG_MUL'ADDRESS,		SCREEN_RES'ADDRESS,
-		GET_ICON'ADDRESS,		PLOT_ICON'ADDRESS,
-		-- 24  A  31
-		GET_PATTERN'ADDRESS,	GET_IND_PATTERN'ADDRESS,
-		GET_CURSOR'ADDRESS,		SHIELD_CURSOR'ADDRESS,
-		GET_PICTURE'ADDRESS,	DELTA_POINT'ADDRESS,
-		SLOPE_FROM_ANGLE'ADDRESS,	ANGLE_FROM_SLOPE'ADDRESS
-		);
-   
-   --|##############################################################################################
-   --|	FIXED POINT ARITHMETIC
-   --|##############################################################################################
-      --|///////////////////////////////////////////////////////////////////////////////////////////
-      --|	FUNCTION FIX_RATIO
-       function FIX_RATIO ( NUMER, DENOM :SHORT ) return FIXED is
-         N	: SHORT	:= NUMER;
-         D	: SHORT	:= DENOM;
-         SIGNE	: SHORT	:= 1;
-         F	: LONG;
-      begin
-         if N < 0 then N := -N; SIGNE := -SIGNE; end if;						--| SI LE NUMERATEUR EST NEGATIF, LE RENDRE POSITIF ET BASCULER LE SIGNE
-         if D < 0 then D := -D; SIGNE := -SIGNE; end if;						--| SI LE DENOMINATEUR EST NEGATIF, LE RENDRE POSITIF ET BASCULER LE SIGNE
-         if D = 0 then F := 16#7FFFFFFF#;						--| SI LE DENOMINATEUR EST 0, RENDRE LA VALEUR POSITIVE MAXIMALE
-         else
-            F := LONG( N / D ) * 65536  +  LONG( N mod D) * 65536 / LONG( D );					--| QUOTIENT EN PARTIE HAUTE, ET RESTE*65536 DIV D EN PARTIE BASSE
-         end if;
-         if SIGNE = -1 then F := -F; end if;						--| SI LE SIGNE EST -, OPPOSER LE FIXE
-         return FIXED(F);
-      end;
-   --|----------------------------------------------------------------------------------------------
-   --|	FUNCTION FIX_FRAC_MUL
-       function FIX_FRAC_MUL ( A, B :FIXED; DECALVIRGULE :SHORT ) return FIXED is
-         LA	: LONG	:= LONG(A);
-         LB	: LONG	:= LONG(B);
-         SIGNE : SHORT	:= 1;
-         FA, FB, EA, EB, EE, FF, FE, FRACTION, ENTIERE, RESULTAT	:LONG;
-      begin
-         SIGNE:= 1;
-         if LA < 0 then LA := -LA; SIGNE := -SIGNE; end if;						--| SI L'ARGUMENT A EST NEGATIF, LE RENDRE POSITIF ET BASCULER LE SIGNE
-         if LB < 0 then LB := -LB; SIGNE := -SIGNE; end if;						--| SI L'ARGUMENT B EST NEGATIF, LE RENDRE POSITIF ET BASCULER LE SIGNE
-         if LA = 16#10000# then RESULTAT := LB; 
-            goto RENDRESULTAT; end if;
-         if LB = 16#10000# then RESULTAT := LA; 
-            goto RENDRESULTAT; end if;
-         FA:= LA mod 65536; FB:= LB mod 65536; EA := LA / 65536; EB := LB / 65536;
-         EE := EA * EB;
-         FE := FA * EB + EA * FB;
-         FF := FA * FB;
-         FRACTION := FF / 65536  +  FE mod 65536;
-         ENTIERE := FE / 65536 + EE;
-         if ENTIERE / 32768 /= 0 then RESULTAT := 16#7FFFFFFF#; 
-            goto RENDRESULTAT; end if;
-         RESULTAT := ENTIERE * 65536 + FRACTION;
-      <<RENDRESULTAT>>
-         if SIGNE = -1 then RESULTAT := -RESULTAT; end if;						--| SI LE SIGNE EST -, OPPOSER LE FIXE
-         return FIXED(RESULTAT);
-      end;
-   --|//////////////////////////////////////////////////////////////////////////////////////////////
-   --|	FUNCTION FIX_MUL
-       function FIX_MUL ( A, B :FIXED ) return FIXED is
-      begin
-         return FIX_FRAC_MUL ( A, B, 0 );
-      end;
-   --|----------------------------------------------------------------------------------------------
-   --|	FUNCTION FIXFRACDIV
-   --FUNCTION FIXFRACDIV ( N,D: REELFIXE; NBETAPES: Z32): REELFIXE;
-   --  LABEL ETAPEDIVISION, RENDMINMAX, FIN;
-   --  VAR SIGNE: Z16; R: REELFIXE;
-   --BEGIN
-   --  SIGNE:= 1;
-   --  IF (N<0) THEN BEGIN N:= -N; SIGNE:= -SIGNE; END;						--| SI LE NUMERATEUR EST NEGATIF, LE RENDRE POSITIF ET BASCULER LE SIGNE
-   --  IF (D<0) THEN BEGIN D:= -D; SIGNE:= -SIGNE; END;						--| SI LE DENOMINATEUR EST NEGATIF, LE RENDRE POSITIF ET BASCULER LE SIGNE
-   --  IF (D=0) THEN GOTO RENDMINMAX;							--| SI L'ON DIVISE PAR 0 RENDRE LA VALEUR MAXIMALE SUIVANT LE SIGNE
-   --  R:= 0;								--| RESULTAT INITIALISEA0
-      --  IF (N=0) THEN GOTO FIN;							--| SI LE NUMERATEUR EST NUL RENDRE CE RESULTAT NUL
-   --
-   --  WHILE (D>0) DO BEGIN INC(NBETAPES); D:=BSL(Z32(D),1); END;					--| MONTER LE PREMIER BITA1 DU DENOMINATEUR EN POSITION 31 ET AUGMENTER LE NOMBRE D'ETAPES
-   --  WHILE (N>0) DO BEGIN DEC(NBETAPES); N:=BSL(Z32(N),1); END;					--| MONTER LE PREMIER BITA1 DU NUMERATEUR EN POSITION 31 ET ABAISSER LE NOMBRE D'ETAPES
-   --  D:= BSR(Z32(D),1); N:= BSR(Z32(N),1);						--| REMETTRE EN POSITIF
-   --
-   --  IF (NBETAPES<=0) THEN GOTO FIN;							--| LE NUMERATEUR EST TRES PETIT DEVANT LE DENOMINATEUR, RESULTAT 0
-   --  IF (NBETAPES>=32) THEN GOTO RENDMINMAX;						--| LE DENOMINATEUR EST TRES PETIT DEVANT LE NUMERATEUR, RENDRE LA VALEUR MAXIMALE SUIVANT LE SIGNE
-   --ETAPEDIVISION:
-   --  IF (N32(D)<=N32(N)) THEN BEGIN N:= N-D; INC(R); END;						--| SI LE NUMERATEUR CONTIENT LE DENOMINATEUR, RETRANCHER LE DENOMINATEUR DU NUMERATEUR, AUGMENTER LE RESULTAT
-   --  DEC(NBETAPES); IF (NBETAPES>0) THEN BEGIN						--| UNE ETAPE DE MOINS, S'IL EN RESTE RECOMMENCER
-   --    R:= BSL(Z32(R),1); N:= BSL(Z32(N),1);						--| DECALER LE RESULTAT ET LE NUMERATEUR/RESTEAGAUCHE
-   --    GOTO ETAPEDIVISION;							--| ETAPE SUIVANTE
-   --  END;
-   --  IF (BAND(Z32(R),1)=1) THEN BEGIN R:= BSR(Z32(R),1); INC(R); END;					--| LE RESULTAT DECALE UNE FOIS DE TROPAGAUCHE EST RAMENEADROITE
-   --  IF (R<0) THEN GOTO RENDMINMAX;							--| LE RESULTAT EST NEGATIF, RENDRE LA VALEUR LIMITE SUIVANT LE SIGNE
-   --  IF (SIGNE=-1) THEN R:= -R;							--| REDONNER AU RESULTAT SON SIGNE
-   --  GOTO FIN;								--| TERMINER
-   --RENDMINMAX:
-   --  R:=1; R:= BROTR(Z32(R),1);							--| R:= $8000_0000 VALEUR LA PLUS NEGATIVE
-   --  IF (SIGNE=1) THEN R:= R-1;							--| DONNE A R LA VALEUR LA PLUS POSITIVE ($7FFF_FFFF)
-   --FIN: FIXFRACDIV:= R;							--| RENDRE LE RESULTAT
-   --END;
-   --|//////////////////////////////////////////////////////////////////////////////////////////////
-   --|	FUNCTION _FIXDIV
-   --FUNCTION _FIXDIV (A, B: REELFIXE): REELFIXE;
-   --BEGIN _FIXDIV:= FIXFRACDIV( A,B, 17); END;
-   --|//////////////////////////////////////////////////////////////////////////////////////////////
-   --|	FUNCTION FIX_ROUND
-       function FIX_ROUND ( X :FIXED ) return SHORT is
-         LX	: LONG	:= LONG(X);
-         SIGNE	: SHORT	:= 1;
-         RESULTAT	: SHORT;
-      begin
-         if LX < 0 then LX := -LX; SIGNE := -SIGNE; end if;						--| SI LE L'ARGUMENT EST NEGATIF, LE RENDRE POSITIF ET BASCULER LE SIGNE
-         RESULTAT := SHORT( (LX + 16#00007FFF#) / 65536 );						--| AJOUTER 0,499.. PUIS PREPARER LE MOT HAUT SIGNE ET RENDRE LE RESULTAT
-         if SIGNE < 0 then RESULTAT := -RESULTAT; end if;
-         return RESULTAT;
-      end;
-   --|///////////////////////////////////////////////////////////////////////////////////////////////////}
-   
--- STRING MANIPULATION
+  TOOL_UTILS_TOC		: constant DISPATCH.TOC ( 0..31 ) := (						--| TABLE DE SAUT
+                              -- 0  A  7
+                              FIX_RATIO'ADDRESS,		FIX_MUL'ADDRESS,
+                              FIX_ROUND'ADDRESS,		NEW_STRING'ADDRESS,
+                              SET_STRING'ADDRESS,		GET_STRING'ADDRESS,
+                              GET_IND_STRING'ADDRESS,	MUNGER'ADDRESS,
+                              -- 8  A  15
+                              PACK_BITS'ADDRESS,		UNPACK_BITS'ADDRESS,
+                              BIT_TST'ADDRESS,		BIT_SET'ADDRESS,
+                              BIT_CLR'ADDRESS,		BIT_AND'ADDRESS,
+                              BIT_OR'ADDRESS,		BIT_XOR'ADDRESS,
+                              -- 16  A  23
+                              BIT_NOT'ADDRESS,		BIT_SHIFT'ADDRESS,
+                              HI_WORD'ADDRESS,		LO_WORD'ADDRESS,
+                              LONG_MUL'ADDRESS,		SCREEN_RES'ADDRESS,
+                              GET_ICON'ADDRESS,		PLOT_ICON'ADDRESS,
+                              -- 24  A  31
+                              GET_PATTERN'ADDRESS,	GET_IND_PATTERN'ADDRESS,
+                              GET_CURSOR'ADDRESS,		SHIELD_CURSOR'ADDRESS,
+                              GET_PICTURE'ADDRESS,	DELTA_POINT'ADDRESS,
+                              SLOPE_FROM_ANGLE'ADDRESS,	ANGLE_FROM_SLOPE'ADDRESS
+                              );
 
---|#################################################################################################
---|		FUNCTION NEW_STRING
-function NEW_STRING ( THE_STRING :STRING ) return STRING_HDL is
+
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       LOT 6R. LES REGLES DU MODULE (INSIDE MACINTOSH I-465, "THE TOOLBOX UTILITIES").
+--|
+--|       LA VIRGULE FIXE. UN FIXED EST UN ENTIER DE 32 BITS QUI VAUT 65536 FOIS LE NOMBRE. LES CALCULS PASSENT PAR LONG_LONG
+--|       (64 BITS) : AUCUN RESULTAT INTERMEDIAIRE NE DEBORDE. LE QUOTIENT (FIX_RATIO) ET LE PRODUIT (FIX_MUL) SONT
+--|       ARRONDIS AU PLUS PRES, LA DEMIE S'ELOIGNANT DE ZERO, ET BORNES A 16#7FFFFFFF# ET -2**31 ; FIX_ROUND ARRONDIT LA
+--|       DEMIE VERS LE HAUT (4,5 DONNE 5, -3,5 DONNE -3).
+--|
+--|       LES BITS SONT NUMEROTES COMME DANS TAHX, PAS COMME SUR LE 68000 : LE BIT N D'UNE SUITE D'OCTETS EST LE BIT
+--|       N mod 8 DE L'OCTET D'ADRESSE BYTE_PTR + N / 8, LE BIT 0 D'UN OCTET ETANT SON BIT DE POIDS FAIBLE. C'EST LE BIT
+--|       DE POIDS 2**N D'UN ENTIER RANGE POIDS FAIBLE D'ABORD. LES OPERATIONS LOGIQUES ET LE DECALAGE PORTENT SUR LES 32
+--|       BITS DE LA VALEUR, SANS EGARD A SON SIGNE NI A L'ORDRE DES OCTETS EN MEMOIRE.
+--|
+--|       UNE CHAINE EST UN BLOC RELOGEABLE : SA LONGUEUR EN ENTETE (E) ET SES CARACTERES DANS LA TABLE, A PARTIR DE
+--|       L'INDICE 1 ; LA TABLE A LA TAILLE DE LA CHAINE. UNE CHAINE DONNEE EN ARGUMENT EST COPIEE AVANT TOUTE
+--|       ALLOCATION : ELLE PEUT ETRE ELLE-MEME DANS UN BLOC RELOGEABLE, QUE L'ALLOCATION DEPLACE (SET_STRING ET MUNGER
+--|       LISAIENT ALORS L'ANCIENNE PLACE DU BLOC). UNE CHAINE VIDE N'A PAS DE POIGNEE : NEW_STRING REND NUL.
+--|
+--|       UNE POIGNEE NULLE, UNE RESSOURCE ABSENTE, UN INDICE HORS D'UNE LISTE, UN NUMERO DE BIT NEGATIF, UNE TAILLE
+--|       NEGATIVE NE FONT RIEN (C'ETAIT CONSTRAINT_ERROR OU UNE LECTURE HORS DU BLOC).
+--|---------------------------------------------------------------------------------------------------------------------
+
+DEUX_16		      : constant LONG_LONG	      := 65536;
+DEUX_31		      : constant LONG_LONG	      := 2147483648;
+DEUX_32		      : constant LONG_LONG	      := 4294967296;
+CADRE_ICONE	      : constant RECT	      := ( ( H => 0, V => 0 ), ( H => COTE_ICONE, V => COTE_ICONE ) );
+
+type BITS_32 is array ( 0 .. 31 ) of BOOLEAN;								--| LES 32 BITS D'UN LONG, POUR LES OPERATIONS
+pragma PACK( BITS_32 );										--| LOGIQUES
+for BITS_32'SIZE use 32;
+type A_OCTET is access UBYTE;										--| UN OCTET A UNE ADRESSE
+type A_PAT_LIST is access PAT_LIST;
+
+type TANGENTES is array ( SHORT range 0 .. 89 ) of LONG;
+TANGENTE		      : constant TANGENTES	      := (						--| 65536 FOIS LA TANGENTE DE K DEGRES, ARRONDIE AU PLUS PRES
+     0, 1144, 2289, 3435, 4583, 5734,
+     6888, 8047, 9210, 10380, 11556, 12739,
+     13930, 15130, 16340, 17560, 18792, 20036,
+     21294, 22566, 23853, 25157, 26478, 27818,
+     29179, 30560, 31964, 33392, 34846, 36327,
+     37837, 39378, 40951, 42560, 44205, 45889,
+     47615, 49385, 51202, 53070, 54991, 56970,
+     59009, 61113, 63287, 65536, 67865, 70279,
+     72785, 75391, 78103, 80930, 83882, 86969,
+     90203, 93595, 97161, 100917, 104880, 109070,
+     113512, 118230, 123255, 128622, 134369, 140542,
+     147196, 154393, 162207, 170727, 180059, 190330,
+     201699, 214359, 228551, 244584, 262851, 283868,
+     308323, 337153, 371673, 413778, 466313, 533748,
+     623533, 749080, 937208, 1250501, 1876705, 3754555 );
+TANGENTE_DEMI	      : constant TANGENTES	      := (						--| 65536 FOIS LA TANGENTE DE K + 1/2 DEGRES : LA PENTE OU
+												--| ANGLE_FROM_SLOPE PASSE DU DEGRE K AU SUIVANT
+     572, 1716, 2861, 4008, 5158, 6310,
+     7467, 8628, 9794, 10967, 12146, 13333,
+     14529, 15734, 16949, 18175, 19413, 20663,
+     21928, 23208, 24503, 25815, 27146, 28496,
+     29866, 31259, 32675, 34116, 35583, 37078,
+     38604, 40161, 41751, 43377, 45042, 46746,
+     48494, 50288, 52130, 54024, 55973, 57981,
+     60053, 62191, 64402, 66690, 69061, 71520,
+     74075, 76733, 79502, 82390, 85408, 88567,
+     91878, 95355, 99014, 102871, 106945, 111258,
+     115834, 120702, 125893, 131445, 137399, 143806,
+     150722, 158218, 166373, 175284, 185068, 195866,
+     207854, 221246, 236315, 253409, 272977, 295614,
+     322120, 353601, 391628, 438512, 497795, 575202,
+     680617, 832714, 1071504, 1501021, 2502719, 7509682 );
+
+function EN_BITS is new UNCHECKED_CONVERSION( LONG, BITS_32 );
+function EN_LONG is new UNCHECKED_CONVERSION( BITS_32, LONG );
+function EN_OCTET is new UNCHECKED_CONVERSION( ADDRESS, A_OCTET );
+function EN_PAT_LIST is new UNCHECKED_CONVERSION( PTR, A_PAT_LIST );
+function TO_STRING_HDL is new UNCHECKED_CONVERSION( MEMORY.HDL, STRING_HDL );
+function TO_PAT_HDL is new UNCHECKED_CONVERSION( MEMORY.HDL, PAT_HDL );
+function TO_CURS_HDL is new UNCHECKED_CONVERSION( MEMORY.HDL, CURS_HDL );
+function TO_PIC_HDL is new UNCHECKED_CONVERSION( MEMORY.HDL, PIC_HDL );
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       LES 32 BITS D'UN LONG, AVEC ET SANS SIGNE
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|       FUNCTION NON_SIGNE
+function NON_SIGNE ( X :LONG ) return LONG_LONG is							--| LES 32 BITS DE X, LUS SANS SIGNE (0 .. 2**32 - 1)
 begin
-  if THE_STRING'LENGTH = 0 then return null; end if;
-  declare
-    H	: STRING_HDL	:= STRS.NEW_HANDLE ( THE_STRING'LENGTH );  
-  begin
-    H.all.all.E := THE_STRING'LENGTH;
-    H.all.all.T(1..THE_STRING'LENGTH ) := STRS.TABLE_ELEMENTS(THE_STRING);
-    return H;
-  end;
+  return LONG_LONG( X ) mod DEUX_32;
+end NON_SIGNE;
+
+--|       FUNCTION SIGNE
+function SIGNE ( U :LONG_LONG ) return LONG is								--| LES 32 BITS DE POIDS FAIBLE DE U, LUS AVEC SIGNE
+  V		        : constant LONG_LONG	        := U mod DEUX_32;
+begin
+  if V >= DEUX_31 then return LONG( V - DEUX_32 ); end if;
+  return LONG( V );
+end SIGNE;
+
+--|       FUNCTION MOT
+function MOT ( U :LONG_LONG ) return SHORT is								--| LES 16 BITS DE POIDS FAIBLE DE U, LUS AVEC SIGNE
+  V		        : constant LONG_LONG	        := U mod DEUX_16;
+begin
+  if V >= DEUX_16 / 2 then return SHORT( V - DEUX_16 ); end if;
+  return SHORT( V );
+end MOT;
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       FIXED POINT ARITHMETIC
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|       FUNCTION BORNE
+function BORNE ( GRANDEUR :LONG_LONG; NEGATIF :BOOLEAN ) return FIXED is					--| LE FIXE DE CETTE GRANDEUR ET DE CE SIGNE, BORNE AU
+begin												--| PLUS GRAND (16#7FFFFFFF#) OU AU PLUS PETIT (-2**31)
+  if NEGATIF then
+    if GRANDEUR >= DEUX_31 then return FIXED'FIRST; end if;
+    return FIXED( -GRANDEUR );
+  end if;
+  if GRANDEUR >= DEUX_31 then return FIXED'LAST; end if;
+  return FIXED( GRANDEUR );
+end BORNE;
+
+--|       FUNCTION FIX_RATIO
+function FIX_RATIO ( NUMER, DENOM :SHORT ) return FIXED is							--| NUMER / DENOM EN VIRGULE FIXE, ARRONDI AU PLUS PRES
+  N		        : constant LONG_LONG	        := abs LONG_LONG( NUMER );				--| (IL ETAIT TRONQUE), LA DEMIE S'ELOIGNANT DE ZERO. LES
+  D		        : constant LONG_LONG	        := abs LONG_LONG( DENOM );				--| GRANDEURS SONT PRISES SUR 64 BITS (L'OPPOSE DE -32768
+begin												--| LEVAIT CONSTRAINT_ERROR). UN DENOMINATEUR NUL REND LE
+  if DENOM = 0 then											--| PLUS GRAND FIXE, DU SIGNE DU NUMERATEUR ; -32768 / -1
+    if NUMER < 0 then return -FIXED'LAST; end if;								--| EST BORNE AU PLUS GRAND FIXE
+    return FIXED'LAST;
+  end if;
+  return BORNE( ( 2 * N * DEUX_16 + D ) / ( 2 * D ), ( NUMER < 0 ) /= ( DENOM < 0 ) );
+end FIX_RATIO;
+
+--|       FUNCTION FIX_MUL
+function FIX_MUL ( A, B :FIXED ) return FIXED is								--| A * B EN VIRGULE FIXE : LE PRODUIT SUR 64 BITS, DIVISE
+  P		        : constant LONG_LONG	        := LONG_LONG( A ) * LONG_LONG( B );			--| PAR 65536, ARRONDI AU PLUS PRES (LA DEMIE S'ELOIGNANT DE
+begin												--| ZERO) ET BORNE (LES PRODUITS PARTIELS SUR 32 BITS
+  return BORNE( ( abs P + DEUX_16 / 2 ) / DEUX_16, P < 0 );							--| LEVAIENT CONSTRAINT_ERROR POUR DES OPERANDES ORDINAIRES)
+end FIX_MUL;
+
+--|       FUNCTION FIX_ROUND
+function FIX_ROUND ( X :FIXED ) return SHORT is								--| L'ENTIER LE PLUS PROCHE, LA DEMIE VERS LE HAUT : 0,5
+  Y		        : constant LONG_LONG	        := LONG_LONG( X ) + DEUX_16 / 2;			--| DONNE 1 (C'ETAIT 0), -3,5 DONNE -3. C'EST LA PARTIE
+  Q		        : LONG_LONG;								--| ENTIERE, VERS LE BAS, DE X + 1/2 ; ELLE EST BORNEE A
+begin												--| 32767 (LES FIXES AU-DELA DE 32767,5)
+  if Y >= 0 then Q := Y / DEUX_16; else Q := -( ( DEUX_16 - 1 - Y ) / DEUX_16 ); end if;
+  if Q > LONG_LONG( SHORT'LAST ) then Q := LONG_LONG( SHORT'LAST ); end if;
+  return SHORT( Q );
+end FIX_ROUND;
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       STRING MANIPULATION
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|       FUNCTION NEW_STRING
+function NEW_STRING ( THE_STRING :STRING ) return STRING_HDL is						--| UNE POIGNEE NEUVE POUR LA CHAINE ; NULLE POUR UNE
+  COPIE		        : constant STRING( 1 .. THE_STRING'LENGTH ) := THE_STRING;				--| CHAINE VIDE (WINDOWS ET CONTROLS EN DEPENDENT : UN TITRE
+  H		        : STRING_HDL;								--| VIDE A UNE POIGNEE NULLE). LA CHAINE EST COPIEE AVANT
+begin												--| L'ALLOCATION, QUI PEUT DEPLACER LE BLOC OU ELLE EST
+  if COPIE'LENGTH = 0 then return null; end if;
+  H := STRS.NEW_HANDLE( COPIE'LENGTH );
+  H.all.all.E := COPIE'LENGTH;
+  H.all.all.T( 1 .. COPIE'LENGTH ) := STRS.TABLE_ELEMENTS( COPIE );
+  return H;
 end NEW_STRING;
---|#################################################################################################
---|		PROCEDURE SET_STRING
-procedure SET_STRING ( H :in out STRING_HDL; THE_STRING :STRING ) is
-  A	: POSITIVE	:= THE_STRING'FIRST;
-  B	: POSITIVE	:= THE_STRING'LAST;
-  subtype OBJET	is STRS.OBJET ( A, B );
-  use STRS;
-begin
-  if H = null then
-    H:= STRS.NEW_HANDLE ( THE_STRING'LENGTH );
+
+--|       PROCEDURE SET_STRING
+procedure SET_STRING ( H :in out STRING_HDL; THE_STRING :STRING ) is						--| LA CHAINE DE LA POIGNEE DEVIENT THE_STRING, ECRITE A
+  COPIE		        : constant STRING( 1 .. THE_STRING'LENGTH ) := THE_STRING;				--| PARTIR DE L'INDICE 1 (ELLE L'ETAIT AUX INDICES DE LA
+begin												--| CHAINE RECUE : UNE TRANCHE LEVAIT CONSTRAINT_ERROR). UNE
+  if H = null then											--| POIGNEE NULLE EST CREEE, SAUF POUR UNE CHAINE VIDE (ELLE
+    if COPIE'LENGTH = 0 then return; end if;								--| RESTE NULLE, COMME AVEC NEW_STRING) ; UNE POIGNEE QUI
+    H := STRS.NEW_HANDLE( COPIE'LENGTH );								--| EXISTE EST GARDEE, MEME POUR UNE CHAINE VIDE
   else
-    STRS.SET_HANDLE_SIZE ( H, THE_STRING'LENGTH );
+    STRS.SET_HANDLE_SIZE( H, COPIE'LENGTH );
   end if;
-  H.all.all.E := THE_STRING'LENGTH;
-  H.all.all.T( A..B ) := STRS.TABLE_ELEMENTS(THE_STRING);
+  H.all.all.E := COPIE'LENGTH;
+  H.all.all.T( 1 .. COPIE'LENGTH ) := STRS.TABLE_ELEMENTS( COPIE );
 end SET_STRING;
---|#################################################################################################
---|		FUNCTION GET_STRING
-function GET_STRING ( STRING_ID :SHORT ) return STRING_HDL is
-  function TO_STRING_HDL is new UNCHECKED_CONVERSION( MEMORY.HDL, STRING_HDL );
+
+--|       FUNCTION GET_STRING
+function GET_STRING ( STRING_ID :SHORT ) return STRING_HDL is						--| LA RESSOURCE 'STR ' ; NULLE SI ELLE MANQUE
 begin
-  return TO_STRING_HDL ( KALINDA.RESOURCES.GET_RESOURCE ( ('S','T','R',' '), STRING_ID ) );
+  return TO_STRING_HDL( RESOURCES.GET_RESOURCE( ( 'S', 'T', 'R', ' ' ), STRING_ID ) );
 end GET_STRING;
---|#################################################################################################
---|		PROCEDURE GET_IND_STRING
-procedure GET_IND_STRING ( STR_LIST_ID :SHORT; INDEX :SHORT; THE_STR :in out STR255 ) is
-  function TO_STRING_HDL	is new UNCHECKED_CONVERSION ( MEMORY.HDL, STRING_HDL );
-  H		: STRING_HDL		:= TO_STRING_HDL( KALINDA.RESOURCES.GET_RESOURCE ( ('S','T','R','#'), STR_LIST_ID ) );
-  T		: STRS.TABLE_ELEMENTS	renames H.all.all.T;
-  IC		: POSITIVE		:= 1;
-  L		: NATURAL			:= CHAR'POS ( T(1) );
-begin
-  for N in 1..INDEX-1 loop
-    IC := IC + L + 1;
-    if IC > H.all.all.E then
-      THE_STR.LEN := 0;
-    end if;
-    L := CHAR'POS ( T(IC) );
+
+--|       PROCEDURE GET_IND_STRING
+procedure GET_IND_STRING ( STR_LIST_ID :SHORT; INDEX :SHORT; THE_STR :in out STR255 ) is				--| LA CHAINE INDEX (A PARTIR DE 1) DE LA LISTE 'STR#' :
+  H		        : constant STRING_HDL	        := TO_STRING_HDL( RESOURCES.GET_RESOURCE( ( 'S', 'T', 'R', '#' ), STR_LIST_ID ) );	--| DES CHAINES A LA SUITE, CHACUNE PRECEDEE DE SA
+  FIN, L		        : NATURAL;									--| LONGUEUR. ELLE EST VIDE SI LA LISTE MANQUE OU SI
+  LIEU		        : NATURAL		        := 1;						--| L'INDICE EN SORT (LA POIGNEE NULLE ETAIT DEREFERENCEE,
+begin												--| ET LA LECTURE CONTINUAIT AU-DELA DE LA LISTE) ; UNE
+  THE_STR.LEN := 0;											--| CHAINE QUE LA FIN DE LA LISTE COUPE EST RENDUE COUPEE
+  if H = null or INDEX < 1 then return; end if;
+  FIN := H.all.all.E;
+  if FIN > STRS.GET_HANDLE_SIZE( H ) then FIN := STRS.GET_HANDLE_SIZE( H ); end if;
+  for N in 2 .. INDEX loop										--| PASSER LES INDEX - 1 PREMIERES
+    if LIEU > FIN then return; end if;
+    LIEU := LIEU + CHAR'POS( H.all.all.T( LIEU ) ) + 1;
   end loop;
-  THE_STR.LEN := UBYTE( L ); THE_STR.S ( 1.. L ) := STRING( T ( IC+1 .. IC+L ) );
+  if LIEU > FIN then return; end if;
+  L := CHAR'POS( H.all.all.T( LIEU ) );
+  if LIEU + L > FIN then L := FIN - LIEU; end if;
+  THE_STR.LEN := UBYTE( L );
+  THE_STR.S( 1 .. L ) := STRING( H.all.all.T( LIEU + 1 .. LIEU + L ) );
 end GET_IND_STRING;
---|#################################################################################################
-       
--- BYTE MANIPULATION
 
---|#################################################################################################
---|		FUNCTION MUNGER
-function MUNGER ( STR :STRING_HDL; START_POS :POSITIVE;
-          	STR1 :STRING; S1 :POSITIVE; L1 :INTEGER;
-	STR2 :STRING; S2 :POSITIVE; L2 :NATURAL ) return NATURAL is
+--|---------------------------------------------------------------------------------------------------------------------
+--|       BYTE MANIPULATION
+--|---------------------------------------------------------------------------------------------------------------------
 
-  H	: STRING_HDL	:= STR;
-  LH	: NATURAL	:= H.all.all.E;						--| LONGUEUR INITIALE DE STR
-begin
---
---	CHAINE MODELE DE RECHERCHE VIDE
---	-------------------------------
-  if STR1 = "" then								--| CHAINE MODELE DE RECHERCHE VIDE : STR1 REMPLACEMENTS/INSERTION DE STR2
---
---	REMPLACEMENT DE START_POS A LA FIN DE H PAR STR2 ( S2 .. S2+L2-1 )
---
-    if L1 < 0 then								--| REMPLACEMENT DE START_POS A LA FIN DE H PAR STR2(S2..S2+L2-1)
-      declare
-        NEW_LH	: NATURAL	:= START_POS + L2 - 1;					--| NOUVELLE LONGUEUR      
-      begin
-        STRS.SET_HANDLE_SIZE ( H, NEW_LH );						--| METTRE STR A LA TAILLE FINALE
-        STR.all.all.E := NEW_LH;							--| TAILLE EN ENTETE (SET_HANDLE_SIZE NE LE FAIT PAS : ENTETE LIMITED PRIVATE ! )
-        declare
-          S	: STRS.TABLE_ELEMENTS	renames H.all.all.T;				--| ACCES COMMODE A LA CHAINE
-        begin
-          S( START_POS..NEW_LH ) := STRS.TABLE_ELEMENTS( STR2( S2..S2+L2-1 ) );					--| PLACER STR2
-          return NEW_LH + 1;							--| LIEU APRES LE REMPLACEMENT
-        end;
-      end;       
---
---	REMPLACEMENT DE [START_POS .. START_POS+L1-1] PAR STR2 ( S2 .. S2+L2-1 )
---         
-    elsif L1 > 0 then							--| REMPLACEMENT DE START_POS..START_POS+L1-1 PAR STR2(S2..S2+L2-1)
-      declare
-        DELTA_L	: INTEGER	:= L2 - L1;
-        NEW_LH	: NATURAL	:= LH + DELTA_L;						--| NOUVELLE LONGUEUR      
-      begin
-        if L2 > L1 then							--| LE RESULTAT EST PLUS LONG
-          STRS.SET_HANDLE_SIZE ( H, NEW_LH );						--| ALLONGER LA CHAINE MAINTENANT !
-          STR.all.all.E := NEW_LH;							--| TAILLE EN ENTETE (SET_HANDLE_SIZE NE LE FAIT PAS : ENTETE LIMITED PRIVATE ! )
-        end if;
-        declare
-          S	: STRS.TABLE_ELEMENTS	renames H.all.all.T;
-        begin
-          S( START_POS+L2..NEW_LH ) := S( START_POS+L1..LH );					--| DECALER LA FIN DE STR APRES START_POS+L1-1
-          S( START_POS..START_POS+L2-1 ) := STRS.TABLE_ELEMENTS( STR2( S2..S2+L2-1 ) );				--| PLACER STR2 DANS LE TROU
-        end;
-        if L2 < L1 then							--| LE RESULTAT EST MOINS LONG
-          STRS.SET_HANDLE_SIZE ( H, NEW_LH );						--| RACCOURCIR LA CHAINE
-          STR.all.all.E := NEW_LH;							--| TAILLE EN ENTETE (SET_HANDLE_SIZE NE LE FAIT PAS : ENTETE LIMITED PRIVATE ! )
-        end if;
-        return START_POS + L2;							--| LIEU APRES LE REMPLACEMENT
-      end;
---
---	INSERTION DE STR2 ( S2 .. S2+L2-1 ) AU START_POS
---
-    else								--| INSERTION DE STR2(S2..S2+L2-1) AU START_POS
-      declare
-        NEW_LH	: NATURAL	:= LH + L2;						--| NOUVELLE LONGUEUR      
-      begin
-        STRS.SET_HANDLE_SIZE ( H, NEW_LH );						--| ALLONGER LA CHAINE MAINTENANT !
-        STR.all.all.E := NEW_LH;							--| TAILLE EN ENTETE (SET_HANDLE_SIZE NE LE FAIT PAS : ENTETE LIMITED PRIVATE ! )
-        declare
-          S	: STRS.TABLE_ELEMENTS	renames H.all.all.T;
-        begin
-          S( START_POS+L2..NEW_LH ) := S( START_POS..LH );						--| DECALER LA FIN DE STR APRES START_POS+L2-1
-          S( START_POS..START_POS+L2-1 ) := STRS.TABLE_ELEMENTS( STR2( S2..S2+L2-1 ) );				--| PLACER STR2 DANS LE TROU
-        end;
-      end;
-      return START_POS + L2;							--| LIEU APRES L INSERTION
-    end if;
---
---	CHAINE MODELE DE RECHERCHE STR1 NON VIDE
---	----------------------------------------
-  else
---
---	TENTER DE TROUVER STR1 AU DELA DU START_POS
---
-    declare
-      FOUND_POS	: POSITIVE;							--| POSITION DE DECOUVERTE
-    begin
-
-ESSAYE_TROUVER:
-      declare
-        S	: STRS.TABLE_ELEMENTS	renames H.all.all.T;				--| ACCES COMMODE
-        I	: POSITIVE		:= START_POS;					--| INDICE DE PARCOURS STR
-      begin
-FIND_REMPLACEE:
-        loop
-          declare
-            J	: POSITIVE	:= S1;						--| INDICE DE PARCOURS STR1 : SE REMETTRE AU DEBUT DE LA CHAINE MODELE
-          begin
-FIND_START:								--| AVANCER POUR TROUVER LE DEBUT POSSIBLE DE STR1
-            loop
-              if I > LH then return 0; end if;						--| ON DEPASSE LA FIN SANS AVOIR TROUVE : STR1 N EST PAS DANS STR RENDRE UNE VALEUR NON INDICE DE CHAINE
-              exit when S(I) = STR1(J);							--| ON A UN DEBUT POSSIBLE EN I SORTIR
-              I := I + 1;							--| SINON AVANCER
-            end loop FIND_START;           
-MATCH:								--| ON A TROUVE UN DEBUT POSSIBLE, VOIR SI CA CONTINUE !
-            declare
-              K	: POSITIVE	:= I;						--| LE LIEU DU DEBUT CORRESPONDANT SUR STR
-              L	: NATURAL	:= L1;						--| NOMBRE DE CARACTERES A COMPARER
-            begin
-              loop
-                L := L - 1;							--| DECREMENTER L ON A DEJA UN CARACTERE DE DEBIT CORRESPONDANT
-                exit FIND_REMPLACEE when L = 0;						--| TOUTES LES COMPARAISONS ONT ETE FAITES AVEC SUCCES
-                K := K + 1;							--| MONTER SUR STR
-                J := J + 1;							--| MONTER SUR STR1
-                exit when S(K) /= STR1(J);						--| DESACCORD SORTIR POUR RECHERCHER UN DEBUT
-              end loop;
-            end MATCH;
-          end;
-          I := I + 1;							--| MONTER LE POINT DE DEBUT DE COMPARAISON          
-        end loop FIND_REMPLACEE;
-
-        FOUND_POS := I;							--| I EST LA POSITION DE DECOUVERTE
-
-      end ESSAYE_TROUVER;
-
-<<TROUVE>>								--| STR1 A ETE TROUVEE DANS STR A LA POSITION I
-
---
---	SIMPLE RECHERCHE DE STR1 DANS STR
---
-      if L2 < 0 then							--| SIMPLE RECHERCHE DE STR1(S1..S1+L1-1) AU DELA DU START_POS
-        return FOUND_POS;							--| RENDRE LA POSITION DE DECOUVERTE
---
---	DESTRUCTION DANS STR DE LA SECTION IDENTIQUE A STR1
---
-      elsif L2 = 0 then							--| DESTRUCTION DE STR1(S1..S1+L1-1) AU DELA DU START_POS
-        declare
-          NEW_LH	: NATURAL	:= LH - L1;						--| NOUVELLE LONGUEUR      
-        begin
-          declare
-            S	: STRS.TABLE_ELEMENTS	renames H.all.all.T;
-          begin
-            S( FOUND_POS..NEW_LH ) := S( FOUND_POS+L1..LH );					--| RAMENER LA FIN SUR LA SECTION DETRUITE
-          end; 
-          STRS.SET_HANDLE_SIZE ( H, NEW_LH );						--| RACCOURCIR LA CHAINE
-          STR.all.all.E := NEW_LH;							--| TAILLE EN ENTETE (SET_HANDLE_SIZE NE LE FAIT PAS : ENTETE LIMITED PRIVATE ! )
-          return FOUND_POS;
-        end;
---
---	REMPLACEMENT PAR STR2 DANS STR DE LA SECTION IDENTIQUE A STR1
---
-      else								--| REMPLACEMENT DE STR1(S1..S1+L1-1) AU DELA DU START_POS PAR STR2(S2..S2+L2-1)
-        declare
-          DELTA_L	: INTEGER	:= L2 - L1;
-          NEW_LH	: NATURAL	:= LH + DELTA_L;						--| NOUVELLE LONGUEUR      
-        begin
-          if L2 > L1 then
-            STRS.SET_HANDLE_SIZE ( H, NEW_LH );						--| ALLONGER LA CHAINE MAINTENANT !
-            STR.all.all.E := NEW_LH;							--| TAILLE EN ENTETE (SET_HANDLE_SIZE NE LE FAIT PAS : ENTETE LIMITED PRIVATE ! )
-          end if;
-                     
-          declare
-            S	: STRS.TABLE_ELEMENTS	renames H.all.all.T;
-          begin
-            S( FOUND_POS+L2..NEW_LH ) := S( FOUND_POS+L1..LH );					--| DECALER LE RESTE
-            S( FOUND_POS..FOUND_POS+L2-1 ) := STRS.TABLE_ELEMENTS( STR2( S2..S2+L2-1 ) );				--| FAIRE LA SUBSTITUTION
-          end; 
-                  	 
-          if L2 < L1 then
-            STRS.SET_HANDLE_SIZE ( H, NEW_LH );						--| RACCOURCIR LA CHAINE
-            STR.all.all.E := NEW_LH;							--| TAILLE EN ENTETE (SET_HANDLE_SIZE NE LE FAIT PAS : ENTETE LIMITED PRIVATE ! )
-          end if;
-        end;
-        return FOUND_POS+L2;
-      end if;
-    end;
+--|       PROCEDURE REMPLACE
+procedure REMPLACE ( H :STRING_HDL; LH :NATURAL; LIEU :POSITIVE; N :NATURAL; PAR :STRING ) is			--| DANS LA CHAINE DE H, LONGUE DE LH, LES N CARACTERES A
+  P		        : constant STRING( 1 .. PAR'LENGTH ) := PAR;					--| PARTIR DE LIEU SONT REMPLACES PAR LA CHAINE PAR, COPIEE
+  NEUVE		        : constant NATURAL	        := LH - N + PAR'LENGTH;				--| AVANT LE CHANGEMENT DE TAILLE (ELLE PEUT ETRE DANS UN
+begin												--| BLOC QUI BOUGE). LA SUITE EST DECALEE, LA TABLE PREND LA
+  if NEUVE > STRS.GET_HANDLE_SIZE( H ) then STRS.SET_HANDLE_SIZE( H, NEUVE ); end if;				--| NOUVELLE LONGUEUR : AGRANDIE AVANT LE DECALAGE,
+  if P'LENGTH /= N then										--| RACCOURCIE APRES
+    H.all.all.T( LIEU + P'LENGTH .. NEUVE ) := H.all.all.T( LIEU + N .. LH );
   end if;
+  H.all.all.T( LIEU .. LIEU + P'LENGTH - 1 ) := STRS.TABLE_ELEMENTS( P );
+  if NEUVE /= STRS.GET_HANDLE_SIZE( H ) then STRS.SET_HANDLE_SIZE( H, NEUVE ); end if;
+  H.all.all.E := NEUVE;
+end REMPLACE;
+
+--|       FUNCTION MUNGER
+function MUNGER ( STR :STRING_HDL; START_POS :POSITIVE;							--| CHERCHE, REMPLACE, INSERE OU SUPPRIME DANS LA CHAINE DE
+      STR1 :STRING; S1 :POSITIVE; L1 :INTEGER;								--| STR, A PARTIR DE LA POSITION START_POS (LA PREMIERE EST
+      STR2 :STRING; S2 :POSITIVE; L2 :NATURAL ) return NATURAL is						--| 1). UNE CHAINE VIDE TIENT LIEU DU POINTEUR NUL DU
+  CIBLE		        : constant BOOLEAN	        := STR1'LENGTH > 0 and L1 > 0;				--| MACINTOSH.
+  LH		        : NATURAL;									--| - AVEC UNE CIBLE, STR1( S1 .. S1 + L1 - 1 ) (STR1 NON
+  LIEU		        : NATURAL		        := 0;						--| VIDE ET L1 > 0) : SA PREMIERE PLACE A PARTIR DE START_POS
+  N		        : NATURAL;									--| EST CHERCHEE ; ABSENTE, MUNGER REND 0. SI STR2 EST VIDE,
+  EGALES		        : BOOLEAN;									--| C'EST UNE SIMPLE RECHERCHE : MUNGER REND CETTE PLACE.
+begin												--| SINON LA CIBLE EST REMPLACEE PAR STR2( S2 .. S2 + L2 - 1 )
+  if STR = null then return 0; end if;									--| (L2 = 0 : SUPPRIMEE).
+  LH := STR.all.all.E;										--| - SANS CIBLE : LA SECTION DE L1 CARACTERES A PARTIR DE
+  if LH > STRS.GET_HANDLE_SIZE( STR ) then LH := STRS.GET_HANDLE_SIZE( STR ); end if;				--| START_POS (L1 < 0 : JUSQU'A LA FIN ; L1 = 0 : RIEN, C'EST
+  if START_POS > LH + 1 then return 0; end if;								--| UNE INSERTION) EST REMPLACEE DE MEME ; UNE SECTION QUI
+  if CIBLE then											--| DEPASSE LA FIN EST COUPEE A LA FIN.
+    if S1 < STR1'FIRST or else L1 > STR1'LAST - S1 + 1 then return 0; end if;					--| MUNGER REND LA POSITION QUI SUIT LE REMPLACEMENT. IL NE
+    for I in START_POS .. LH - L1 + 1 loop								--| FAIT RIEN ET REND 0 POUR UNE POIGNEE NULLE, UNE POSITION
+      EGALES := TRUE;										--| AU-DELA DE LA FIN PLUS UN, UNE TRANCHE QUI SORT DE SA
+      for K in 0 .. L1 - 1 loop									--| CHAINE.
+        if STR.all.all.T( I + K ) /= STR1( S1 + K ) then EGALES := FALSE; exit; end if;				--| (LE MODELE VIDE ETAIT JUGE SUR STR1 SEUL, ET L1 = 0
+      end loop;											--| AVEC UNE CIBLE LEVAIT CONSTRAINT_ERROR ; LA COMPARAISON
+      if EGALES then LIEU := I; exit; end if;								--| LISAIT AU-DELA DE LA FIN ; AUCUNE BORNE N'ETAIT
+    end loop;											--| CONTROLEE ; LA SIMPLE RECHERCHE, L2 < 0, NE POUVAIT PAS
+    if LIEU = 0 then return 0; end if;									--| ETRE DEMANDEE)
+    if STR2'LENGTH = 0 then return LIEU; end if;
+    N := L1;
+  else
+    LIEU := START_POS;
+    if L1 < 0 or else L1 > LH - START_POS + 1 then N := LH - START_POS + 1; else N := L1; end if;
+  end if;
+  if L2 > 0 and then ( S2 < STR2'FIRST or else L2 > STR2'LAST - S2 + 1 ) then return 0; end if;
+  REMPLACE( STR, LH, LIEU, N, STR2( S2 .. S2 + L2 - 1 ) );
+  return LIEU + L2;
 end MUNGER;
---||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
---|					
-procedure PACK_BITS ( SRC_PTR, DST_PTR :in out PTR; SRC_BYTES :SHORT ) is
-begin
-  SRC_PTR := DST_PTR; DST_PTR := SRC_PTR;	--| A MODIFIER BIEN SUR (JUSTE LA POUR EVITER DES WARNINGS)
-end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       procedure UNPACK_BITS ( SRC_PTR, DST_PTR :in out PTR; SRC_BYTES :SHORT ) is
-      begin null;
-      end;
-   --|	BIT MANIPULATION
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       function  BIT_TST ( BYTE_PTR :PTR; BIT_NUM :LONG ) return BOOLEAN is
-      begin 
-         return TRUE;
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       procedure BIT_SET ( BYTE_PTR :PTR; BIT_NUM :LONG ) is
-      begin null;
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       procedure BIT_CLR ( BYTE_PTR :PTR; BIT_NUM :LONG ) is
-      begin null;
-      end;
-      
-      -- LOGICAL OPERATIONS
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       function BIT_AND ( VALUE1, VALUE2 :LONG ) return LONG is
-      begin 
-         return 0;
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       function BIT_OR ( VALUE1, VALUE2 :LONG ) return LONG is
-      begin 
-         return 0;
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       function BIT_XOR ( VALUE1, VALUE2 :LONG ) return LONG is
-      begin 
-         return 0;
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       function BIT_NOT ( VALUE :LONG ) return LONG is
-      begin 
-         return 0;
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       function BIT_SHIFT ( VALUE :LONG; COUNT :SHORT ) return LONG is
-      begin 
-         return 0;
-      end;
-   
-      
-      -- OTHER OPERATIONS ON LONG INTEGERS
-       function HI_WORD ( X :LONG ) return SHORT is
-      begin 
-         return 0;
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       function LO_WORD ( X :LONG ) return SHORT is
-      begin 
-         return 0;
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       procedure LONG_MUL ( A, B :LONG; DEST :out INT_64_BIT ) is
-      begin DEST := (0, 0);
-      end;
-      
-      -- GRAPHIC UTILITIES
-   
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       procedure SCREEN_RES ( SCRN_H_RES, SCRN_V_RES :out SHORT ) is
-      begin
-         SCRN_H_RES := 72; SCRN_V_RES := 72;
-      end;
---|#################################################################################################
---|	FUNCTION  GET_ICON
-function  GET_ICON ( ICON_ID :SHORT ) return ICON_HDL  is
-begin
-  return ICNS.TO_HDL( KALINDA.RESOURCES.GET_RESOURCE ( ('I','C','O','N'), ICON_ID ) );
-end;
---|#################################################################################################
---|	PROCEDURE PLOT_ICON
-procedure PLOT_ICON ( THE_RECT :RECT; THE_ICON :ICON_HDL ) is
-begin
-  DRAW.COPY_MASK(
-            SRC_BITS	=> ( THE_ICON.all.all.O.D'ADDRESS,   4, ((0,0),(32,32)) ),
-            MSK_BITS	=> ( THE_ICON.all.all.O.MSK'ADDRESS, 4, ((0,0),(32,32)) ),
-            DST_BITS	=> GET_PORT.all.all.O.PORT_BITS,
-            SRC_RECT	=> ((0,0),(32,32)),
-            MSK_RECT	=> ((0,0),(32,32)),
-            DST_RECT	=> THE_RECT
-            );
-end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       function GET_PATTERN ( PAT_ID :SHORT ) return PAT_HDL is
-          function TO_PAT_HDL is new UNCHECKED_CONVERSION( MEMORY.HDL, PAT_HDL );
-      begin
-         return TO_PAT_HDL ( KALINDA.RESOURCES.GET_RESOURCE ( ('P','A','T',' '), PAT_ID ) );
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       procedure GET_IND_PATTERN ( THE_PATTERN :out PATTERN; PAT_LIST_ID :SHORT; INDEX :SHORT ) is
-         H	: HDL;
-         type APAT_LIST	is access PAT_LIST;
-          function TO_APAT_LIST is new UNCHECKED_CONVERSION ( PTR, APAT_LIST );
-      begin
-         H := KALINDA.RESOURCES.GET_RESOURCE ( ('P','A','T','#'), PAT_LIST_ID );
-         THE_PATTERN := TO_APAT_LIST ( H.all ).all.PATS(INDEX);
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       function  GET_CURSOR ( CURSOR_ID :SHORT ) return CURS_HDL is
-          function TO_CURS_HDL is new UNCHECKED_CONVERSION ( MEMORY.HDL, CURS_HDL );
-      begin
-         return TO_CURS_HDL ( KALINDA.RESOURCES.GET_RESOURCE ( ('C','U','R','S'), CURSOR_ID ) );
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       procedure SHIELD_CURSOR ( SHIELD_RECT :RECT; OFFSET_PT :POINT ) is
-      begin null;
-      end;
-      --||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
-      --|					
-       function GET_PICTURE ( PIC_ID :SHORT ) return PIC_HDL is
-          function TO_PIC_HDL is new UNCHECKED_CONVERSION ( MEMORY.HDL, PIC_HDL );
-      begin
-         return TO_PIC_HDL ( KALINDA.RESOURCES.GET_RESOURCE ( ('P','I','C','T'), PIC_ID ) );
-      end;
-      
-      -- MISCELLANEOUS UTILITIES
-       function DELTA_POINT ( PTA, PTB :POINT ) return LONG is
-      begin 
-         return 0;
-      end;
-       function SLOPE_FROM_ANGLE ( ANGLE :SHORT ) return FIXED is
-      begin 
-         return 0;
-      end;
-       function ANGLE_FROM_SLOPE ( SLOPE :FIXED ) return SHORT is
-      begin 
-         return 0;
-      end;
 
+--|       PROCEDURE PACK_BITS
+procedure PACK_BITS ( SRC_PTR, DST_PTR :in out PTR; SRC_BYTES :SHORT ) is					--| COMPACTE SRC_BYTES OCTETS (PackBits). UNE SUITE DE 3 A
+begin												--| 128 OCTETS EGAUX DEVIENT DEUX OCTETS : 257 MOINS LEUR
+  if SRC_BYTES <= 0 then return; end if;								--| NOMBRE, PUIS L'OCTET ; LES AUTRES SONT RECOPIES PAR
+  declare												--| PAQUETS DE 1 A 128, CHACUN PRECEDE DE SON NOMBRE MOINS
+    N			: constant NATURAL		:= NATURAL( SRC_BYTES );				--| UN. AU PIRE, N + ( N + 127 ) / 128 OCTETS. LES DEUX
+    A_SOURCE		: constant ADDRESS		:= SRC_PTR;					--| POINTEURS SONT AVANCES DE CE QUI A ETE LU ET ECRIT (LA
+    A_PAQUET		: constant ADDRESS		:= DST_PTR;					--| ROUTINE NE FAISAIT QU'ECHANGER SES POINTEURS). UNE
+    S			: UBYTE_ARRAY( 1 .. N );							--| TAILLE NULLE OU NEGATIVE NE FAIT RIEN
+    for S use at A_SOURCE;
+    D			: UBYTE_ARRAY( 1 .. N + ( N + 127 ) / 128 );
+    for D use at A_PAQUET;
+    I			: NATURAL			:= 1;						--| LE PREMIER OCTET A COMPACTER
+    J			: NATURAL			:= 0;						--| LE DERNIER OCTET ECRIT
+    K			: NATURAL;
+  begin
+    while I <= N loop
+      K := I;											--| LA SUITE D'OCTETS EGAUX QUI COMMENCE EN I
+      while K < N and then K - I < 127 and then S( K + 1 ) = S( I ) loop K := K + 1; end loop;
+      if K - I >= 2 then
+        D( J + 1 ) := UBYTE( 256 - ( K - I ) );
+        D( J + 2 ) := S( I );
+        J := J + 2;
+      else
+        K := I;											--| DES OCTETS TELS QUELS, JUSQU'A UNE SUITE DE TROIS
+        loop
+          exit when K = N or else K - I = 127;
+          exit when K + 3 <= N and then S( K + 1 ) = S( K + 2 ) and then S( K + 2 ) = S( K + 3 );
+          K := K + 1;
+        end loop;
+        D( J + 1 ) := UBYTE( K - I );
+        D( J + 2 .. J + 2 + K - I ) := S( I .. K );
+        J := J + 2 + K - I;
+      end if;
+      I := K + 1;
+    end loop;
+    SRC_PTR := OFFSET_ADDRESS( SRC_PTR, INT( N ) );
+    DST_PTR := OFFSET_ADDRESS( DST_PTR, INT( J ) );
+  end;
+end PACK_BITS;
+
+--|       PROCEDURE UNPACK_BITS
+procedure UNPACK_BITS ( SRC_PTR, DST_PTR :in out PTR; DST_BYTES :SHORT ) is					--| REND DST_BYTES OCTETS A PARTIR D'UNE SUITE COMPACTEE
+  RESTE		        : INTEGER		        := INTEGER( DST_BYTES );				--| PAR PACK_BITS (UnpackBits : LE TROISIEME PARAMETRE EST
+  TETE, K		        : INTEGER;									--| LA TAILLE DECOMPACTEE). UN OCTET DE TETE T < 128 : LES
+  B		        : UBYTE;									--| T + 1 OCTETS SUIVANTS TELS QUELS ; T > 128 : L'OCTET
+  procedure LIT ( O :out UBYTE ) is									--| SUIVANT 257 - T FOIS ; 128 : RIEN. LA LECTURE S'ARRETE
+  begin												--| DES QUE DST_BYTES OCTETS SONT RENDUS, MEME AU MILIEU
+    O := EN_OCTET( SRC_PTR ).all;									--| D'UN PAQUET ; LES DEUX POINTEURS SONT AVANCES DE CE QUI A
+    SRC_PTR := OFFSET_ADDRESS( SRC_PTR, 1 );								--| ETE LU ET ECRIT (LA ROUTINE ETAIT VIDE)
+  end LIT;
+  procedure ECRIT ( O :UBYTE ) is
+  begin
+    EN_OCTET( DST_PTR ).all := O;
+    DST_PTR := OFFSET_ADDRESS( DST_PTR, 1 );
+  end ECRIT;
 begin
-  DISPATCH.ADRS_TOC( DISPATCH.NUMERO_UNITE_TOOL_UTILS ) := TOOL_UTILS_TOC'ADDRESS;	--| PORTER L'ADRESSE DE TOC TOOL_UTILS DANS LA TABLE DES TOCS DU SYSTEME
---|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-end IMPL;
+  while RESTE > 0 loop
+    LIT( B );
+    TETE := INTEGER( B );
+    if TETE < 128 then
+      K := TETE + 1;
+      if K > RESTE then K := RESTE; end if;
+      for I in 1 .. K loop LIT( B ); ECRIT( B ); end loop;
+      RESTE := RESTE - K;
+    elsif TETE > 128 then
+      K := 257 - TETE;
+      if K > RESTE then K := RESTE; end if;
+      LIT( B );
+      for I in 1 .. K loop ECRIT( B ); end loop;
+      RESTE := RESTE - K;
+    end if;
+  end loop;
+end UNPACK_BITS;
 
+--|---------------------------------------------------------------------------------------------------------------------
+--|       BIT MANIPULATION
+--|---------------------------------------------------------------------------------------------------------------------
 
+--|       FUNCTION OCTET_DU_BIT
+function OCTET_DU_BIT ( BYTE_PTR :PTR; BIT_NUM :LONG ) return A_OCTET is					--| L'OCTET QUI PORTE LE BIT : A L'ADRESSE BYTE_PTR + N / 8
+begin
+  return EN_OCTET( OFFSET_ADDRESS( BYTE_PTR, INT( BIT_NUM / 8 ) ) );
+end OCTET_DU_BIT;
 
-----|-------------------------------------------------------------------------------------------------}
---  TYPE RECFIXE	= RECORD E,F: Z16; END;
---
---
---
---
-----|###################################################################################################}
-----|	STRING MANIPULATION			
-----|###################################################################################################}
-----|///////////////////////////////////////////////////////////////////////////////////////////////////}
-----|33)	PROCEDURE _GETINDSTRING		
---PROCEDURE _GETINDSTRING (VAR THESTRING: STRING; STRLISTID, INDEX: Z16);
---  LABEL FIN;
---  VAR STRL_HDL: HDL; AN: AZ16; ACH: ACHN; NCH: Z32;
---BEGIN
---  THESTRING[0]:= CHR(0);				--| CHA"NE VIDE RENDUE EN CAS D'ERREUR
---  IF (INDEX < 1) THEN GOTO FIN;				--| TERMINER TOUT DE SUITE SI L'INDEX EST HORS GAMME VERS LE BAS
---  _GETRESOURCE(RESTYPE(Z32('STRL')), STRLISTID, STRL_HDL);			--| ALLER CHERCHER LA LISTE DE CHA"NES
---  IF (STRL_HDL = NIL) THEN GOTO FIN;				--|ES'IL Y A EU UN PROBLEME, TERMINER
---  AN:= AZ16(STRL_HDL^);				--|EPOINTER LE NOMBRE DE CHA"NES
---  IF (INDEX > AN^) THEN GOTO FIN;				--|ETERMINER SI L'INDEX EST HORS GAMME VERS LE HAUT
---  ACH:= ACHN(ADR(STRL_HDL^) + SIZEOF(Z16));			--| POINTER LA PREMIERE CHA"NE
---  FOR NCH:=1 TO INDEX-1 DO ACH:= ACHN(ADR(ACH) + AU1(ACH)^ +1);		--| PASSER LES INDEX-1 CHA"NES AVANT CELLE DEMANDEE
---  _BLOCKMOVE(ADR(ACH), ADR(@THESTRING), AU1(ACH)^ +1);			--| RECOPIER LA CHA"NE DEMANDEE
---FIN: END;
-----|///////////////////////////////////////////////////////////////////////////////////////////////////}
---
---
---
-----|###################################################################################################}
-----|	BYTE MANIPULATION			
-----|###################################################################################################}
-----|-------------------------------------------------------------------------------------------------}
-----|	FUNCTION SEARCHSTRING
---FUNCTION SEARCHSTRING (H: HDL; TH: ENT; ADR1: ADR; LEN1: ENT): ENT;
---  LABEL STARTCOMPARE, COMPARE, FOUND, FOUNDEND;
---  VAR ASEARCH, AEND, AREF: ADR; INDEX: ENT;
---BEGIN SEARCHSTRING:= -1;				--| RIEN TROUVE
---  ASEARCH:= ADR(H^); AEND:= ASEARCH + TH;			--| ADRESSES DE DEBUT ET DE FIN DE LA RECHERCHE
---STARTCOMPARE:
---  AREF:= ADR1; INDEX:= 0;				--| POINTER LE DEBUT DE LA CHA"NE EXEMPLE, PAS DE CARACTERE CORRESPONDANT
---COMPARE:
---  IF ( ACAR(ASEARCH)^ = ACAR(AREF)^ ) THEN BEGIN			--| SI CARACTERES IDENTIQUES
---    INC(INDEX); INC(ASEARCH); IF (INDEX = LEN1) THEN GOTO FOUND;		--| NB DE CARACTERES CORRESPONDANTS ET ADRESSE DE RECHERCHE INCREMENTES, SI LEN1 ATTEINTE CHA"NE TROUVEE
---    IF (ASEARCH >= AEND) THEN GOTO FOUNDEND;			--| SI FIN DE RECHERCHE ATTEINTE, TERMINER SANS AVOIR TROUVE
---    INC(AREF); GOTO COMPARE;				--| PROGRESSER SUR LA CHA"NE EXEMPLE ET CONTINUER LA COMPARAISON
---  END
---  ELSE BEGIN INC(ASEARCH); IF (ASEARCH >= AEND) THEN GOTO FOUNDEND; GOTO STARTCOMPARE; END;	--| CARACTERES DIFFERENTS, PROGRESSER SUR LA CHA"NE DE RECHERCHE, TERMINER SI FIN ATTEINTE
---FOUND:
---  SEARCHSTRING:= ASEARCH - ADR(H^) - LEN1;			--| ON A TROUVE, RENDRE L'OFFSET DE LA CHA"NE TROUVEE
---FOUNDEND:
---END;
-----|###################################################################################################}
-----|	BIT MANIPULATION			
-----|###################################################################################################}
-----|///////////////////////////////////////////////////////////////////////////////////////////////////}
-----|11)	FUNCTION _BITTST			
---FUNCTION _BITTST (BYTEPTR: ADR; BITNUM: Z32): BOOLEAN;
---BEGIN _BITTST:= BTST( AS1(BYTEPTR + BSR(BITNUM,3))^, BAND(BITNUM, 7) ); END;
-----|///////////////////////////////////////////////////////////////////////////////////////////////////}
-----|12)	PROCEDURE _BITSET			
---PROCEDURE _BITSET (BYTEPTR: ADR; BITNUM: Z32);
---BEGIN BSET( AS1(BYTEPTR + BSR(BITNUM,3))^, BAND(BITNUM, 7) ); END;
-----|///////////////////////////////////////////////////////////////////////////////////////////////////}
-----|13)	PROCEDURE _BITCLR			
---PROCEDURE _BITCLR (BYTEPTR: ADR; BITNUM: Z32);
---BEGIN BCLR( AS1(BYTEPTR + BSR(BITNUM,3))^, BAND(BITNUM, 7) ); END;
-----|///////////////////////////////////////////////////////////////////////////////////////////////////}
---
---
---
-----|###################################################################################################}
-----|	OTHER OPERATIONS ON Z32		
-----|###################################################################################################}
-----|///////////////////////////////////////////////////////////////////////////////////////////////////}
-----|33)	FUNCTION _HIWORD			
---FUNCTION _HIWORD (X: Z32): Z16; BEGIN _HIWORD:= BSR(BAND(X, $FFFF0000),16); END;
-----|///////////////////////////////////////////////////////////////////////////////////////////////////}
-----|33)	FUNCTION _LOWORD			
---FUNCTION _LOWORD (X: Z32): Z16; BEGIN _LOWORD:= BAND(X,$0000FFFF); END;
---
+--|       FUNCTION POIDS_DU_BIT
+function POIDS_DU_BIT ( BIT_NUM :LONG ) return UBYTE is							--| SON POIDS DANS CET OCTET : 2 ** ( N mod 8 ), LE BIT 0
+begin												--| ETANT LE BIT DE POIDS FAIBLE
+  return 2 ** NATURAL( BIT_NUM mod 8 );
+end POIDS_DU_BIT;
+
+--|       FUNCTION BIT_TST
+function BIT_TST ( BYTE_PTR :PTR; BIT_NUM :LONG ) return BOOLEAN is						--| LE BIT EST-IL A 1 ? (ELLE RENDAIT TOUJOURS VRAI.) UN
+begin												--| NUMERO NEGATIF REND FAUX
+  if BIT_NUM < 0 then return FALSE; end if;
+  return ( OCTET_DU_BIT( BYTE_PTR, BIT_NUM ).all / POIDS_DU_BIT( BIT_NUM ) ) mod 2 = 1;
+end BIT_TST;
+
+--|       PROCEDURE BIT_SET
+procedure BIT_SET ( BYTE_PTR :PTR; BIT_NUM :LONG ) is							--| MET LE BIT A 1 (ELLE ETAIT VIDE). UN NUMERO NEGATIF NE
+  O		        : A_OCTET;									--| FAIT RIEN
+begin
+  if BIT_NUM < 0 or else BIT_TST( BYTE_PTR, BIT_NUM ) then return; end if;
+  O := OCTET_DU_BIT( BYTE_PTR, BIT_NUM );
+  O.all := O.all + POIDS_DU_BIT( BIT_NUM );
+end BIT_SET;
+
+--|       PROCEDURE BIT_CLR
+procedure BIT_CLR ( BYTE_PTR :PTR; BIT_NUM :LONG ) is							--| MET LE BIT A 0 (ELLE ETAIT VIDE). UN NUMERO NEGATIF NE
+  O		        : A_OCTET;									--| FAIT RIEN
+begin
+  if BIT_NUM < 0 or else not BIT_TST( BYTE_PTR, BIT_NUM ) then return; end if;
+  O := OCTET_DU_BIT( BYTE_PTR, BIT_NUM );
+  O.all := O.all - POIDS_DU_BIT( BIT_NUM );
+end BIT_CLR;
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       LOGICAL OPERATIONS
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|       FUNCTION BIT_AND
+function BIT_AND ( VALUE1, VALUE2 :LONG ) return LONG is							--| LE ET DES 32 BITS (LES CINQ ROUTINES RENDAIENT 0)
+begin
+  return EN_LONG( EN_BITS( VALUE1 ) and EN_BITS( VALUE2 ) );
+end BIT_AND;
+
+--|       FUNCTION BIT_OR
+function BIT_OR ( VALUE1, VALUE2 :LONG ) return LONG is							--| LEUR OU
+begin
+  return EN_LONG( EN_BITS( VALUE1 ) or EN_BITS( VALUE2 ) );
+end BIT_OR;
+
+--|       FUNCTION BIT_XOR
+function BIT_XOR ( VALUE1, VALUE2 :LONG ) return LONG is							--| LEUR OU EXCLUSIF
+begin
+  return EN_LONG( EN_BITS( VALUE1 ) xor EN_BITS( VALUE2 ) );
+end BIT_XOR;
+
+--|       FUNCTION BIT_NOT
+function BIT_NOT ( VALUE :LONG ) return LONG is								--| LES 32 BITS INVERSES
+begin
+  return EN_LONG( not EN_BITS( VALUE ) );
+end BIT_NOT;
+
+--|       FUNCTION BIT_SHIFT
+function BIT_SHIFT ( VALUE :LONG; COUNT :SHORT ) return LONG is						--| LES 32 BITS DECALES VERS LES POIDS FORTS SI COUNT EST
+  N		        : constant NATURAL	        := ( abs INTEGER( COUNT ) ) mod 32;			--| POSITIF, VERS LES POIDS FAIBLES S'IL EST NEGATIF, DE
+  U		        : constant LONG_LONG	        := NON_SIGNE( VALUE );				--| abs COUNT mod 32 POSITIONS (INSIDE MACINTOSH) ; DES
+begin												--| ZEROS ENTRENT, LE SIGNE N'EST PAS PROPAGE. LE CALCUL
+  if COUNT >= 0 then return SIGNE( U * 2 ** N ); end if;							--| EST FAIT SUR 64 BITS
+  return SIGNE( U / 2 ** N );
+end BIT_SHIFT;
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       OTHER OPERATIONS ON LONG INTEGERS
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|       FUNCTION HI_WORD
+function HI_WORD ( X :LONG ) return SHORT is								--| LES 16 BITS DE POIDS FORT DE LA VALEUR (ELLE RENDAIT 0)
+begin
+  return MOT( NON_SIGNE( X ) / DEUX_16 );
+end HI_WORD;
+
+--|       FUNCTION LO_WORD
+function LO_WORD ( X :LONG ) return SHORT is								--| SES 16 BITS DE POIDS FAIBLE
+begin
+  return MOT( NON_SIGNE( X ) );
+end LO_WORD;
+
+--|       PROCEDURE LONG_MUL
+procedure LONG_MUL ( A, B :LONG; DEST :out INT_64_BIT ) is							--| LE PRODUIT SUR 64 BITS (ELLE RENDAIT 0) : HI_LONG EN
+  P		        : constant LONG_LONG	        := LONG_LONG( A ) * LONG_LONG( B );			--| PORTE LES 32 BITS DE POIDS FORT, AVEC LE SIGNE, ET
+  BAS		        : constant LONG_LONG	        := P mod DEUX_32;					--| LO_LONG LES 32 BITS DE POIDS FAIBLE
+begin
+  DEST := ( HI_LONG => LONG( ( P - BAS ) / DEUX_32 ), LO_LONG => SIGNE( BAS ) );
+end LONG_MUL;
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       GRAPHIC UTILITIES
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|       PROCEDURE SCREEN_RES
+procedure SCREEN_RES ( SCRN_H_RES, SCRN_V_RES :out SHORT ) is						--| LES POINTS PAR POUCE DE L'ECRAN
+begin
+  SCRN_H_RES := 72;
+  SCRN_V_RES := 72;
+end SCREEN_RES;
+
+--|       FUNCTION GET_ICON
+function GET_ICON ( ICON_ID :SHORT ) return ICON_HDL is							--| LA RESSOURCE 'ICON' ; NULLE SI ELLE MANQUE
+begin
+  return ICNS.TO_HDL( RESOURCES.GET_RESOURCE( ( 'I', 'C', 'O', 'N' ), ICON_ID ) );
+end GET_ICON;
+
+--|       PROCEDURE PLOT_ICON
+procedure PLOT_ICON ( THE_RECT :RECT; THE_ICON :ICON_HDL ) is						--| TRACE L'ICONE DANS LE RECTANGLE DU PORT COURANT, LA OU
+  PORT		        : constant GRAF_PORT	        := GET_PORT;					--| SON MASQUE VAUT 1. UNE ICONE NULLE N'EST PAS TRACEE
+  H		        : constant MEMORY.HDL	        := ICNS.TO_HDL( THE_ICON );				--| (C'ETAIT CONSTRAINT_ERROR) ; UNE ICONE PURGEE EST RELUE
+  COPIE		        : ICON;									--| SI C'EST UNE RESSOURCE, SINON ELLE N'EST PAS TRACEE.
+  PLAN		        : BIT_MAP;									--| LE TRACE PART D'UNE COPIE DE L'ICONE ET DU PLAN DU
+begin												--| PORT : COPY_MASK RECEVAIT L'ADRESSE DES DONNEES DE DEUX
+  if THE_ICON = null or PORT = null then return; end if;							--| BLOCS RELOGEABLES
+  if H.all = NULL_ADDRESS then
+    begin
+      RESOURCES.LOAD_RESOURCE( H );
+    exception
+      when others => null;										--| CE N'EST PAS UNE RESSOURCE
+    end;
+    if H.all = NULL_ADDRESS then return; end if;
+  end if;
+  COPIE := THE_ICON.all.all.O;
+  PLAN := PORT.all.all.O.PORT_BITS;
+  COPY_MASK( SRC_BITS => ( COPIE.D'ADDRESS, COTE_ICONE / 8, CADRE_ICONE ), MSK_BITS => ( COPIE.MSK'ADDRESS, COTE_ICONE / 8, CADRE_ICONE ),
+    DST_BITS => PLAN, SRC_RECT => CADRE_ICONE, MSK_RECT => CADRE_ICONE, DST_RECT => THE_RECT );
+end PLOT_ICON;
+
+--|       FUNCTION GET_PATTERN
+function GET_PATTERN ( PAT_ID :SHORT ) return PAT_HDL is							--| LA RESSOURCE 'PAT ' ; NULLE SI ELLE MANQUE
+begin
+  return TO_PAT_HDL( RESOURCES.GET_RESOURCE( ( 'P', 'A', 'T', ' ' ), PAT_ID ) );
+end GET_PATTERN;
+
+--|       PROCEDURE GET_IND_PATTERN
+procedure GET_IND_PATTERN ( THE_PATTERN :out PATTERN; PAT_LIST_ID :SHORT; INDEX :SHORT ) is			--| LE MOTIF INDEX (A PARTIR DE 1) DE LA LISTE 'PAT#' ; LE
+  H		        : constant MEMORY.HDL	        := RESOURCES.GET_RESOURCE( ( 'P', 'A', 'T', '#' ), PAT_LIST_ID );	--| MOTIF BLANC SI LA LISTE MANQUE OU SI L'INDICE EN SORT
+begin												--| (C'ETAIT CONSTRAINT_ERROR)
+  THE_PATTERN := PAT_WHITE;
+  if H = null or else H.all = NULL_ADDRESS then return; end if;
+  if INDEX >= 1 and then INDEX <= EN_PAT_LIST( H.all ).all.NB_OF_PATS then
+    THE_PATTERN := EN_PAT_LIST( H.all ).all.PATS( INDEX );
+  end if;
+end GET_IND_PATTERN;
+
+--|       FUNCTION GET_CURSOR
+function GET_CURSOR ( CURSOR_ID :SHORT ) return CURS_HDL is							--| LA RESSOURCE 'CURS' ; NULLE SI ELLE MANQUE
+begin
+  return TO_CURS_HDL( RESOURCES.GET_RESOURCE( ( 'C', 'U', 'R', 'S' ), CURSOR_ID ) );
+end GET_CURSOR;
+
+--|       PROCEDURE SHIELD_CURSOR
+procedure SHIELD_CURSOR ( SHIELD_RECT :RECT; OFFSET_PT :POINT ) is						--| PROTEGE UN RECTANGLE DU CURSEUR (ShieldCursor ;
+  function ECRAN ( X, DECALAGE :SHORT ) return SHORT is							--| ELLE ETAIT VIDE). LE RECTANGLE EST RAMENE A L'ECRAN EN
+    V			: LONG			:= LONG( X ) - LONG( DECALAGE );			--| LUI RETRANCHANT OFFSET_PT : ( 0, 0 ) S'IL EST DEJA EN
+  begin												--| COORDONNEES D'ECRAN, LE COIN DE PORT_BITS.BOUNDS S'IL
+    if V > LONG( SHORT'LAST ) then V := LONG( SHORT'LAST ); end if;						--| EST EN COORDONNEES DU PORT (COMME LOCAL_TO_GLOBAL). LE
+    if V < LONG( SHORT'FIRST ) then V := LONG( SHORT'FIRST ); end if;						--| CURSEUR DESCEND D'UN NIVEAU, COMME AVEC HIDE_CURSOR ; IL
+    return SHORT( V );										--| N'EST EFFACE TOUT DE SUITE QUE S'IL TOUCHE LE
+  end ECRAN;											--| RECTANGLE, SINON AU PREMIER MOUVEMENT DE LA SOURIS.
+begin												--| SHOW_CURSOR LE REMONTE
+  HIDE_CURSOR_IN( ( ( H => ECRAN( SHIELD_RECT.TOP_LEFT.H, OFFSET_PT.H ), V => ECRAN( SHIELD_RECT.TOP_LEFT.V, OFFSET_PT.V ) ),
+    ( H => ECRAN( SHIELD_RECT.BOT_RIGHT.H, OFFSET_PT.H ), V => ECRAN( SHIELD_RECT.BOT_RIGHT.V, OFFSET_PT.V ) ) ) );
+end SHIELD_CURSOR;
+
+--|       FUNCTION GET_PICTURE
+function GET_PICTURE ( PIC_ID :SHORT ) return PIC_HDL is							--| LA RESSOURCE 'PICT' ; NULLE SI ELLE MANQUE
+begin
+  return TO_PIC_HDL( RESOURCES.GET_RESOURCE( ( 'P', 'I', 'C', 'T' ), PIC_ID ) );
+end GET_PICTURE;
+
+--|---------------------------------------------------------------------------------------------------------------------
+--|       MISCELLANEOUS UTILITIES
+--|---------------------------------------------------------------------------------------------------------------------
+
+--|       FUNCTION DELTA_POINT
+function DELTA_POINT ( PTA, PTB :POINT ) return LONG is							--| PTA - PTB (ELLE RENDAIT 0) : LA DIFFERENCE DES V DANS
+begin												--| LES 16 BITS DE POIDS FORT, CELLE DES H DANS LES 16 BITS
+  return SIGNE( ( ( LONG_LONG( PTA.V ) - LONG_LONG( PTB.V ) ) mod DEUX_16 ) * DEUX_16				--| DE POIDS FAIBLE, CHACUNE MODULO 65536 (C'EST L'IMAGE
+    + ( LONG_LONG( PTA.H ) - LONG_LONG( PTB.H ) ) mod DEUX_16 );						--| D'UN POINT : H PUIS V, POIDS FAIBLE D'ABORD)
+end DELTA_POINT;
+
+--|       FUNCTION SLOPE_FROM_ANGLE
+function SLOPE_FROM_ANGLE ( ANGLE :SHORT ) return FIXED is							--| LA PENTE DH / DV D'UNE DROITE D'ANGLE DONNE (ELLE
+  A		        : constant SHORT	        := ANGLE mod 180;					--| RENDAIT 0). L'ANGLE EST EN DEGRES, 0 EN HAUT, 90 A
+begin												--| DROITE, PRIS MODULO 180 ; V CROIT VERS LE BAS : LA
+  if A = 0 then return 0; end if;									--| PENTE EST L'OPPOSE DE LA TANGENTE, NEGATIVE DE 1 A 89
+  if A < 90 then return FIXED( -TANGENTE( A ) ); end if;							--| DEGRES, POSITIVE DE 91 A 179. A 90 DEGRES ELLE EST
+  if A = 90 then return FIXED'FIRST; end if;								--| INFINIE : LE PLUS PETIT FIXE
+  return FIXED( TANGENTE( 180 - A ) );
+end SLOPE_FROM_ANGLE;
+
+--|       FUNCTION ANGLE_FROM_SLOPE
+function ANGLE_FROM_SLOPE ( SLOPE :FIXED ) return SHORT is							--| L'ANGLE, DE 1 A 180, D'UNE DROITE DE PENTE DONNEE (ELLE
+  GRANDEUR	        : constant LONG_LONG	        := abs LONG_LONG( SLOPE );				--| RENDAIT 0), AU DEGRE LE PLUS PROCHE : L'ECART A LA
+  K		        : SHORT		        := 0;						--| VERTICALE EST LE NOMBRE DE DEMI-DEGRES DONT LA TANGENTE
+begin												--| NE DEPASSE PAS LA GRANDEUR DE LA PENTE. UNE PENTE NULLE
+  while K < 90 and then GRANDEUR >= LONG_LONG( TANGENTE_DEMI( K ) ) loop					--| (OU A MOINS D'UN DEMI-DEGRE DE LA VERTICALE) REND 180,
+    K := K + 1;											--| JAMAIS 0
+  end loop;
+  if K = 0 then return 180; end if;
+  if SLOPE < 0 then return K; end if;
+  return 180 - K;
+end ANGLE_FROM_SLOPE;
+
+--======================================================================================================================
+begin
+  if DISPATCH.INSTALLER_LES_IMPL then
+    DISPATCH.ADRS_TOC( DISPATCH.NUMERO_UNITE_TOOL_UTILS ) := TOOL_UTILS_TOC'ADDRESS;
+  end if;
+--======================================================================================================================
+end	IMPL;
+--======================================================================================================================

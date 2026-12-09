@@ -191,6 +191,14 @@ Bonjour s'en sert : « Ouvrir... » (Commande-O) lit un document TEXT, « Enregi
 - **Les alertes** (`ALERT`, `STOP_ALERT`, `NOTE_ALERT`, `CAUTION_ALERT`) entourent d'un trait épais le bouton par défaut de leur stade et gardent leur icône quand la fenêtre est retracée. Dans un dialogue, ce contour est l'affaire de l'application.
 - `HIDE_D_ITEM` et `SHOW_D_ITEM` cachent et montrent aussi le contrôle de l'item ; `DRAW_DIALOG` trace quel que soit le port courant, et le rend.
 
+**Les outils (`TOOL_UTILS`, lot 6r).**
+- **La virgule fixe** : `FIX_RATIO` et `FIX_MUL` arrondissent au plus près et sont bornés (16#7FFFFFFF# et −2³¹), sans exception ; `FIX_ROUND` arrondit la demie vers le haut.
+- **Les bits** (`BIT_TST`, `BIT_SET`, `BIT_CLR`) sont numérotés à partir du poids faible : le bit N est le bit N mod 8 de l'octet d'adresse `BYTE_PTR + N / 8`, c'est-à-dire le bit de poids 2ᴺ d'un entier. Ce n'est pas la numérotation du Macintosh, qui compte depuis le poids fort.
+- **Les chaînes** : `NEW_STRING` d'une chaîne vide rend une poignée nulle ; `GET_IND_STRING` rend une chaîne vide si la liste manque ou si l'indice en sort.
+- **`MUNGER`** compte ses positions à partir de 1 et rend 0 quand il ne trouve pas. Une chaîne vide tient lieu du pointeur nul du Macintosh : avec une cible et `STR2` vide, c'est une simple recherche ; `STR1` vide (ou `L1 <= 0`), c'est la section de `L1` caractères à partir de `START_POS` qui est remplacée (`L1 < 0` : jusqu'à la fin).
+- **`UNPACK_BITS`** reçoit la taille décompactée (`DST_BYTES`) ; `PACK_BITS` accepte jusqu'à 32767 octets.
+- **`SHIELD_CURSOR`** descend le curseur d'un niveau, qu'il touche ou non le rectangle : il lui faut son `SHOW_CURSOR`.
+
 ## Limites actuelles
 
 - Huit programmes au plus en même temps, dans la limite de la mémoire (avant le lot 6k, cinq, et cinq lancements par session : les blocs programme n'étaient pas rendus).

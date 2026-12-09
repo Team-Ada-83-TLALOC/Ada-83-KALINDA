@@ -8,7 +8,7 @@ separate ( KALINDA )
 package body DRAW is
 --|-------------------------------------------------------------------------------------------------
 
-  subtype DRAW_TOC		  is DISPATCH.TOC ( 0..118 );							--| MODELE DE LA TABLE DES SAUTS POUR L UNITE DRAW
+  subtype DRAW_TOC		  is DISPATCH.TOC ( 0..119 );							--| MODELE DE LA TABLE DES SAUTS POUR L UNITE DRAW
 
 --|-------------------------------------------------------------------------------------------------
 --|		CORPS D APPEL DES ROUTINES
@@ -1410,6 +1410,17 @@ function GET_RAND_SEED return LONG is
 
 begin return JMP_GET_RAND_SEED; end GET_RAND_SEED;
 pragma INLINE( GET_RAND_SEED );
+--|#################################################################################################
+--|                 PROCEDURE HIDE_CURSOR_IN                (119)
+procedure HIDE_CURSOR_IN ( R :RECT ) is
+
+  JMP_TBL : DRAW_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_DRAW );
+
+  procedure JMP_HIDE_CURSOR_IN ( R :RECT );
+  pragma INTERFACE ( ADA, JMP_HIDE_CURSOR_IN ); for JMP_HIDE_CURSOR_IN use at JMP_TBL( 119 );
+
+begin JMP_HIDE_CURSOR_IN ( R ); end HIDE_CURSOR_IN;
+pragma INLINE( HIDE_CURSOR_IN );
 --|#################################################################################################
 
 
