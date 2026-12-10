@@ -63,9 +63,10 @@ separate( KALINDA.DIALOGS )
   procedure SEL_I_TEXT		( THE_DIALOG :DIALOG; ITEM_NO :ITEM_NUM; STRT_SEL, END_SEL :NATURAL );	--| (30)
   function  GET_ALRT_STAGE								return SHORT;	--| (31)
   procedure RESET_ALRT_STAGE;										--| (32)
+  procedure SET_DIALOG_ICON		( THE_DIALOG :DIALOG; THE_ICON :TOOL_UTILS.ICON_HDL );			--| (33) LOT 6S
 
 
-  DIALOGS_TOC		: constant DISPATCH.TOC ( 0..32 ) := (						--| TABLE DE SAUT
+  DIALOGS_TOC		: constant DISPATCH.TOC ( 0..33 ) := (						--| TABLE DE SAUT
                               -- 0  A  7
                               ERROR_SOUND'ADDRESS,	SET_DA_FONT'ADDRESS,
                               NEW_DIALOG'ADDRESS,		GET_NEW_DIALOG'ADDRESS,
@@ -86,8 +87,8 @@ separate( KALINDA.DIALOGS )
                               HIDE_D_ITEM'ADDRESS,	SHOW_D_ITEM'ADDRESS,
                               GET_I_TEXT'ADDRESS,		SET_I_TEXT'ADDRESS,
                               SEL_I_TEXT'ADDRESS,		GET_ALRT_STAGE'ADDRESS,
-                              -- 32  A  32
-                              RESET_ALRT_STAGE'ADDRESS
+                              -- 32  A  33
+                              RESET_ALRT_STAGE'ADDRESS,	SET_DIALOG_ICON'ADDRESS
                               );
 
 
@@ -1046,6 +1047,19 @@ procedure RESET_ALRT_STAGE is										--| LA PROCHAINE ALERTE SERA AU STADE 0
 begin
   if E /= null then E.all.all.O.STADE := -1; end if;
 end RESET_ALRT_STAGE;
+
+--|       PROCEDURE SET_DIALOG_ICON
+procedure SET_DIALOG_ICON ( THE_DIALOG :DIALOG; THE_ICON :TOOL_UTILS.ICON_HDL ) is				--| LOT 6S : L'ICONE EST NOTEE DANS LA FICHE, COMME
+  SAUVE		        : constant GRAF_PORT	        := GET_PORT;					--| CELLE D'UNE ALERTE (LOT 6Q) : LE TRACE DU DIALOGUE
+begin												--| LA RETRACE. LE BUREAU, DISK_INIT ET STANDARD FILE
+  if THE_DIALOG = null then return; end if;								--| LA TRACAIENT EUX-MEMES APRES DRAW_DIALOG : ELLE
+  THE_DIALOG.all.all.E.ICONE := ICNS.TO_HDL( THE_ICON );							--| ETAIT PERDUE A LA PREMIERE MISE A JOUR. SI LE
+  if WINDOWS.VISIBLE( THE_DIALOG.all.all.E.WIN ) then							--| DIALOGUE EST DEJA A L'ECRAN, SA PLACE EST A
+    SET_PORT( PORT_OF( THE_DIALOG.all.all.E.WIN ) );							--| RETRACER ; LE PORT COURANT EST RENDU
+    INVAL_RECT( LIEU_ICONE );
+    SET_PORT( SAUVE );
+  end if;
+end SET_DIALOG_ICON;
 
 --|---------------------------------------------------------------------------------------------------------------------
 --|       MANIPULATING ITEMS IN DIALOGS AND ALERTS

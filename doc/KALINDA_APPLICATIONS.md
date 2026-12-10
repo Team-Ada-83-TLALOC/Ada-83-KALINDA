@@ -199,6 +199,12 @@ Bonjour s'en sert : « Ouvrir... » (Commande-O) lit un document TEXT, « Enregi
 - **`UNPACK_BITS`** reçoit la taille décompactée (`DST_BYTES`) ; `PACK_BITS` accepte jusqu'à 32767 octets.
 - **`SHIELD_CURSOR`** descend le curseur d'un niveau, qu'il touche ou non le rectangle : il lui faut son `SHOW_CURSOR`.
 
+**Les pilotes et l'icône d'un dialogue (lot 6s).**
+- **`DIALOGS.SET_DIALOG_ICON( DLG, ICONE )`** donne une icône à un dialogue : elle est tracée avec lui à chaque fois, en haut à gauche (de 20, 10 à 52, 42), comme celle d'une alerte. On l'appelle après `GET_NEW_DIALOG` et avant de tracer le dialogue ; une icône tracée à la main par `PLOT_ICON` après `DRAW_DIALOG` disparaît à la première mise à jour. L'icône n'est pas rendue par `DISPOSE_DIALOG`.
+- **`DEVICES`** ne lève plus d'exception : un pilote ou un périphérique nul, ou qui a été rendu, ne fait rien et donne un résultat nul (`NO_DRIVER`, `NO_PERIPHERAL`, une adresse nulle, une longueur 0). Seules les lectures et les écritures (`INPUT`, `OUTPUT`) lèvent `IO_EXCEPTIONS.DEVICE_ERROR`, quand le périphérique n'a pas de pilote ouvert ou que ce pilote ne lit ou n'écrit pas. Une application n'a d'ordinaire pas à ouvrir de pilote : le Bureau les ouvre tous au démarrage (`OPEN_ALL_DRIVERS`).
+
+**Le noyau (lot 6t).** `NOYAU` n'ordonnance plus rien : un programme est une tâche Ada lancée par le système, et un seul programme à la fois appelle le Toolbox. Ce que `NOYAU` appelle une tâche (`TSK`) est un programme : ses globales, ses fenêtres. Les tâches Ada qu'une application déclare n'ont pas de `TSK` ; si elles appellent le Toolbox, c'est au nom de leur programme, et c'est à l'application d'empêcher que deux d'entre elles le fassent en même temps. Il reste six routines, dont une application n'a d'ordinaire besoin d'aucune : `GO`, `DECLARE_TSK`, `DISPOSE_TSK` et `SET_CUR_TSK` sont au système et au Bureau ; `CUR_TSK` désigne le programme qui a la main, et `GADR` rend l'adresse de ses globales. Les routines de tâches, d'entrées et de rendez-vous (`NEW_TSK`, `CALL_RDV`, `ACCEPT_RDV`…), `SET_GADR` et les types `PROG`, `NTRY`, `MESSAGE`, `PRIO` n'existent plus.
+
 ## Limites actuelles
 
 - Huit programmes au plus en même temps, dans la limite de la mémoire (avant le lot 6k, cinq, et cinq lancements par session : les blocs programme n'étaient pas rendus).

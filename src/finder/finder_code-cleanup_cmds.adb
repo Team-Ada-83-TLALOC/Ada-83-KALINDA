@@ -146,8 +146,8 @@ begin
   PARAM_TEXT( "Toutes les donn" & E_AIGU & "es du volume """ & NOM_VOL.S( 1 .. NATURAL( NOM_VOL.LEN ) )
               & """ seront effac" & E_AIGU & "es. Voulez-vous l'initialiser ?" );
   DLG := GET_NEW_DIALOG( -2 );									--| TEXTE, OK, ANNULER
+  SET_DIALOG_ICON( DLG, ICN_DSK );									--| LOT 6S : L'ICONE EST CELLE DU DIALOGUE, RETRACEE AVEC LUI
   DRAW_DIALOG( DLG );
-  PLOT_ICON( ( (H=> 20, V=> 10), (H=> 52, V=> 42) ), ICN_DSK );						--| L'ICONE DU DISQUE
   ITEM_HIT := MODAL_DIALOG( DLG );
   DISPOSE_DIALOG( DLG );
   if ITEM_HIT /= OK then

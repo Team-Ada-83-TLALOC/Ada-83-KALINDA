@@ -5,7 +5,6 @@
 /systeme_x86_64_X11
 /systeme_x86_64_linux
 /systeme_x86_64_linux_fb
-/ide_x86_64_linux
 /go
 /systeme_rpi1Bplus_nu
 /test_kalinda
@@ -25,6 +24,8 @@
 /essai_menus_x86_64_X11
 /essai_dialogues_x86_64_X11
 /essai_outils_x86_64_X11
+/essai_pilotes_x86_64_X11
+/essai_noyau_x86_64_X11
 
 #         APPLICATIONS CONSTRUITES PAR make_appli_x86_64_X11.sh (DEMONSTRATEUR 4)
 /appli_x86_64_X11/

@@ -1564,7 +1564,7 @@ separate( KALINDA.RESOURCES )
       		DO_WRITE	=> NULL_ADDRESS,
       		DO_CONTROL	=> NULL_ADDRESS,
       		DO_STATUS	=> MOUSE_DRVR.MOUSE_STATUS'ADDRESS,
-      		CAN	=> (others=> FALSE),	
+		CAN	=> DEVICES.DRVR_CAPS'( DEVICES.STATE => TRUE, others => FALSE ),	--| LOT 6S
       		NAME	=> ( CHAR'VAL(6) & "#MOUSE                         " )
       	),
       	NEXT =>	null,
@@ -1580,7 +1580,7 @@ separate( KALINDA.RESOURCES )
       		DO_WRITE	=> NULL_ADDRESS,
       		DO_CONTROL	=> NULL_ADDRESS,
       		DO_STATUS	=> KEYBOARD_DRVR.KEYBOARD_STATUS'ADDRESS,
-      		CAN	=> (others=> FALSE),	
+		CAN	=> DEVICES.DRVR_CAPS'( DEVICES.STATE => TRUE, others => FALSE ),	--| LOT 6S
       		NAME	=> ( CHAR'VAL(6) & "#KEYBOARD                      " )
       	),
       	NEXT =>	null,
@@ -1596,7 +1596,7 @@ separate( KALINDA.RESOURCES )
       		DO_WRITE	=> FLOPPY_DRVR.FLOPPY_WRITE'ADDRESS,
       		DO_CONTROL	=> FLOPPY_DRVR.FLOPPY_CONTROL'ADDRESS,
       		DO_STATUS	=> FLOPPY_DRVR.FLOPPY_STATUS'ADDRESS,
-      		CAN	=> (others=> FALSE),	
+		CAN	=> DEVICES.DRVR_CAPS'( DEVICES.READ .. DEVICES.STATE => TRUE, others => FALSE ),	--| LOT 6S
       		NAME	=> ( CHAR'VAL(5) & "#DISK                          " )
       	),
       	NEXT =>	null,

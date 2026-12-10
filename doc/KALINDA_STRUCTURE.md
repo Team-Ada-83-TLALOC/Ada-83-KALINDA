@@ -135,23 +135,22 @@ C'est la majorité des routines de `memory.adb`, et la totalité des routines de
 
 L'élaboration Ada des packages se fait dans l'ordre des dépendances (`with`) avant `main`. Les IMPL s'élaborent donc avant que la moindre routine de l'interface ne soit appelée. Chaque IMPL pose sa TOC dans `ADRS_TOC` à son élaboration.
 
-Détail important observé dans `kalinda-noyau-impl.adb`, qui mérite d'être noté :
+L'élaboration de `kalinda-noyau-impl.adb` en donne la forme la plus courte (lot 6t : `NOYAU` ne tient plus que la table des tâches, la tâche courante et les globales du système) :
 
 ```ada
 begin
-  -- ... chaînage des PCB, TCB, RVB, NTB ...
+  for T in TSK_IDX'FIRST .. TSK_IDX'LAST - 1 loop      --  LA LISTE LIBRE DES FICHES DE TACHE
+    TCB( T ).NEXT := T + 1;
+  end loop;
+  FREE_TSK := TSK_IDX'FIRST;
 
-  --  ATTENTION : D'ABORD LA TOC
   if DISPATCH.INSTALLER_LES_IMPL then
-    DISPATCH.ADRS_TOC(DISPATCH.NUMERO_UNITE_NOYAU) := NOYAU_TOC'ADDRESS;
+    DISPATCH.ADRS_TOC( DISPATCH.NUMERO_UNITE_NOYAU ) := NOYAU_TOC'ADDRESS;
   end if;
-
-  --  ENSUITE UTILISATION POSSIBLE !
-  PROG_SYSTEME := NEW_PROG("SYSTEM", MEMORY.SYSTEM_ZONE, NULL_ADDRESS, 0);
 end IMPL;
 ```
 
-L'IMPL utilise sa propre interface publique (`NEW_PROG` est dans la spec `KALINDA.NOYAU`) après avoir posé la TOC. Comme `NEW_PROG` est compilée avec le mécanisme de relance, elle passe par la TOC — donc la TOC doit être en place avant l'appel. **L'IMPL parle à lui-même via le mécanisme de dispatch dès qu'il est initialisé.** C'est cohérent et propre : le code système n'a pas de chemin d'accès privilégié à ses propres routines.
+Une IMPL prépare ses tables, puis pose sa TOC. Tant que la TOC n'est pas posée, aucune routine de l'interface du paquetage ne doit être appelée : c'est pourquoi rien qui dépende d'un autre paquetage de `kalinda.ads` ne se fait à l'élaboration (les pilotes, par exemple, sont ouverts par le Bureau, une fois tous les corps élaborés).
 
 Le point d'entrée du système est `systeme.adb` :
 

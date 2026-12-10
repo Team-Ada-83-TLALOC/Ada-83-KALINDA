@@ -887,8 +887,8 @@ is
   begin
     PARAM_TEXT( "Un fichier """ & NOM & """ existe d" & E_AIGU & "j" & A_GRAVE & " dans ce dossier. Le remplacer ?" );
     DLG := GET_NEW_DIALOG( -2 );
+    SET_DIALOG_ICON( DLG, TOOL_UTILS.GET_ICON( TOOL_UTILS.CAUTION_ICON_ID ) );					--| LOT 6S : L'ICONE EST CELLE DU DIALOGUE, RETRACEE AVEC LUI
     DRAW_DIALOG( DLG );
-    TOOL_UTILS.PLOT_ICON( ( ( H=> 20, V=> 10 ), ( H=> 52, V=> 42 ) ), TOOL_UTILS.GET_ICON( TOOL_UTILS.CAUTION_ICON_ID ) );
     ITEM := MODAL_DIALOG( DLG );
     DISPOSE_DIALOG( DLG );
     return ITEM = OK;

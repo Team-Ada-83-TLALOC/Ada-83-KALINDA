@@ -7,74 +7,6 @@ use MACHINE_CODE;
 
 --============================================================================================================
 
-					--------------
-	procedure				INIT_TSK_STATE	( STK_SIZE	:SBYTES;
-							  STK_LIMIT, CODE   :ADDRESS;
-							  STATE		:in out PROC_STATE )
-is
-begin
-  STATE.RSP := OFFSET_ADDRESS( STK_LIMIT, INT( STK_SIZE ) );					--| METTRE RSP EN ADRESSE HAUTE DE PILE (LIMITE DE PILE EST EN BAS, CROISSANCE DE PILE VERS LE BAS)
-  STATE.RIP := CODE;									--| FAIRE POINTER LE COMPTEUR PROGRAMME DE L'ETAT PROCESSEUR EN CAUSE SUR LE CODE
-  SEMA( STATE.RFLAGS );									--| PRENDRE L'ETAT MACHINE ACTUEL
-
-end	INIT_TSK_STATE;
-	----------------------------------------------------------------------------------------------------
-
-
-					------
-	procedure				SWITCH			( SAVE, STATE : ADDRESS )
-is
-  pragma ADA_95;										--| NECESSAIRE POUR QUE GNAT PRENNE L ASM CORRECTEMENT
-
-begin
-  ASM(		"PUSHF"						& ASCII.LF &		--| GARER L'ETAT D'ENTREE
- 	      	"PUSH       %%RDI"					& ASCII.LF &		--| GARER RDI SUR LA PILE
- 
- 		"MOV         %0,         %%RDI"			& ASCII.LF &		--| RDI = @SAVE (BLOC DE SAUVEGARDE DE L'ETAT PROCESSEUR D'ENTREE)
- 		"PUSH       %%RAX"					& ASCII.LF &		--| GARER RAX QUI VA SERVIR POUR LE STOCKAGE DE RIP ET DE RFLAGS
- 
---|	SAUVEGARDER L'ETAT ACTUEL DU PROCESSEUR
- 		"LEA     16(%%RBP),      %%RAX"			& ASCII.LF &		--| RSP AVANT APPEL DE CETTE ROUTINE (LAISSER LES PARAMÈTRES RETIRES PAR L'APPELANT) 
- 		"MOV        %%RAX,     0(%%RDI)"			& ASCII.LF &		--| RSP     STOCKE
- 		"MOV      8(%%RBP),      %%RAX"			& ASCII.LF &		--| RAMENER RIP DE RETOUR DE CETTE ROUTINE DANS RAX
- 		"MOV        %%RAX,     8(%%RDI)"			& ASCII.LF &		--| RIP     STOCKE
- 		"MOV     -8(%%RBP),      %%RAX"			& ASCII.LF &		--| RAMENER RFLAGS DANS RAX
- 		"MOV        %%RAX,    16(%%RDI)"			& ASCII.LF &		--| RFLAGS STOCKE
- 		"MOV      0(%%RBP),      %%RAX"			& ASCII.LF &		--| REPRENDRE RBP
- 		"MOV        %%RAX,    24(%%RDI)"			& ASCII.LF &		--| RBP	 STOCKE
- 		"POP        %%RAX"					& ASCII.LF &		--| REPRENDRE RAX EMPILE PLUS HAUT
- 		"MOV        %%RAX,    32(%%RDI)"			& ASCII.LF &		--| RAX	 STOCKE
- 		"MOV        %%RBX,    40(%%RDI)"			& ASCII.LF &		--| RBX	 STOCKE
- 		"MOV        %%RCX,    48(%%RDI)"			& ASCII.LF &		--| RCX	 STOCKE
- 		"MOV        %%RDX,    56(%%RDI)"			& ASCII.LF &		--| RDX	 STOCKE
- 		"MOV        %%RSI,    64(%%RDI)"			& ASCII.LF &		--| RSI	 STOCKE
- 		"MOV    -16(%%RBP),      %%RAX"			& ASCII.LF &		--| RAMENER RDI DANS RAX
- 		"MOV        %%RAX,    72(%%RDI)"			& ASCII.LF &		--| RDI	 STOCKE
---|	METTRE LE NOUVEL ETAT DU PROCESSEUR
- 		"MOV          %1,        %%RDI"			& ASCII.LF &		--| RDI = @STATE
- 		"MOV       (%%RDI),      %%RSP"			& ASCII.LF &		--| RSP	 REPRIS
- 		"MOV      8(%%RDI),      %%RAX"			& ASCII.LF &		--| RAMENER RIP DANS RAX
- 		"PUSH       %%RAX"					& ASCII.LF &		--| RIP	 EMPILE
- 		"MOV     16(%%RDI),      %%RAX"			& ASCII.LF &		--| RAMENER RFLAGS DANS RAX
- 		"PUSH       %%RAX"					& ASCII.LF &		--| RFLAGS EMPILE
- 		"MOV     24(%%RDI),      %%RBP"			& ASCII.LF &		--| RBP	 REPRIS
- 		"MOV     32(%%RDI),      %%RAX"			& ASCII.LF &		--| RAX	 REPRIS
- 		"MOV     40(%%RDI),      %%RBX"			& ASCII.LF &		--| RBX	 REPRIS
- 		"MOV     48(%%RDI),      %%RCX"			& ASCII.LF &		--| RCX	 REPRIS
- 		"MOV     56(%%RDI),      %%RDX"			& ASCII.LF &		--| RDX	 REPRIS
- 		"MOV     64(%%RDI),      %%RSI"			& ASCII.LF &		--| RSI	 REPRIS
- 		"MOV     72(%%RDI),      %%RDI"			& ASCII.LF &		--| RDI	 REPRIS
- 		"POPF"						& ASCII.LF &		--| RFLAGS REPRIS
-		"RET",									--| RETOUR SUR LE RIP REPRIS
-	INPUTS => (	ADDRESS'ASM_INPUT( "r", SAVE  ),
-			ADDRESS'ASM_INPUT( "r", STATE )	),
-	VOLATILE => TRUE									--| NO OPTIMISATION
-  );
-
-end	SWITCH;
-	----------------------------------------------------------------------------------------------------
-pragma INLINE( switch );
-
 --|###########################################################################################################
 --|	FUNCTION PROC_WAIT;			
 procedure PROC_WAIT is
@@ -91,6 +23,9 @@ pragma INLINE ( PROC_WAIT );							--| POUR DEUX INSTRUCTIONS ASM !
 					----
 	procedure				SEMA			( STATE :out PROCESSOR_STATE )
 is
+  pragma ADA_95;										--| NECESSAIRE POUR QUE GNAT PRENNE L ASM CORRECTEMENT (LOT 6T : ETAIT DANS SWITCH,
+											--| RETIREE ; IL VAUT POUR LA SUITE DU FICHIER)
+
 begin
   ASM(		"PUSHF"						& ASCII.LF &		--| EMPILER RFLAGS
 		"POP     %0",								--| DEPILER RFLAGS DANS STATE

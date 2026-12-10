@@ -8,7 +8,6 @@ Mise à jour du 2 décembre 2026 (lot 0), revue au lot 4c. Seule la cible **x86_
 ├── FA.xz                           volume disquette de référence, compressé (FA décompressé est ignoré par git)
 ├── make_x86_64_linux_X11.sh        CIBLE ACTIVE : construit ./systeme_x86_64_X11 dans build_x86_64_X11/
 ├── make_x86_64_linux_fb.sh         gelée : framebuffer Linux, construit ./systeme_x86_64_linux_fb
-├── make_ide_x86_64_linux_fb.sh     gelée : programme IDE
 ├── make_appli_x86_64_X11.sh        une application : src/appli/NOM.adb -> appli_x86_64_X11/libNOM.so
 ├── kalinda.gpj  gnat_kalinda.gce  .kateproject  .gdbinit      réglages d'éditeurs et de gdb
 ├── doc
@@ -31,7 +30,6 @@ Mise à jour du 2 décembre 2026 (lot 0), revue au lot 4c. Seule la cible **x86_
 ├── src_pdf                         impressions des sources (non essentiel)
 └── src
     ├── systeme.ads  systeme.adb    procédure principale SYSTEME
-    ├── ide.adb                     programme annexe (gelé)
     │
     ├── api                         INTERFACES PUBLIQUES
     │   ├── types.ads               types de base
@@ -65,7 +63,7 @@ Mise à jour du 2 décembre 2026 (lot 0), revue au lot 4c. Seule la cible **x86_
     ├── essais                      PROGRAMMES DE BANC : essai_catalogue.adb, pose_appli.adb
     │
     ├── x86_64_linux                COMMUN AUX CIBLES LINUX (X11 ET FB)
-    │   ├── asm_code.adb            ASM GNAT (MACHINE_CODE) : commutation, RFLAGS ; E/S de ports vides
+    │   ├── asm_code.adb            ASM GNAT (MACHINE_CODE) : RFLAGS ; E/S de ports vides
     │   ├── dependances_machine.ads RAM simulée (16 Mo)
     │   ├── chargeur_hote.ads/.adb  chargement d'une application de l'hôte (dlopen, dlclose)
     │   └── floppy_drvr.adb         disquette = fichier hôte via DIRECT_IO, invite « DISK » dans le shell
@@ -76,8 +74,7 @@ Mise à jour du 2 décembre 2026 (lot 0), revue au lot 4c. Seule la cible **x86_
     │   └── keyboard_drvr.adb  mouse_drvr.adb
     ├── x86_64_linux_fb             gelée : framebuffer /dev/fb0 et souris /dev/input
     ├── x86_32_nu                   gelée : PC x86 nu (CALENDAR)
-    ├── rpi1Bplus_nu                gelée : Raspberry Pi 1B+ nu (kernel, mbox, uart0, frame_buffer)
-    └── ide                         gelée : programme IDE
+    └── rpi1Bplus_nu                gelée : Raspberry Pi 1B+ nu (kernel, mbox, uart0, frame_buffer)
 ```
 
 ## Ordre de recherche des sources (cible X11)

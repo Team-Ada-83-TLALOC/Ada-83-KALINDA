@@ -8,7 +8,7 @@ separate ( KALINDA )
 package body DIALOGS is
 --|-------------------------------------------------------------------------------------------------
 
-  subtype DIALOGS_TOC	is DISPATCH.TOC ( 0..32 );		--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE DIALOGS
+  subtype DIALOGS_TOC	is DISPATCH.TOC ( 0..33 );							--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE DIALOGS
 
 --|-------------------------------------------------------------------------------------------------
 --|		CORPS D APPEL DES ROUTINES
@@ -406,6 +406,17 @@ procedure RESET_ALRT_STAGE is
 
 begin JMP_RESET_ALRT_STAGE; end RESET_ALRT_STAGE;
 pragma INLINE( RESET_ALRT_STAGE );
+--|#################################################################################################
+--|                 PROCEDURE SET_DIALOG_ICON               (33)        LOT 6S
+procedure SET_DIALOG_ICON ( THE_DIALOG :DIALOG; THE_ICON :TOOL_UTILS.ICON_HDL ) is
+
+  JMP_TBL : DIALOGS_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_DIALOGS );
+
+  procedure JMP_SET_DIALOG_ICON ( THE_DIALOG :DIALOG; THE_ICON :TOOL_UTILS.ICON_HDL );
+  pragma INTERFACE ( ADA, JMP_SET_DIALOG_ICON ); for JMP_SET_DIALOG_ICON use at JMP_TBL( 33 );
+
+begin JMP_SET_DIALOG_ICON ( THE_DIALOG, THE_ICON ); end SET_DIALOG_ICON;
+pragma INLINE( SET_DIALOG_ICON );
 
 
 

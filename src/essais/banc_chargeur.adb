@@ -39,7 +39,6 @@ NB_SCENES : constant := 20;
                                   RAND_SEED	    => 1,
                                   ACTIVE_TE_HDL	    => null,
                                   RES_GLOBS	    => RESOURCES.DEFAULT_RES_GLOBS,
-                                  INFOAPPLITACHE	    => 0,
                                   NEXT_INTERACTABLE   => NOYAU.NO_TSK,
                                   VERS_ARRIERE_PLAN   => FALSE,
                                   VERS_AVANT_PLAN	    => FALSE,
@@ -896,7 +895,6 @@ NB_SCENES : constant := 20;
   GLOBALES.FINDER_TSK      := MOI;
   GLOBALES.INTERACTIVE_TSK := MOI;
   GLOBALES.INTERACTABLES   := NO_TSK;
-  SET_GADR( MOI, MES_GLOBALES'ADDRESS );
   MENUS.SET_MENU_BAR( MENUS.NO_MBAR );
 
   declare
@@ -963,11 +961,9 @@ exception
     use SYSTEM;
     STK_SIZE		  : constant SBYTES		  := MES_GLOBALES.STK_SIZE;
     HEAP_SIZE		  : constant SBYTES		  := MES_GLOBALES.MEM_SIZE - STK_SIZE;
-    function TO_ADDRESS	  is new UNCHECKED_CONVERSION( ZONE, ADDRESS );
   begin
     NEW_ZONE( HEAP_SIZE, STK_SIZE );
-    NOYAU.GO( "Finder", HEAP_SIZE, STK_SIZE, OFFSET_ADDRESS( TO_ADDRESS( GET_ZONE ), INT( MES_GLOBALES.MEM_SIZE ) ),
-              BUREAU'ADDRESS );
+    NOYAU.GO( BUREAU'ADDRESS, MES_GLOBALES'ADDRESS );
   end GO;
 
 end	BANC_CHARGEUR;

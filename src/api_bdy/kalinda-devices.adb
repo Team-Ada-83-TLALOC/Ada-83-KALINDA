@@ -2,7 +2,7 @@
 --        1         2         3         4         5         6         7         8         9         0         1         2         3         4         5         6
 -- COPYRIGHT 2018		|      VINCENT.MORIN@UNIV-BREST.FR	|      GPL V3	|     HTTP://WWW.GNU.ORG/LICENCES/	|	|
 ----------------------------------------------------------------------------------------------------
-with  UNCHECKED_CONVERSION;
+with  UNCHECKED_CONVERSION, IO_EXCEPTIONS;
 --|-------------------------------------------------------------------------------------------------
 --|		OS_BOX.DEVICES
 --|-------------------------------------------------------------------------------------------------
@@ -10,7 +10,7 @@ separate ( KALINDA )
 package body DEVICES is
 --|-------------------------------------------------------------------------------------------------
 
-  subtype DEVICES_TOC	is DISPATCH.TOC ( 0..15 );					--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE DEVICES
+  subtype DEVICES_TOC	is DISPATCH.TOC ( 0..16 );					--|  MODELE DE LA TABLE DES SAUTS POUR L UNITE DEVICES
 
 --|-------------------------------------------------------------------------------------------------
 --|		CORPS D APPEL DES ROUTINES
@@ -213,6 +213,17 @@ pragma INLINE( SET_SPECIFICS );
 
 begin return JMP_GET_DRVR_CODE ( OF_PERIPHERAL ); end GET_DRVR_CODE;
 pragma INLINE( GET_DRVR_CODE );
+--|#################################################################################################
+--|                 PROCEDURE OPEN_ALL_DRIVERS              (16)        LOT 6S
+procedure OPEN_ALL_DRIVERS is
+
+  JMP_TBL : DEVICES_TOC; for JMP_TBL use at ADRS_TOC( NUMERO_UNITE_DEVICES );
+
+  procedure JMP_OPEN_ALL_DRIVERS;
+  pragma INTERFACE ( ADA, JMP_OPEN_ALL_DRIVERS ); for JMP_OPEN_ALL_DRIVERS use at JMP_TBL( 16 );
+
+begin JMP_OPEN_ALL_DRIVERS; end OPEN_ALL_DRIVERS;
+pragma INLINE( OPEN_ALL_DRIVERS );
 --____________________________________________________________________________________________________________
 
 --|#################################################################################################
@@ -221,29 +232,43 @@ pragma INLINE( GET_DRVR_CODE );
    
 --|#################################################################################################
 --|	PROCEDURE INPUT				
-function INPUT ( P :PERIPHERAL; POS :POSITIVE ) return BLOC is
-  B	: BLOC;
-begin
-  declare
-    procedure READ_DRVR ( P :PERIPHERAL; DATA :ADDRESS; POS, COUNT :LONG );				--| POS ET COUNT SONT EN OCTETS
-    pragma INTERFACE ( ADA, READ_DRVR );
-    for READ_DRVR use at GET_DRVR_CODE( P ).all.all.E.DO_READ;
-  begin
-    READ_DRVR ( P, B'ADDRESS, LONG(POS), (B'SIZE + STORAGE_UNIT-1) / STORAGE_UNIT );
-  end;
+function INPUT ( P :PERIPHERAL; POS :POSITIVE ) return BLOC is						--| LOT 6S : POS EST UN NUMERO DE BLOC DU PERIPHERIQUE, A PARTIR DE 1 (CE
+  B	  : BLOC;											--| QU'ATTEND LE PILOTE ; LE COMMENTAIRE DISAIT "EN OCTETS"), LA TAILLE
+  CODE	  : constant DRVRS.HDL	:= GET_DRVR_CODE( P );						--| PASSEE AU PILOTE EST CELLE DE BLOC, EN OCTETS. SANS PILOTE OUVERT
+  TAILLE	  : constant NATURAL	:= ( B'SIZE + STORAGE_UNIT - 1 ) / STORAGE_UNIT;				--| (PERIPHERIQUE NUL OU RENDU, PILOTE FERME) OU SANS ROUTINE DE LECTURE :
+begin												--| IO_EXCEPTIONS.DEVICE_ERROR (C'ETAIT UN APPEL A L'ADRESSE NULLE). UNE
+  if DRVRS."="( CODE, null ) or else CODE.all.all.E.DO_READ = NULL_ADDRESS then					--| EXCEPTION DU PILOTE SORT TELLE QUELLE
+    raise IO_EXCEPTIONS.DEVICE_ERROR;
+  end if;
+  if TAILLE > 0 then
+    declare
+      procedure READ_DRVR ( P :PERIPHERAL; DATA :ADDRESS; POS, COUNT :POSITIVE );
+      pragma INTERFACE ( ADA, READ_DRVR );
+      for READ_DRVR use at CODE.all.all.E.DO_READ;
+    begin
+      READ_DRVR ( P, B'ADDRESS, POS, TAILLE );
+    end;
+  end if;
   return B;
 end;
 --|#################################################################################################
---|	PROCEDURE OUTPUT				
-procedure OUTPUT ( P :PERIPHERAL; POS :POSITIVE; B :BLOC ) is
+--|       PROCEDURE OUTPUT
+procedure OUTPUT ( P :PERIPHERAL; POS :POSITIVE; B :BLOC ) is						--| LOT 6S : COMME INPUT, AVEC LA ROUTINE D'ECRITURE
+  CODE	  : constant DRVRS.HDL	:= GET_DRVR_CODE( P );
+  TAILLE	  : constant NATURAL	:= ( B'SIZE + STORAGE_UNIT - 1 ) / STORAGE_UNIT;
 begin
-  declare
-    procedure WRITE_DRVR ( P :PERIPHERAL; DATA :ADDRESS; POS, COUNT :LONG );
-    pragma INTERFACE ( ADA, WRITE_DRVR );
-    for WRITE_DRVR use at GET_DRVR_CODE( P ).all.all.E.DO_WRITE;
-  begin
-    WRITE_DRVR ( P, B'ADDRESS, LONG(POS), (B'SIZE + STORAGE_UNIT-1) / STORAGE_UNIT );
-  end;
+  if DRVRS."="( CODE, null ) or else CODE.all.all.E.DO_WRITE = NULL_ADDRESS then
+    raise IO_EXCEPTIONS.DEVICE_ERROR;
+  end if;
+  if TAILLE > 0 then
+    declare
+      procedure WRITE_DRVR ( P :PERIPHERAL; DATA :ADDRESS; POS, COUNT :POSITIVE );
+      pragma INTERFACE ( ADA, WRITE_DRVR );
+      for WRITE_DRVR use at CODE.all.all.E.DO_WRITE;
+    begin
+      WRITE_DRVR ( P, B'ADDRESS, POS, TAILLE );
+    end;
+  end if;
 end;
 --|#################################################################################################
 

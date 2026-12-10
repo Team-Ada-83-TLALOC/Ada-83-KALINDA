@@ -1,0 +1,549 @@
+--        BANC_NOYAU                    BANC DE NOYAU (LOT 6T), SANS BUREAU
+--
+--  LANCE PAR scripts/essai_noyau.sh, UNE GRAINE PAR EXECUTION. L'ENTREE STANDARD DONNE "I FA" ; LE FICHIER
+--  ESSAI_NOYAU.PARAM DU REPERTOIRE COURANT DONNE LA GRAINE, LE NOMBRE D'OPERATIONS DE LA SCENE AU HASARD ET LA SCENE A
+--  JOUER (0 : TOUTES). LE BANC TIENT LA PLACE DU BUREAU. IL DECLARE ET REND DES TACHES, LEUR DONNE DES GLOBALES PRISES
+--  DANS UNE RESERVE A LUI, CHANGE LA TACHE COURANTE, ET TIENT UN MODELE : LES TACHES EN SERVICE ET LEURS GLOBALES, LA
+--  TACHE COURANTE, LES NUMEROS RENDUS. APRES CHAQUE OPERATION IL CONTROLE QUE CUR_TSK EST LA TACHE COURANTE DU MODELE,
+--  QUE GADR REND LES GLOBALES DE CHAQUE TACHE EN SERVICE, QUE LES TACHES EN SERVICE SONT TOUTES DIFFERENTES, QUE GADR
+--  DE NO_TSK REND LES GLOBALES DU SYSTEME ET QUE GADR D'UNE TACHE RENDUE LEVE UNE EXCEPTION.
+--
+--  L'ADAPTATEUR (ENTRE LES DEUX MARQUES) ET LA CAPACITE SONT LES SEULES PARTIES QUI DEPENDENT DU PROFIL DES ROUTINES DE
+--  NOYAU : DECLARE_TACHE, REND_TACHE, DEMARRE ET GLOBALES_DU_BUREAU.
+--
+--  LES SCENES :            1  AU DEMARRAGE : AVANT GO, DANS LE BUREAU, UN SECOND GO
+--                          2  DECLARER ET RENDRE : SANS GLOBALES, LA TABLE PLEINE, L'ORDRE QUELCONQUE
+--                          3  LES REFUS : TACHE NULLE, TACHE RENDUE, TACHE COURANTE
+--                          4  LE JETON : LA TACHE COURANTE CHANGE AVEC LUI
+--                          5  AU HASARD CONTRE LE MODELE
+--                          6  LE TOOLBOX SUIT LA TACHE COURANTE
+--
+--  LA SORTIE : UNE LIGNE PAR SCENE, "  ECHEC ..." POUR CHAQUE ECART (40 AU PLUS PAR SCENE), "BILAN N ECHEC(S)".
+
+with TEXT_IO, SYSTEM, UNCHECKED_CONVERSION;
+with ASM_CODE, TYPES, MEMORY, KALINDA, GLOBALES, JETON;
+use  TYPES, KALINDA;
+
+package body BANC_NOYAU is
+
+  use SYSTEM, MEMORY, NOYAU, EVENTS;
+
+  CAPACITE	: constant		:= 30;							--| LE NOYAU DU LOT 6T : TRENTE TACHES EN PLUS DE CELLE DU BUREAU
+  NB_RESERVE	: constant		:= 40;
+  MAX_ANCIENS	: constant		:= 60;
+
+  type M_TACHE	is record										--| LE MODELE D'UNE TACHE
+                      EN_SERVICE	: BOOLEAN		:= FALSE;
+                      T		: TSK		:= NO_TSK;
+                      G		: ADDRESS		:= NULL_ADDRESS;					--| SES GLOBALES ; NULLE : CELLES DU SYSTEME
+                    end record;
+  type MODELE	is array ( 1 .. CAPACITE ) of M_TACHE;
+  type RESERVE	is array ( 1 .. NB_RESERVE ) of GLOBALES.PROG_TASK_GLOBS;
+  type TACHES	is array ( 1 .. MAX_ANCIENS ) of TSK;
+
+  MES_GLOBALES	: GLOBALES.PROG_TASK_GLOBS;
+  LES_GLOBALES	: RESERVE;
+  MOI		: TSK		:= NO_TSK;
+  SYS		: ADDRESS		:= NULL_ADDRESS;							--| LES GLOBALES DU SYSTEME : GADR( NO_TSK )
+  ECHECS, ECHECS_SCENE		: NATURAL		:= 0;
+  GRAINE, NB_OPS	: INTEGER		:= 1;
+  SEULE		: INTEGER		:= 0;
+  GERME		: LONG		:= 1;
+
+  M		: MODELE;
+  COURANTE	: TSK		:= NO_TSK;							--| LA TACHE COURANTE DU MODELE
+  ANCIENS		: TACHES;										--| DES NUMEROS RENDUS, PAS REDONNES DEPUIS
+  NB_ANCIENS	: NATURAL		:= 0;
+
+  AVANT_COURANTE	: TSK		:= NO_TSK;							--| RELEVES AVANT NOYAU.GO
+  AVANT_GLOBALES	: ADDRESS		:= NULL_ADDRESS;
+  REFUSE		: INTEGER		:= 0;								--| SON ADRESSE MARQUE UN GADR QUI A LEVE UNE EXCEPTION
+  SECOND_GO	: BOOLEAN		:= FALSE;								--| UN SECOND GO A APPELE SON CODE
+
+--@ADAPTATEUR
+  function  DECLARE_TACHE ( G :ADDRESS ) return TSK is
+  begin
+    return DECLARE_TSK( G );
+  end DECLARE_TACHE;
+
+  procedure REND_TACHE ( T :in out TSK ) is
+  begin
+    DISPOSE_TSK( T );
+  end REND_TACHE;
+
+  procedure DEMARRE ( CODE, GLOBS :ADDRESS ) is
+  begin
+    NOYAU.GO( CODE, GLOBS );
+  end DEMARRE;
+
+  procedure GLOBALES_DU_BUREAU ( G :ADDRESS ) is								--| ELLES SONT DONNEES A GO
+  begin
+    null;
+  end GLOBALES_DU_BUREAU;
+--@FIN_ADAPTATEUR
+
+  procedure DIT ( S :STRING ) is
+  begin
+    TEXT_IO.PUT_LINE( S );
+    TEXT_IO.FLUSH;
+  end DIT;
+
+  procedure ECHEC ( S :STRING ) is
+  begin
+    ECHECS := ECHECS + 1;
+    ECHECS_SCENE := ECHECS_SCENE + 1;
+    if ECHECS_SCENE <= 40 then
+      DIT( "  ECHEC " & S );
+    end if;
+  end ECHEC;
+
+  procedure VERIFIE ( C :BOOLEAN; S :STRING ) is
+  begin
+    if not C then ECHEC( S ); end if;
+  end VERIFIE;
+
+  function  IMG ( N :INTEGER ) return STRING is
+    S		: constant STRING	:= INTEGER'IMAGE( N );
+  begin
+    if N < 0 then return S; end if;
+    return S( S'FIRST + 1 .. S'LAST );
+  end IMG;
+
+  procedure SCENE ( N :INTEGER; S :STRING ) is
+  begin
+    if ECHECS_SCENE > 0 then DIT( "  " & IMG( ECHECS_SCENE ) & " ECHEC(S)" ); end if;
+    ECHECS_SCENE := 0;
+    DIT( "SCENE " & IMG( N ) & " : " & S );
+  end SCENE;
+
+  function  HASARD ( N :POSITIVE ) return NATURAL is							--| 0 .. N - 1 (LEHMER, METHODE DE SCHRAGE)
+  begin
+    GERME := 16807 * ( GERME mod 127773 ) - 2836 * ( GERME / 127773 );
+    if GERME <= 0 then GERME := GERME + 2147483647; end if;
+    return NATURAL( GERME mod LONG( N ) );
+  end HASARD;
+
+  function  GLOBALES_DE ( T :TSK ) return ADDRESS is							--| GADR, OU L'ADRESSE DE REFUS S'IL LEVE UNE EXCEPTION
+  begin
+    return GADR( T );
+  exception
+    when others => return REFUSE'ADDRESS;
+  end GLOBALES_DE;
+
+  function  NB_EN_SERVICE return NATURAL is
+    N		: NATURAL		:= 0;
+  begin
+    for I in M'RANGE loop
+      if M( I ).EN_SERVICE then N := N + 1; end if;
+    end loop;
+    return N;
+  end NB_EN_SERVICE;
+
+  function  LIBRE return NATURAL is									--| UNE PLACE LIBRE DU MODELE, 0 S'IL EST PLEIN
+  begin
+    for I in M'RANGE loop
+      if not M( I ).EN_SERVICE then return I; end if;
+    end loop;
+    return 0;
+  end LIBRE;
+
+  function  UNE_EN_SERVICE return NATURAL is								--| UNE TACHE EN SERVICE AU HASARD, 0 S'IL N'Y EN A PAS
+    N		: constant NATURAL	:= NB_EN_SERVICE;
+    K		: NATURAL;
+  begin
+    if N = 0 then return 0; end if;
+    K := HASARD( N ) + 1;
+    for I in M'RANGE loop
+      if M( I ).EN_SERVICE then
+        K := K - 1;
+        if K = 0 then return I; end if;
+      end if;
+    end loop;
+    return 0;
+  end UNE_EN_SERVICE;
+
+  procedure OUBLIE ( T :TSK ) is									--| LE NUMERO T EST REDONNE : IL N'EST PLUS ANCIEN
+    N		: NATURAL		:= 0;
+  begin
+    for I in 1 .. NB_ANCIENS loop
+      if ANCIENS( I ) /= T then
+        N := N + 1;
+        ANCIENS( N ) := ANCIENS( I );
+      end if;
+    end loop;
+    NB_ANCIENS := N;
+  end OUBLIE;
+
+  procedure RETIENS ( T :TSK ) is									--| LE NUMERO T VIENT D'ETRE RENDU
+  begin
+    OUBLIE( T );
+    if NB_ANCIENS < MAX_ANCIENS then
+      NB_ANCIENS := NB_ANCIENS + 1;
+      ANCIENS( NB_ANCIENS ) := T;
+    end if;
+  end RETIENS;
+
+  procedure CONTROLE ( OU :STRING ) is									--| NOYAU CONTRE LE MODELE
+  begin
+    VERIFIE( CUR_TSK = COURANTE, OU & " : CUR_TSK N'EST PAS LA TACHE COURANTE DU MODELE" );
+    VERIFIE( GLOBALES_DE( NO_TSK ) = SYS, OU & " : GADR( NO_TSK ) N'EST PLUS LES GLOBALES DU SYSTEME" );
+    VERIFIE( GLOBALES_DE( MOI ) = MES_GLOBALES'ADDRESS, OU & " : GADR DU BUREAU N'EST PLUS SES GLOBALES" );
+    for I in M'RANGE loop
+      if M( I ).EN_SERVICE then
+        VERIFIE( M( I ).T /= NO_TSK and M( I ).T /= MOI, OU & " : UNE TACHE EN SERVICE EST NULLE OU CELLE DU BUREAU" );
+        VERIFIE( GLOBALES_DE( M( I ).T ) = M( I ).G, OU & " : GADR D'UNE TACHE EN SERVICE N'EST PAS SES GLOBALES" );
+        for J in I + 1 .. M'LAST loop
+          VERIFIE( not M( J ).EN_SERVICE or else M( J ).T /= M( I ).T, OU & " : DEUX TACHES EN SERVICE ONT LE MEME NUMERO" );
+        end loop;
+      end if;
+    end loop;
+    for I in 1 .. NB_ANCIENS loop
+      VERIFIE( GLOBALES_DE( ANCIENS( I ) ) = REFUSE'ADDRESS, OU & " : GADR D'UNE TACHE RENDUE NE LEVE PAS D'EXCEPTION" );
+    end loop;
+  end CONTROLE;
+
+  procedure DECLARE_UNE ( G :ADDRESS; I :out NATURAL; OU :STRING ) is						--| DECLARE UNE TACHE DE GLOBALES G ET LA NOTE
+    T		: TSK;										--| DANS LE MODELE ; I : SA PLACE, 0 SI REFUSEE
+    PLACE		: constant NATURAL	:= LIBRE;
+  begin
+    T := DECLARE_TACHE( G );
+    I := 0;
+    if G = NULL_ADDRESS then										--| SANS GLOBALES : REFUSEE
+      VERIFIE( T = NO_TSK, OU & " : UNE TACHE EST DECLAREE SANS GLOBALES" );
+      if T /= NO_TSK then REND_TACHE( T ); end if;
+    elsif PLACE = 0 then
+      VERIFIE( T = NO_TSK, OU & " : UNE TACHE EST DECLAREE DANS UNE TABLE PLEINE" );
+    elsif T = NO_TSK then
+      ECHEC( OU & " : DECLARATION REFUSEE DANS UNE TABLE QUI A DE LA PLACE" );
+    else
+      OUBLIE( T );
+      M( PLACE ) := ( EN_SERVICE => TRUE, T => T, G => G );
+      I := PLACE;
+    end if;
+  end DECLARE_UNE;
+
+  procedure RENDS_UNE ( I :NATURAL; OU :STRING ) is							--| REND LA TACHE DE LA PLACE I DU MODELE
+    T		: TSK		:= M( I ).T;
+    LEVEE		: BOOLEAN		:= FALSE;
+  begin
+    if T = COURANTE then										--| LA TACHE COURANTE N'EST PAS RENDUE : UNE EXCEPTION
+      begin
+        REND_TACHE( T );
+      exception
+        when others => LEVEE := TRUE;
+      end;
+      VERIFIE( LEVEE, OU & " : DISPOSE_TSK DE LA TACHE COURANTE NE LEVE PAS D'EXCEPTION" );
+      VERIFIE( T = M( I ).T, OU & " : LE PARAMETRE EST CHANGE PAR UN DISPOSE_TSK REFUSE (TACHE COURANTE)" );
+    else
+      REND_TACHE( T );
+      VERIFIE( T = NO_TSK, OU & " : DISPOSE_TSK NE REMET PAS SON PARAMETRE A NO_TSK" );
+      RETIENS( M( I ).T );
+      M( I ).EN_SERVICE := FALSE;
+    end if;
+  end RENDS_UNE;
+
+  procedure COURANTE_REFUSEE ( T :TSK; OU :STRING ) is							--| SET_CUR_TSK D'UNE TACHE NULLE OU RENDUE : UNE EXCEPTION,
+    LEVEE		: BOOLEAN		:= FALSE;								--| ET LA TACHE COURANTE NE CHANGE PAS
+  begin
+    begin
+      SET_CUR_TSK( T );
+    exception
+      when others => LEVEE := TRUE;
+    end;
+    VERIFIE( LEVEE, OU & " NE LEVE PAS D'EXCEPTION" );
+    VERIFIE( CUR_TSK = COURANTE, OU & " CHANGE LA TACHE COURANTE" );
+    if CUR_TSK /= COURANTE then SET_CUR_TSK( COURANTE ); end if;
+  end COURANTE_REFUSEE;
+
+  procedure RENDS_TOUT is
+  begin
+    if COURANTE /= MOI then
+      SET_CUR_TSK( MOI ); COURANTE := MOI;
+    end if;
+    for I in M'RANGE loop
+      if M( I ).EN_SERVICE then RENDS_UNE( I, "MENAGE" ); end if;
+    end loop;
+  end RENDS_TOUT;
+
+  procedure CODE_INTERDIT is										--| LE CODE D'UN SECOND GO : IL NE DOIT PAS ETRE APPELE
+  begin
+    SECOND_GO := TRUE;
+  end CODE_INTERDIT;
+
+
+  procedure DEMARRAGE is										--| SCENE 1 (AVANT TOUT AUTRE APPEL DU BANC)
+  begin
+    SCENE( 1, "AU DEMARRAGE" );
+    VERIFIE( AVANT_COURANTE = NO_TSK, "AVANT GO, CUR_TSK N'EST PAS NO_TSK" );
+    VERIFIE( AVANT_GLOBALES /= NULL_ADDRESS, "AVANT GO, GADR( NO_TSK ) EST L'ADRESSE NULLE" );
+    VERIFIE( MOI /= NO_TSK, "DANS LE BUREAU, CUR_TSK EST NO_TSK" );
+    VERIFIE( SYS = AVANT_GLOBALES, "GADR( NO_TSK ) A CHANGE AVEC GO" );
+    VERIFIE( GLOBALES_DE( MOI ) = MES_GLOBALES'ADDRESS, "DES SON PREMIER PAS, GADR DU BUREAU N'EST PAS LES GLOBALES DONNEES A GO" );
+    DEMARRE( CODE_INTERDIT'ADDRESS, LES_GLOBALES( 1 )'ADDRESS );
+    VERIFIE( not SECOND_GO, "UN SECOND GO APPELLE SON CODE" );
+    VERIFIE( CUR_TSK = MOI, "UN SECOND GO CHANGE LA TACHE COURANTE" );
+    GLOBALES_DU_BUREAU( MES_GLOBALES'ADDRESS );
+    VERIFIE( GLOBALES_DE( MOI ) = MES_GLOBALES'ADDRESS, "APRES UN SECOND GO, GADR DU BUREAU N'EST PLUS SES GLOBALES" );
+    VERIFIE( GLOBALES_DE( NO_TSK ) = SYS, "APRES UN SECOND GO, GADR( NO_TSK ) A CHANGE" );
+  end DEMARRAGE;
+
+
+  procedure DECLARER is										--| SCENE 2
+    I		: NATURAL;
+  begin
+    SCENE( 2, "DECLARER ET RENDRE" );
+    DECLARE_UNE( NULL_ADDRESS, I, "SANS GLOBALES" );							--| REFUSEE
+    CONTROLE( "SANS GLOBALES" );
+    for N in 1 .. CAPACITE loop									--| JUSQU'A LA TABLE PLEINE
+      DECLARE_UNE( LES_GLOBALES( ( N - 1 ) mod NB_RESERVE + 1 )'ADDRESS, I, "TABLE REMPLIE" );
+    end loop;
+    CONTROLE( "TABLE REMPLIE" );
+    VERIFIE( NB_EN_SERVICE = CAPACITE, "LA TABLE NE TIENT PAS SES " & IMG( CAPACITE ) & " TACHES" );
+    DECLARE_UNE( LES_GLOBALES( 1 )'ADDRESS, I, "TABLE PLEINE" );
+    CONTROLE( "TABLE PLEINE" );
+    for N in 1 .. CAPACITE loop									--| RENDUES DANS LE DESORDRE : LES PAIRES, PUIS LES
+      if N mod 2 = 0 then RENDS_UNE( N, "RENDRE" ); CONTROLE( "RENDRE" ); end if;				--| IMPAIRES EN DESCENDANT
+    end loop;
+    for N in reverse 1 .. CAPACITE loop
+      if N mod 2 = 1 then RENDS_UNE( N, "RENDRE" ); CONTROLE( "RENDRE" ); end if;
+    end loop;
+    VERIFIE( NB_EN_SERVICE = 0, "IL RESTE DES TACHES APRES LES AVOIR TOUTES RENDUES" );
+    for N in 1 .. CAPACITE loop									--| LA TABLE SE REMPLIT DE NOUVEAU
+      DECLARE_UNE( LES_GLOBALES( NB_RESERVE - ( N - 1 ) mod NB_RESERVE )'ADDRESS, I, "SECOND REMPLISSAGE" );
+    end loop;
+    CONTROLE( "SECOND REMPLISSAGE" );
+    VERIFIE( NB_EN_SERVICE = CAPACITE, "LA TABLE NE SE REMPLIT PAS UNE SECONDE FOIS" );
+    RENDS_TOUT;
+    CONTROLE( "A LA FIN" );
+  end DECLARER;
+
+
+  procedure REFUS is										--| SCENE 3
+    I, J		: NATURAL;
+    T, COPIE	: TSK;
+    LEVEE		: BOOLEAN		:= FALSE;
+  begin
+    SCENE( 3, "LES REFUS" );
+    T := NO_TSK;											--| LA TACHE NULLE
+    REND_TACHE( T );
+    VERIFIE( T = NO_TSK, "DISPOSE_TSK( NO_TSK ) CHANGE SON PARAMETRE" );
+    COURANTE_REFUSEE( NO_TSK, "SET_CUR_TSK( NO_TSK )" );
+    CONTROLE( "TACHE NULLE" );
+
+    DECLARE_UNE( LES_GLOBALES( 2 )'ADDRESS, I, "TACHE RENDUE" );						--| LA TACHE RENDUE
+    if I = 0 then return; end if;
+    COPIE := M( I ).T;
+    RENDS_UNE( I, "TACHE RENDUE" );
+    VERIFIE( GLOBALES_DE( COPIE ) = REFUSE'ADDRESS, "GADR D'UNE TACHE RENDUE NE LEVE PAS D'EXCEPTION" );
+    COURANTE_REFUSEE( COPIE, "SET_CUR_TSK D'UNE TACHE RENDUE" );
+    T := COPIE;											--| RENDUE UNE SECONDE FOIS, PUIS DEUX DECLARATIONS
+    REND_TACHE( T );
+    VERIFIE( T = NO_TSK, "DISPOSE_TSK D'UNE TACHE RENDUE NE REMET PAS SON PARAMETRE A NO_TSK" );
+    DECLARE_UNE( LES_GLOBALES( 4 )'ADDRESS, I, "APRES DEUX DISPOSE_TSK" );
+    DECLARE_UNE( LES_GLOBALES( 5 )'ADDRESS, J, "APRES DEUX DISPOSE_TSK" );
+    if I /= 0 and J /= 0 then
+      VERIFIE( M( I ).T /= M( J ).T, "APRES DEUX DISPOSE_TSK DE LA MEME TACHE, DEUX DECLARATIONS RENDENT LA MEME TACHE" );
+    end if;
+    CONTROLE( "APRES DEUX DISPOSE_TSK" );
+    RENDS_TOUT;
+    CONTROLE( "TACHE RENDUE" );
+
+    T := MOI;											--| LA TACHE COURANTE (EN DERNIER : SUR UN NOYAU
+    begin												--| QUI LA REND, LA SUITE N'A PLUS DE SENS)
+      REND_TACHE( T );
+    exception
+      when others => LEVEE := TRUE;
+    end;
+    VERIFIE( LEVEE, "DISPOSE_TSK DE LA TACHE COURANTE NE LEVE PAS D'EXCEPTION" );
+    VERIFIE( T = MOI, "DISPOSE_TSK DE LA TACHE COURANTE CHANGE SON PARAMETRE" );
+    VERIFIE( CUR_TSK = MOI, "APRES DISPOSE_TSK DE LA TACHE COURANTE, CUR_TSK A CHANGE" );
+    VERIFIE( GLOBALES_DE( MOI ) = MES_GLOBALES'ADDRESS, "DISPOSE_TSK DE LA TACHE COURANTE LUI OTE SES GLOBALES" );
+    DECLARE_UNE( LES_GLOBALES( 6 )'ADDRESS, I, "TACHE COURANTE" );
+    if I /= 0 then
+      VERIFIE( M( I ).T /= MOI, "APRES DISPOSE_TSK DE LA TACHE COURANTE, UNE DECLARATION REND LA TACHE DU BUREAU" );
+      if M( I ).T = MOI then										--| LE BANC REPREND SES GLOBALES ET SORT LA TACHE DU MODELE
+        M( I ).EN_SERVICE := FALSE;
+        GLOBALES_DU_BUREAU( MES_GLOBALES'ADDRESS );
+      end if;
+    end if;
+    RENDS_TOUT;
+    CONTROLE( "TACHE COURANTE" );
+  end REFUS;
+
+
+  procedure LE_JETON is										--| SCENE 4
+    I, J		: NATURAL;
+  begin
+    SCENE( 4, "LE JETON" );
+    DECLARE_UNE( LES_GLOBALES( 1 )'ADDRESS, I, "JETON" );
+    DECLARE_UNE( LES_GLOBALES( 2 )'ADDRESS, J, "JETON" );
+    if I = 0 or J = 0 then return; end if;
+    JETON.RENDRE;											--| LE BUREAU REND LE JETON, LA PREMIERE LE PREND
+    JETON.PRENDRE( M( I ).T ); COURANTE := M( I ).T;
+    CONTROLE( "JETON A LA PREMIERE" );
+    VERIFIE( GLOBALES_DE( CUR_TSK ) = LES_GLOBALES( 1 )'ADDRESS, "LES GLOBALES DE LA TACHE COURANTE NE SONT PAS CELLES DE LA PREMIERE" );
+    RENDS_UNE( I, "RENDRE LA TACHE COURANTE" );								--| REFUSE : ELLE EST COURANTE
+    CONTROLE( "RENDRE LA TACHE COURANTE" );
+    RENDS_UNE( J, "RENDRE UNE AUTRE" );									--| L'AUTRE EST RENDUE
+    CONTROLE( "RENDRE UNE AUTRE" );
+    JETON.RENDRE;
+    JETON.PRENDRE( MOI ); COURANTE := MOI;
+    CONTROLE( "JETON AU BUREAU" );
+    VERIFIE( M( I ).EN_SERVICE, "LA TACHE COURANTE A ETE RENDUE" );
+    RENDS_TOUT;
+    CONTROLE( "A LA FIN" );
+    VERIFIE( NB_EN_SERVICE = 0, "LA PREMIERE N'EST PAS RENDUE UNE FOIS LE JETON REVENU AU BUREAU" );
+  end LE_JETON;
+
+
+  procedure AU_HASARD is										--| SCENE 5
+    I		: NATURAL;
+    T		: TSK;
+    LEVEE		: BOOLEAN;
+  begin
+    SCENE( 5, "AU HASARD CONTRE LE MODELE (" & IMG( NB_OPS ) & " OPERATIONS)" );
+    for OP in 1 .. NB_OPS loop
+      case HASARD( 20 ) is
+        when 0 .. 6 =>										--| DECLARER
+          DECLARE_UNE( LES_GLOBALES( HASARD( NB_RESERVE ) + 1 )'ADDRESS, I, "OPERATION " & IMG( OP ) & " DECLARE_TSK" );
+        when 7 =>											--| DECLARER SANS GLOBALES : REFUS
+          DECLARE_UNE( NULL_ADDRESS, I, "OPERATION " & IMG( OP ) & " DECLARE_TSK" );
+        when 8 .. 11 =>										--| RENDRE UNE TACHE EN SERVICE (COURANTE : REFUS)
+          I := UNE_EN_SERVICE;
+          if I /= 0 then RENDS_UNE( I, "OPERATION " & IMG( OP ) & " DISPOSE_TSK" ); end if;
+        when 12 =>											--| RENDRE UNE TACHE DEJA RENDUE, OU NULLE
+          if NB_ANCIENS > 0 then T := ANCIENS( HASARD( NB_ANCIENS ) + 1 ); else T := NO_TSK; end if;
+          REND_TACHE( T );
+          VERIFIE( T = NO_TSK, "OPERATION " & IMG( OP ) & " : DISPOSE_TSK D'UNE TACHE RENDUE NE REMET PAS NO_TSK" );
+        when 13 =>											--| RENDRE LA TACHE DU BUREAU QUAND ELLE EST COURANTE
+          if COURANTE = MOI then
+            T := MOI; LEVEE := FALSE;
+            begin
+              REND_TACHE( T );
+            exception
+              when others => LEVEE := TRUE;
+            end;
+            VERIFIE( LEVEE and T = MOI, "OPERATION " & IMG( OP ) & " : DISPOSE_TSK DU BUREAU COURANT N'EST PAS REFUSE PAR UNE EXCEPTION" );
+          end if;
+        when 14 .. 16 =>										--| UNE TACHE EN SERVICE DEVIENT COURANTE
+          I := UNE_EN_SERVICE;
+          if I /= 0 then
+            SET_CUR_TSK( M( I ).T ); COURANTE := M( I ).T;
+          end if;
+        when 17 =>											--| LE BUREAU REDEVIENT COURANT
+          SET_CUR_TSK( MOI ); COURANTE := MOI;
+        when 18 =>											--| UNE TACHE RENDUE NE DEVIENT PAS COURANTE
+          if NB_ANCIENS > 0 then
+            COURANTE_REFUSEE( ANCIENS( HASARD( NB_ANCIENS ) + 1 ), "OPERATION " & IMG( OP ) & " : SET_CUR_TSK D'UNE TACHE RENDUE" );
+          end if;
+        when others =>										--| LA TACHE NULLE NON PLUS
+          COURANTE_REFUSEE( NO_TSK, "OPERATION " & IMG( OP ) & " : SET_CUR_TSK( NO_TSK )" );
+      end case;
+      CONTROLE( "OPERATION " & IMG( OP ) );
+      exit when ECHECS_SCENE > 40;
+    end loop;
+    RENDS_TOUT;
+    CONTROLE( "A LA FIN" );
+  end AU_HASARD;
+
+
+  procedure LE_TOOLBOX is										--| SCENE 6
+    I		: NATURAL;
+    BUREAU_PORT	: DRAW.GRAF_PORT;
+    PORT		: DRAW.GRAF_PORT;
+    SYS_G		: constant GLOBALES.APROG_TASK_GLOBS	:= GLOBALES.GLOBS( SYS );
+    SYS_PORT	: constant DRAW.GRAF_PORT		:= SYS_G.all.THE_PORT;
+
+    function "=" ( A, B :DRAW.GRAF_PORT ) return BOOLEAN renames DRAW."=";
+  begin
+    SCENE( 6, "LE TOOLBOX SUIT LA TACHE COURANTE" );
+    DRAW.SET_PORT( WINDOWS.GET_W_MGR_PORT );
+    BUREAU_PORT := DRAW.GET_PORT;
+    VERIFIE( MES_GLOBALES.THE_PORT = BUREAU_PORT, "LE PORT DU BUREAU N'EST PAS DANS SES GLOBALES" );
+    LES_GLOBALES( 1 ).THE_PORT := null;
+    DECLARE_UNE( LES_GLOBALES( 1 )'ADDRESS, I, "TOOLBOX" );
+    if I = 0 then return; end if;
+
+    SET_CUR_TSK( M( I ).T ); COURANTE := M( I ).T;							--| UNE TACHE DEVIENT COURANTE : LE TOOLBOX LIT ET ECRIT
+    PORT := DRAW.GET_PORT;										--| SES GLOBALES, PAS CELLES DU BUREAU NI DU SYSTEME
+    VERIFIE( PORT = null, "LE PORT LU PAR UNE TACHE N'EST PAS CELUI DE SES GLOBALES" );
+    DRAW.SET_PORT( BUREAU_PORT );
+    VERIFIE( LES_GLOBALES( 1 ).THE_PORT = BUREAU_PORT, "SET_PORT N'ECRIT PAS DANS LES GLOBALES DE LA TACHE COURANTE" );
+    VERIFIE( SYS_G.all.THE_PORT = SYS_PORT, "SET_PORT D'UNE TACHE ECRIT DANS LES GLOBALES DU SYSTEME" );
+    LES_GLOBALES( 1 ).THE_PORT := null;
+    VERIFIE( MES_GLOBALES.THE_PORT = BUREAU_PORT, "SET_PORT D'UNE TACHE CHANGE LE PORT DU BUREAU" );
+
+    SET_CUR_TSK( MOI ); COURANTE := MOI;
+    PORT := DRAW.GET_PORT;
+    VERIFIE( PORT = BUREAU_PORT, "LE BUREAU NE RETROUVE PAS SON PORT" );
+    RENDS_TOUT;
+    CONTROLE( "A LA FIN" );
+  end LE_TOOLBOX;
+
+
+  function  JOUE ( N :INTEGER ) return BOOLEAN is
+  begin
+    return SEULE = 0 or SEULE = N or ( SEULE < 0 and SEULE /= -N );
+  end JOUE;
+
+  procedure BUREAU is
+  begin
+    MOI := CUR_TSK;											--| LE BANC EST LE BUREAU
+    SYS := GADR( NO_TSK );
+    COURANTE := MOI;
+
+    declare
+      F		: TEXT_IO.FILE_TYPE;
+      package ENTIERS is new TEXT_IO.INTEGER_IO( INTEGER );
+    begin
+      TEXT_IO.OPEN( F, TEXT_IO.IN_FILE, "ESSAI_NOYAU.PARAM" );
+      ENTIERS.GET( F, GRAINE ); ENTIERS.GET( F, NB_OPS ); ENTIERS.GET( F, SEULE );
+      TEXT_IO.CLOSE( F );
+    exception
+      when others => null;
+    end;
+    GERME := LONG( GRAINE );
+    DIT( "BANC DE NOYAU, GRAINE " & IMG( GRAINE ) );
+
+    if JOUE( 1 ) then begin DEMARRAGE; exception when others => ECHEC( "EXCEPTION DANS LA SCENE" ); end; end if;
+
+    GLOBALES.FINDER_TSK := MOI;									--| LA SUITE COMME LE BUREAU
+    GLOBALES.INTERACTIVE_TSK := MOI;
+    GLOBALES.INTERACTABLES := NO_TSK;
+    GLOBALES_DU_BUREAU( MES_GLOBALES'ADDRESS );								--| (SUR UN NOYAU D'AVANT LE LOT : SET_GADR)
+    DEVICES.OPEN_ALL_DRIVERS;
+    SET_EVENT_MASK( EVERY_EVENT );
+    DRAW.SET_PORT( WINDOWS.GET_W_MGR_PORT );
+
+    if JOUE( 2 ) then begin DECLARER; exception when others => ECHEC( "EXCEPTION DANS LA SCENE" ); end; end if;
+    if JOUE( 3 ) then begin REFUS; exception when others => ECHEC( "EXCEPTION DANS LA SCENE" ); end; end if;
+    if JOUE( 4 ) then begin LE_JETON; exception when others => ECHEC( "EXCEPTION DANS LA SCENE" ); end; end if;
+    if JOUE( 5 ) then begin AU_HASARD; exception when others => ECHEC( "EXCEPTION DANS LA SCENE" ); end; end if;
+    if JOUE( 6 ) then begin LE_TOOLBOX; exception when others => ECHEC( "EXCEPTION DANS LA SCENE" ); end; end if;
+    if ECHECS_SCENE > 0 then DIT( "  " & IMG( ECHECS_SCENE ) & " ECHEC(S)" ); end if;
+
+    DIT( "BILAN" & NATURAL'IMAGE( ECHECS ) & " ECHEC(S)" );
+    ASM_CODE.SLIT;
+    ASM_CODE.HALTED := TRUE;
+
+  exception
+    when others =>
+      DIT( "  ECHEC EXCEPTION NON RATTRAPEE (VOIR LE MESSAGE QUI SUIT)" );
+      ASM_CODE.SLIT;
+      ASM_CODE.HALTED := TRUE;
+      raise;
+  end BUREAU;
+
+  procedure GO is											--| COMME FINDER_CODE.GO
+    STK_SIZE	: constant SBYTES	:= 128 * 1024;
+    HEAP_SIZE	: constant SBYTES	:= 1024 * 1024 - STK_SIZE;
+  begin
+    MES_GLOBALES.MEM_SIZE := 1024 * 1024;
+    MES_GLOBALES.STK_SIZE := STK_SIZE;
+    NEW_ZONE( HEAP_SIZE, STK_SIZE );
+    AVANT_COURANTE := CUR_TSK;
+    AVANT_GLOBALES := GADR( NO_TSK );
+    DEMARRE( BUREAU'ADDRESS, MES_GLOBALES'ADDRESS );
+  end GO;
+
+end	BANC_NOYAU;

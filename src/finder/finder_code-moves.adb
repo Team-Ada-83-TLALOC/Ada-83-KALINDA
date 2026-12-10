@@ -214,8 +214,8 @@ is												--| DANS LE PORT D'ARRIVEE (LE PORT COURANT)
   begin
     DIALOGS.PARAM_TEXT( "Remplacer les " & E_AIGU & "l" & E_AIGU & "ments de m" & E_CIRC & "me nom par ceux qui sont s" & E_AIGU & "lectionn" & E_AIGU & "s ?" );
     DLG := DIALOGS.GET_NEW_DIALOG( -2 );
+    DIALOGS.SET_DIALOG_ICON( DLG, ICN );								--| LOT 6S : L'ICONE EST CELLE DU DIALOGUE, RETRACEE AVEC LUI
     DIALOGS.DRAW_DIALOG( DLG );
-    PLOT_ICON( ( (H=> 20, V=> 10), (H=> 52, V=> 42) ), ICN );
     ITEM := DIALOGS.MODAL_DIALOG( DLG );
     DIALOGS.DISPOSE_DIALOG( DLG );
     return DIALOGS."="( ITEM, DIALOGS.OK );
